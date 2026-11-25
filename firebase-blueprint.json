@@ -1,0 +1,67 @@
+{
+  "entities": {
+    "InventoryItem": {
+      "title": "Inventory Item",
+      "description": "Represents an SKU mapped to a specific shelf.",
+      "type": "object",
+      "properties": {
+        "shelfId": { "type": "string", "description": "Shelf code (e.g., A-01-01)" },
+        "sku": { "type": "string", "description": "SKU identifier" },
+        "userEmail": { "type": "string", "description": "User who last updated" },
+        "timestamp": { "type": "string", "format": "date-time", "description": "Last update time" }
+      },
+      "required": ["shelfId", "sku", "userEmail", "timestamp"]
+    },
+    "SKUMaster": {
+      "title": "SKU Master",
+      "description": "Reference template for valid SKUs.",
+      "type": "object",
+      "properties": {
+        "skuCode": { "type": "string", "description": "Unique SKU code" },
+        "description": { "type": "string", "description": "Human readable description" }
+      },
+      "required": ["skuCode"]
+    },
+    "RackMaster": {
+      "title": "Rack Master",
+      "description": "Coordinates for warehouse racks.",
+      "type": "object",
+      "properties": {
+        "rackCode": { "type": "string", "description": "Unique coordinate code" },
+        "area": { "type": "string" },
+        "column": { "type": "string" },
+        "level": { "type": "string" }
+      },
+      "required": ["rackCode", "area", "column", "level"]
+    },
+    "User": {
+      "title": "User Profile",
+      "description": "User permissions and profile info.",
+      "type": "object",
+      "properties": {
+        "userEmail": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "user"] },
+        "lastLogin": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userEmail"]
+    }
+  },
+  "firestore": {
+    "/inventory/{inventoryId}": {
+      "schema": { "$ref": "InventoryItem" },
+      "description": "Collection of current inventory mapping."
+    },
+    "/sku_master/{skuId}": {
+      "schema": { "$ref": "SKUMaster" },
+      "description": "Master list of available SKUs."
+    },
+    "/racks_master/{rackId}": {
+      "schema": { "$ref": "RackMaster" },
+      "description": "Master list of rack coordinates."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "User" },
+      "description": "Internal user management."
+    }
+  }
+}

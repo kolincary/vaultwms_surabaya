@@ -1,0 +1,96 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: inventory
+    // Fields:
+    //   - shelfId: string (required, 1-50 chars)
+    //   - sku: string (required, 1-100 chars)
+    //   - userEmail: string (required, matches auth email)
+    //   - timestamp: timestamp (required)
+    //
+    // Collection: sku_master
+    // Fields:
+    //   - skuCode: string (required, 1-100 chars)
+    //   - description: string (optional, < 500 chars)
+    //
+    // Collection: racks_master
+    // Fields:
+    //   - rackCode: string (required)
+    //   - area: string
+    //   - column: string
+    //   - level: string
+    //
+    // Collection: users
+    // Fields:
+    //   - userEmail: string
+    //   - role: string (admin | user)
+    //   - lastLogin: timestamp
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      // Memeriksa email admin atau role admin di dokumen user
+      // Menghapus pengecekan email_verified untuk fleksibilitas testing
+      let isDefaultAdmin = isAuthenticated() && (request.auth.token.email == "jgilbeth92@gmail.com" || request.auth.token.email == "kalindosukses4@gmail.com");
+      let userDocPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      let isExplictAdmin = isAuthenticated() && exists(userDocPath) && get(userDocPath).data.role == 'admin';
+      
+      // Bypass untuk UID dev-user jika diperlukan (opsional, tapi lebih aman pakai isAdmin)
+      return isDefaultAdmin || isExplictAdmin || (isAuthenticated() && request.auth.uid == 'dev-user');
+    }
+
+    // Validation Functions
+    function isValidInventory(data) {
+      return data.shelfId is string && data.shelfId.size() > 0 && data.shelfId.size() < 50 &&
+             data.sku is string && data.sku.size() > 0 && data.sku.size() < 100 &&
+             data.userEmail is string && 
+             (request.auth != null ? data.userEmail == request.auth.token.email : true) &&
+             data.timestamp is timestamp;
+    }
+
+    function isValidSku(data) {
+      return data.skuCode is string && data.skuCode.size() > 0 && data.skuCode.size() < 100;
+    }
+
+    function isValidRack(data) {
+      return data.rackCode is string && data.rackCode.size() > 0 && data.rackCode.size() < 50;
+    }
+
+    // Collection Rules
+    match /inventory/{itemId} {
+      allow read: if true;
+      allow create, update: if true; // Memperbolehkan input inventaris untuk testing
+      allow delete: if isAuthenticated() || request.auth.uid == 'dev-user';
+    }
+
+    match /sku_master/{skuId} {
+      allow read: if true;
+      allow create, update, delete: if true; // Memperbolehkan kelola master SKU untuk testing
+    }
+
+    match /racks_master/{rackId} {
+      allow read: if true;
+      allow create, update, delete: if true; // Memperbolehkan kelola master Rak untuk testing
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if true;
+      allow update: if isOwner(userId) || isAdmin();
+    }
+  }
+}

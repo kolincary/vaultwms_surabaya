@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QR SKU Finder</title>
+    <script>
+      // Prevent libraries from crashing the app by trying to overwrite the read-only global fetch.
+      // In some environments, window.fetch is getter-only.
+      (function() {
+        var nativeFetch = window.fetch;
+        try {
+          Object.defineProperty(window, 'fetch', {
+            enumerable: true,
+            configurable: true,
+            get: function() { return nativeFetch; },
+            set: function() { console.warn('Blocked attempt to overwrite window.fetch'); }
+          });
+        } catch (e) {
+          // If we can't redefine it, we just hope for the best.
+          // Sometimes it's already non-configurable.
+        }
+        // Aliasing global to window for some legacy libraries
+        if (typeof global === 'undefined') { window.global = window; }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

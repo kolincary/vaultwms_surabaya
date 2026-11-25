@@ -1,0 +1,6 @@
+{
+  "name": "WarehouseVault WMS",
+  "description": "Professional Warehouse Inventory Mapping System with Google Auth and real-time Firestore tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

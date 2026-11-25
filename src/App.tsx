@@ -1,0 +1,3790 @@
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { supabase } from './lib/supabase';
+import { Routes, Route, useNavigate, useLocation, Link } from 'react-router-dom';
+import { 
+  Package, 
+  Layers, 
+  Search, 
+  Plus, 
+  Trash2, 
+  Edit3, 
+  LogOut, 
+  ChevronRight, 
+  CheckCircle2, 
+  AlertCircle,
+  AlertTriangle,
+  X,
+  User as UserIcon,
+  MapPin,
+  List,
+  History,
+  Info,
+  Settings,
+  ShieldCheck,
+  ChevronLeft,
+  XCircle,
+  ChevronFirst,
+  ChevronLast,
+  FileText,
+  Save,
+  RefreshCw,
+  Camera,
+  Construction
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import * as XLSX from 'xlsx';
+import AdminPanel from './AdminPanel';
+import BarcodeScanner from './components/BarcodeScanner';
+import { get as idbGet, set as idbSet } from 'idb-keyval';
+
+// --- Constants ---
+const ADMIN_EMAILS = [
+  'jgilbeth92@gmail.com', 
+  'kalindosukses4@gmail.com',
+  '952250hendryk22@gmail.com'
+];
+
+// --- Types ---
+interface InventoryItem {
+  id: string;
+  shelfId: string;
+  sku: string;
+  qty: number;
+  userEmail: string;
+  subType?: string;
+  timestamp: string;
+  editHistory?: any[];
+}
+
+interface SKUMaster {
+  skuCode: string;
+  description: string;
+}
+
+interface RackMaster {
+  rackCode: string;
+  id: string;
+  rak: string;
+}
+
+interface Toast {
+  id: string;
+  message: string;
+  type: 'success' | 'error' | 'info';
+}
+
+interface ScanVerification {
+  id: string;
+  sku: string;
+  shelf_id: string;
+  user_email: string;
+  scanned_at: string;
+}
+
+// --- Main App Component ---
+// --- Layout Component ---
+interface MainLayoutProps {
+  children: React.ReactNode;
+  user: any;
+  activeTab: string;
+  setActiveTab: (tab: string) => void;
+  searchQuery: string;
+  setSearchQuery: (query: string) => void;
+  searchType: 'sku' | 'rak';
+  setSearchType: (type: 'sku' | 'rak') => void;
+  isSearchTypeOpen: boolean;
+  setIsSearchTypeOpen: (val: boolean) => void;
+  isDeleting: any;
+  setIsDeleting: (val: any) => void;
+  handleDelete: (id: string) => void;
+  toasts: any[];
+  isAdmin: boolean;
+  isSyncing: boolean;
+  duplicateWarning: any;
+  setDuplicateWarning: (val: any) => void;
+  duplicateRejected?: { show: boolean; rackCode: string; sku: string; existingRack?: string; reason?: 'same_rack' | 'different_rack' };
+  setDuplicateRejected?: (val: { show: boolean; rackCode: string; sku: string; existingRack?: string; reason?: 'same_rack' | 'different_rack' }) => void;
+  confirmOverwrite: () => void;
+  onRefresh: (config: any) => void;
+  onScanClick: () => void;
+  onVerifyClick: () => void;
+}
+
+const MainLayout = ({ 
+  children, user, activeTab, setActiveTab, searchQuery, setSearchQuery, searchType, setSearchType,
+  isSearchTypeOpen, setIsSearchTypeOpen,
+  isDeleting, setIsDeleting, handleDelete, toasts, isAdmin, isSyncing,
+  duplicateWarning, setDuplicateWarning, duplicateRejected, setDuplicateRejected, confirmOverwrite, onRefresh, onScanClick, onVerifyClick
+}: MainLayoutProps) => {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col">
+      {/* Sticky Header */}
+      <header className="sticky top-0 z-40 bg-white border-b border-slate-200">
+        <div className="max-w-5xl mx-auto w-full px-4 sm:px-6 pt-3.5 pb-3">
+          <div className="flex items-center justify-between mb-3">
+            <Link to="/" onClick={() => setActiveTab('dashboard')} className="flex items-center gap-2 group">
+              <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white text-xs font-black tracking-tight">
+                WV
+              </div>
+              <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight group-hover:text-blue-600 transition-colors">
+                QR SKU FINDER
+              </h1>
+            </Link>
+            <div className="flex items-center gap-2">
+              {isSyncing && (
+                <div className="flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 text-blue-700 rounded-md border border-blue-200">
+                  <div className="w-1.5 h-1.5 bg-blue-600 rounded-full animate-ping" />
+                  <span className="text-[10px] font-bold uppercase tracking-wider">Sinkronisasi</span>
+                </div>
+              )}
+              <div className="flex flex-col items-end hidden sm:flex leading-tight">
+                <span className="text-xs font-bold text-slate-800">{user.displayName || 'Operator'}</span>
+                <span className="text-[10px] text-slate-400 font-mono truncate max-w-[140px]">{user.email}</span>
+              </div>
+              <button 
+                onClick={() => onRefresh({ skus: true, inventory: true, racks: false })}
+                className={`w-9 h-9 rounded-lg border border-slate-200 flex items-center justify-center transition-colors ${isSyncing ? 'text-blue-600 bg-blue-50 animate-spin' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}
+                title="Muat Ulang Data"
+                aria-label="Muat Ulang Data"
+              >
+                <RefreshCw className="w-4 h-4" />
+              </button>
+              <div className="w-9 h-9 bg-slate-900 rounded-lg flex items-center justify-center text-white font-bold text-xs shadow-sm overflow-hidden border border-slate-800">
+                {user.photoURL ? (
+                  <img src={user.photoURL} alt="Profil" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                ) : (
+                  user.email?.[0].toUpperCase()
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Search Bar (Only on dashboard) */}
+          {activeTab === 'dashboard' && location.pathname === '/' && (
+            <div className="flex items-center gap-2">
+              <div className="flex-1 relative flex items-center bg-slate-50 border border-slate-200 rounded-xl focus-within:border-slate-400 focus-within:ring-2 focus-within:ring-slate-200/50 transition-all">
+                {/* Search Type Selector */}
+                <div className="relative shrink-0 pl-1">
+                  <button 
+                    type="button"
+                    onClick={() => setIsSearchTypeOpen(!isSearchTypeOpen)}
+                    className="flex items-center gap-1 bg-white hover:bg-slate-100 transition-colors rounded-lg border border-slate-200 py-1.5 px-2.5 text-slate-800 font-bold text-xs"
+                    aria-label="Pilih Jenis Pencarian"
+                  >
+                    <span className="font-mono uppercase">{searchType}</span>
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={`text-slate-500 transition-transform ${isSearchTypeOpen ? 'rotate-180' : ''}`}><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                  
+                  <AnimatePresence>
+                    {isSearchTypeOpen && (
+                      <motion.div 
+                        initial={{ opacity: 0, y: -6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        className="absolute top-full left-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden z-50 p-1.5 space-y-1"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => { setSearchType('sku'); setIsSearchTypeOpen(false); }}
+                          className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-between ${searchType === 'sku' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
+                        >
+                          <span>Cari Kode SKU</span>
+                          {searchType === 'sku' && <CheckCircle2 className="w-4 h-4 text-white" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setSearchType('rak'); setIsSearchTypeOpen(false); }}
+                          className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-between ${searchType === 'rak' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
+                        >
+                          <span>Cari Lokasi Rak</span>
+                          {searchType === 'rak' && <CheckCircle2 className="w-4 h-4 text-white" />}
+                        </button>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+                
+                {isSearchTypeOpen && (
+                  <div className="fixed inset-0 z-40" onClick={() => setIsSearchTypeOpen(false)} />
+                )}
+
+                <Search className="w-4 h-4 text-slate-400 ml-2 shrink-0" />
+                <input 
+                  type="text"
+                  placeholder={searchType === 'sku' ? "Ketik nama/kode SKU barang..." : "Ketik koordinat atau nomor rak..."}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full py-2.5 pl-2 pr-8 bg-transparent text-slate-800 placeholder:text-slate-400 outline-none text-xs sm:text-sm font-medium"
+                />
+
+                {searchQuery && (
+                  <button 
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-200 rounded-md mr-1 shrink-0 transition-colors"
+                    title="Bersihkan Pencarian"
+                    aria-label="Bersihkan Pencarian"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <button 
+                type="button"
+                onClick={onScanClick}
+                className="h-10 px-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl flex items-center justify-center gap-1.5 font-bold text-xs shrink-0 transition-colors shadow-sm"
+                title="Pindai Barcode / QR"
+                aria-label="Pindai Barcode atau QR"
+              >
+                <Camera className="w-4 h-4" />
+                <span className="hidden sm:inline">Pindai</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </header>
+
+      {/* Main Content Area dengan Scroll Padding agar tidak tertutup Bottom Nav */}
+      <main className="flex-1 p-4 pb-28 sm:pb-32 max-w-5xl mx-auto w-full">
+        {children}
+      </main>
+
+      {/* Persistent Bottom Nav - Bersih, Ergonomis & Nyaman untuk Jempol Mobile */}
+      <nav aria-label="Navigasi Utama" className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 sm:max-w-md sm:mx-auto sm:border sm:bottom-4 sm:rounded-2xl sm:shadow-lg">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center h-16 sm:h-18 max-w-md mx-auto px-4 gap-2">
+          <div className="flex justify-center">
+            <button 
+              type="button"
+              onClick={() => { setActiveTab('dashboard'); navigate('/'); }}
+              className={`flex flex-col items-center justify-center min-w-[64px] min-h-[48px] py-1 rounded-xl transition-all ${activeTab === 'dashboard' && location.pathname === '/' ? 'text-blue-600 font-bold' : 'text-slate-500 hover:text-slate-800'}`}
+            >
+              <List className="w-5 h-5 mb-0.5" />
+              <span className="text-[11px] font-bold tracking-tight">Dasbor</span>
+            </button>
+          </div>
+          
+          {/* Tombol Pemetaan Besar & Nyaman untuk Jempol (Elevated Floating Action Button) */}
+          <div className="flex justify-center relative">
+            <button 
+              type="button"
+              onClick={() => {
+                if (activeTab === 'mapping') {
+                  setActiveTab('dashboard');
+                  navigate('/');
+                } else {
+                  setActiveTab('mapping');
+                }
+              }}
+              className={`-mt-5 sm:-mt-6 h-14 sm:h-16 min-h-[56px] sm:min-h-[64px] px-6 sm:px-8 rounded-2xl font-black text-sm sm:text-base tracking-wide transition-all flex items-center justify-center gap-2.5 shadow-xl active:scale-95 border-[3px] border-white relative z-10 ${
+                activeTab === 'mapping' 
+                  ? 'bg-slate-900 text-white hover:bg-slate-800 shadow-slate-900/40 ring-4 ring-slate-900/10' 
+                  : 'bg-blue-600 text-white hover:bg-blue-700 shadow-blue-600/40 ring-4 ring-blue-500/20'
+              }`}
+              aria-label={activeTab === 'mapping' ? "Tutup Pemetaan" : "Buka Stasiun Pemetaan"}
+            >
+              {activeTab === 'mapping' ? (
+                <>
+                  <X className="w-5 h-5 sm:w-6 sm:h-6 stroke-[3]" />
+                  <span>Tutup</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="w-5 h-5 sm:w-6 sm:h-6 stroke-[3]" />
+                  <span>Pemetaan</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          <div className="flex justify-center">
+            <button 
+              type="button"
+              onClick={() => { setActiveTab('settings'); navigate('/'); }}
+              className={`flex flex-col items-center justify-center min-w-[64px] min-h-[48px] py-1 rounded-xl transition-all ${activeTab === 'settings' ? 'text-blue-600 font-bold' : 'text-slate-500 hover:text-slate-800'}`}
+            >
+              <Settings className="w-5 h-5 mb-0.5" />
+              <span className="text-[11px] font-bold tracking-tight">Pengaturan</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      {/* Confirmation Modals */}
+      <AnimatePresence>
+        {isDeleting && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-slate-900/40 backdrop-blur-sm">
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95, y: 30 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 30 }}
+              className="relative bg-white p-6 sm:p-8 rounded-[2.5rem] shadow-2xl max-w-sm w-full text-center border border-slate-100"
+            >
+              <div className="bg-red-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                <AlertCircle className="text-red-500 w-8 h-8" />
+              </div>
+              <h3 className="text-xl font-black text-slate-900 mb-1.5 leading-tight">Hapus Data Ini?</h3>
+              <p className="text-slate-500 text-xs mb-4 font-medium">Data pemetaan berikut akan dihapus dari sistem gudang:</p>
+
+              {/* Detail Info Card */}
+              <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 mb-5 text-left space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Lokasi / Rak</span>
+                  <span className="bg-blue-50 text-blue-600 font-extrabold text-sm px-2.5 py-0.5 rounded-md">{isDeleting.shelfId}</span>
+                </div>
+                <div className="flex items-start justify-between gap-2 pt-2 border-t border-slate-200/60">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 shrink-0">Nama SKU</span>
+                  <span className="font-bold text-slate-800 text-sm text-right break-all">{isDeleting.sku}</span>
+                </div>
+                {isDeleting.qty !== undefined && (
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-200/60">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Jumlah</span>
+                    <span className="font-semibold text-slate-700 text-xs">{isDeleting.qty} pcs</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <button 
+                  onClick={() => handleDelete(isDeleting.id)}
+                  className="w-full bg-red-500 hover:bg-red-600 text-white font-extrabold py-3.5 rounded-2xl active:scale-[0.97] transition-all shadow-lg shadow-red-200 text-sm"
+                >
+                  Konfirmasi Hapus
+                </button>
+                <button 
+                  onClick={() => setIsDeleting(null)}
+                  className="w-full py-2.5 text-slate-400 hover:text-slate-600 font-bold uppercase tracking-widest text-xs transition-colors"
+                >
+                  Batal
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+
+        {/* Modal Alert Penolakan Duplikasi Rak & SKU */}
+        {duplicateRejected?.show && (
+          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="relative bg-white p-5 sm:p-7 rounded-2xl shadow-2xl max-w-md w-full text-left border border-rose-200 space-y-4"
+            >
+              <div className="flex items-start gap-3.5">
+                <div className="w-12 h-12 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
+                  <AlertCircle className="w-6 h-6" />
+                </div>
+                <div>
+                  <span className="inline-block px-2.5 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider bg-rose-100 text-rose-700 mb-1">
+                    Gagal: Duplikasi Terdeteksi
+                  </span>
+                  <h3 className="text-lg font-bold text-slate-900 leading-snug">
+                    {duplicateRejected.reason === 'different_rack' ? 'SKU Sudah Ada di Rak Lain!' : 'Pemetaan Ditolak!'}
+                  </h3>
+                  <p className="text-xs text-slate-500 font-medium mt-0.5">
+                    {duplicateRejected.reason === 'different_rack'
+                      ? 'Barang dengan SKU ini sudah terdaftar pada koordinat rak lain.'
+                      : 'Kombinasi Lokasi Rak dan SKU ini sudah ada di sistem.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+                {duplicateRejected.reason === 'different_rack' ? (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Rak yang Diinput:</span>
+                      <span className="font-mono font-bold text-sm bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700">
+                        {duplicateRejected.rackCode}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-200/80">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-rose-600">Sudah Ada di Rak:</span>
+                      <span className="font-mono font-bold text-sm bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200 text-rose-700">
+                        {duplicateRejected.existingRack || '-'}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Koordinat Rak:</span>
+                    <span className="font-mono font-bold text-sm bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-blue-700">
+                      {duplicateRejected.rackCode}
+                    </span>
+                  </div>
+                )}
+                <div className="pt-2.5 border-t border-slate-200/80">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-1">Identifikasi SKU</span>
+                  <div className="font-bold text-xs sm:text-sm text-slate-900 bg-white p-2.5 rounded-lg border border-slate-200 break-all">
+                    {duplicateRejected.sku}
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 leading-relaxed space-y-1">
+                <div className="font-bold text-amber-950 flex items-center gap-1.5">
+                  <Info className="w-3.5 h-3.5 shrink-0" />
+                  Aturan Gudang:
+                </div>
+                {duplicateRejected.reason === 'different_rack' ? (
+                  <>
+                    <div>• Satu SKU <strong>hanya boleh terdaftar di 1 koordinat rak</strong>.</div>
+                    <div>• SKU ini sudah terdaftar pada rak <strong>{duplicateRejected.existingRack}</strong>.</div>
+                    <div className="text-rose-700 font-bold pt-1">• Data ini otomatis DITOLAK dan TIDAK disimpan ke database Supabase.</div>
+                  </>
+                ) : (
+                  <>
+                    <div>• Satu rak <strong>bisa memuat banyak SKU berbeda</strong> (tetap diizinkan).</div>
+                    <div>• Namun SKU yang <strong>sama persis</strong> tidak boleh didaftarkan ulang pada rak yang sama.</div>
+                    <div className="text-rose-700 font-bold pt-1">• Data ini otomatis DITOLAK dan TIDAK disimpan ke database Supabase.</div>
+                  </>
+                )}
+              </div>
+
+              <button 
+                type="button"
+                onClick={() => setDuplicateRejected?.({ show: false, rackCode: '', sku: '' })}
+                className="w-full min-h-[48px] bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs uppercase tracking-wider py-3.5 px-4 rounded-xl shadow-sm transition-colors cursor-pointer"
+              >
+                Mengerti & Periksa Kembali
+              </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Toast System */}
+      <div className="fixed top-24 left-1/2 -translate-x-1/2 z-[110] pointer-events-none flex flex-col items-center w-[85%] max-w-sm">
+        <AnimatePresence>
+          {toasts.map(toast => (
+            <motion.div 
+              key={toast.id}
+              initial={{ opacity: 0, y: -40, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -20, scale: 0.9 }}
+              className={`px-5 py-3.5 rounded-xl shadow-2xl flex items-center gap-3 w-full border ${
+                toast.type === 'success' ? 'bg-emerald-900 border-emerald-500 text-white' : 
+                toast.type === 'error' ? 'bg-red-900 border-red-500 text-white' : 'bg-slate-800 border-slate-600 text-white'
+              }`}
+            >
+              <div className={`w-3.5 h-3.5 rounded-full flex-shrink-0 ${
+                toast.type === 'success' ? 'bg-emerald-400' : 
+                toast.type === 'error' ? 'bg-red-400' : 'bg-slate-400'
+              }`} />
+              <p className="text-[13px] font-bold tracking-tight">{toast.message}</p>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+};
+
+export default function App() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [user, setUser] = useState<any>(null);
+  const [isAuthReady, setIsAuthReady] = useState(false);
+  const [inventory, setInventory] = useState<InventoryItem[]>([]);
+  const [inventory2, setInventory2] = useState<InventoryItem[]>([]);
+  const [inventory3, setInventory3] = useState<InventoryItem[]>([]);
+  const [inventory4, setInventory4] = useState<InventoryItem[]>([]);
+  const [inventory5, setInventory5] = useState<InventoryItem[]>([]);
+  const [allInventoryMaster, setAllInventoryMaster] = useState<{id: string, shelfId: string, sku: string}[]>([]);
+  const [stageSettings, setStageSettings] = useState<{[key: string]: boolean}>({
+    all_master: true, inventory: false, inventory2: false, inventory3: false, inventory4: false, inventory5: false, verifications: true
+  });
+  const [dashboardView, setDashboardView] = useState<'inventory' | 'inventory2' | 'inventory3' | 'inventory4' | 'inventory5' | 'all_master' | 'verifications' | 'duplicate_sku'>('all_master');
+  const [duplicateSkuConfig, setDuplicateSkuConfig] = useState<{ stages: string[] }>({ stages: ['inventory'] });
+  const [editingDupDashboardItem, setEditingDupDashboardItem] = useState<{
+    id: string;
+    shelfId: string;
+    sku: string;
+    userEmail: string;
+    _stageTable: string;
+    _stageLabel: string;
+    editHistory?: any[];
+  } | null>(null);
+  const [editDupDashboardForm, setEditDupDashboardForm] = useState({ idPart: '', rakPart: '', kemasanPart: '', sku: '' });
+  const [isSavingDupDashboardEdit, setIsSavingDupDashboardEdit] = useState(false);
+  const [dashboardSort, setDashboardSort] = useState<'date' | 'rak' | 'rak_desc' | 'kolom' | 'level'>('rak');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchType, setSearchType] = useState<'sku' | 'rak'>('sku');
+  const [isSearchTypeOpen, setIsSearchTypeOpen] = useState(false);
+  
+  const extractSKU = (query: string): string => {
+    if (query) {
+      if (query.includes('\t')) {
+        const parts = query.split('\t');
+        if (parts.length >= 2) return parts[1].trim();
+      } else {
+        const parts = query.split(' ');
+        if (parts.length >= 3 && parts[0].includes('-') && parts[0].length === 10) {
+          return parts[1].trim();
+        }
+      }
+    }
+    return query;
+  };
+  
+  const handleSetSearchQuery = (query: string) => {
+    setSearchQuery(extractSKU(query));
+  };
+  
+  useEffect(() => {
+    if (dashboardView === 'all_master' && !stageSettings.all_master) {
+      if (stageSettings.inventory) setDashboardView('inventory');
+      else if (stageSettings.inventory2) setDashboardView('inventory2');
+      else if (stageSettings.inventory3) setDashboardView('inventory3');
+      else if (stageSettings.inventory4) setDashboardView('inventory4');
+      else if (stageSettings.inventory5) setDashboardView('inventory5');
+      else if (stageSettings.verifications) setDashboardView('verifications');
+    } else if (dashboardView === 'verifications' && !stageSettings.verifications) {
+      if (stageSettings.all_master) setDashboardView('all_master');
+      else if (stageSettings.inventory) setDashboardView('inventory');
+      else if (stageSettings.inventory2) setDashboardView('inventory2');
+      else if (stageSettings.inventory3) setDashboardView('inventory3');
+      else if (stageSettings.inventory4) setDashboardView('inventory4');
+      else if (stageSettings.inventory5) setDashboardView('inventory5');
+    }
+  }, [stageSettings, dashboardView]);
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'mapping' | 'settings'>('dashboard');
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [isDeleting, setIsDeleting] = useState<InventoryItem | null>(null);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [isCacheLoaded, setIsCacheLoaded] = useState(false);
+  const [skuMaster, setSkuMaster] = useState<SKUMaster[]>([]);
+  const [racksMaster, setRacksMaster] = useState<RackMaster[]>([]);
+  const [duplicateWarning, setDuplicateWarning] = useState<{
+    show: boolean;
+    existingItem?: InventoryItem;
+    newData?: any;
+    existingId?: string;
+  }>({ show: false });
+  const [duplicateRejected, setDuplicateRejected] = useState<{
+    show: boolean;
+    rackCode: string;
+    sku: string;
+    existingRack?: string;
+    reason?: 'same_rack' | 'different_rack';
+  }>({ show: false, rackCode: '', sku: '' });
+  
+  // Preset Kemasan / Tipe Sub-Rak Populer
+  const KEMASAN_PRESETS = [
+    'BOX', 'SLOP', 'SET', 'PACK', 'PCS', 'DRUM', 'BALL', 'IKAT', 'RENCENG', 'LUSIN', 'KARTON',
+    'BOX dan PCS',
+    'PACK dan PCS',
+    'DRUM dan PCS',
+    '1 PCS',
+    '3 PCS',
+    '6 PCS',
+    '1 BOX'
+  ];
+
+  // Mapping Form State (2 atau 3 Kolom: ID, RAK & KEMASAN Bebas/Opsional)
+  const [mappingForm, setMappingForm] = useState({
+    id: '',
+    rak: '',
+    kemasan: '',
+    sku: ''
+  });
+  const [scannerMode, setScannerMode] = useState<'none' | 'search' | 'verify'>('none');
+  const [verifyData, setVerifyData] = useState<{sku: string, shelfId: string, isManual?: boolean} | null>(null);
+  const [skuVerificationMaster, setSkuVerificationMaster] = useState<string[]>([]);
+  const [manualVerifyForm, setManualVerifyForm] = useState({ sku: '', part1: '', part2: '', part3: '', part4: '', rackStatus: 'ASSIGNED' as 'ASSIGNED' | 'BARANG_BARU' | 'BELUM_ADA_RAK' });
+  const [verifications, setVerifications] = useState<ScanVerification[]>([]);
+  const [skuSearch, setSkuSearch] = useState('');
+  const [isSkuPickerOpen, setIsSkuPickerOpen] = useState(false);
+  const [skuPickerSearch, setSkuPickerSearch] = useState('');
+  const [selectionMode, setSelectionMode] = useState<'id' | 'rak' | 'kemasan' | 'sku' | null>(null);
+  const [skuSortOrder, setSkuSortOrder] = useState<'asc' | 'desc'>('asc');
+
+  useEffect(() => {
+    // Hanya buka otomatis di layar desktop (>= 768px). Di mobile tetap tertutup sampai user mengklik kolomnya
+    if (activeTab === 'mapping' && !selectionMode && typeof window !== 'undefined' && window.innerWidth >= 768) {
+      if (!mappingForm.id) setSelectionMode('id');
+      else if (!mappingForm.rak) setSelectionMode('rak');
+      else if (!mappingForm.sku) setSelectionMode('sku');
+    }
+  }, [activeTab]);
+
+  const handleSelectId = (item: string) => {
+    setMappingForm(p => ({ ...p, id: item }));
+    setIdSearch('');
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setSelectionMode(null);
+    } else {
+      setSelectionMode('rak');
+    }
+  };
+
+  const handleSelectRak = (item: string) => {
+    setMappingForm(p => ({ ...p, rak: item }));
+    setRakSearch('');
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setSelectionMode(null);
+    } else {
+      if (!mappingForm.sku) setSelectionMode('sku');
+      else setSelectionMode(null);
+    }
+  };
+
+  const handleSelectKemasan = (item: string) => {
+    setMappingForm(p => ({ ...p, kemasan: item }));
+    setKemasanSearch('');
+    setSelectionMode(null);
+  };
+
+  const handleSelectSku = (item: string) => {
+    setMappingForm(p => ({ ...p, sku: item }));
+    setSkuSearch('');
+    setSelectionMode(null);
+  };
+  
+  const [idSearch, setIdSearch] = useState('');
+  const [rakSearch, setRakSearch] = useState('');
+  const [kemasanSearch, setKemasanSearch] = useState('');
+  const [idZoneFilter, setIdZoneFilter] = useState<'ALL' | 'A' | 'B' | 'C' | 'D' | 'E'>('ALL');
+  const tabContainerRef = useRef<HTMLDivElement>(null);
+
+  // 1. Initial Cache Load - Now using IndexedDB (no more quota issues)
+  useEffect(() => {
+    const loadCache = async () => {
+      try {
+        const [cachedSkus, cachedRacks, cachedInv, cachedInv2, cachedInv3, cachedInv4, cachedInv5] = await Promise.all([
+          idbGet('vault_cache_sku'),
+          idbGet('vault_cache_racks'),
+          idbGet('vault_cache_inventory'),
+          idbGet('vault_cache_inventory2'),
+          idbGet('vault_cache_inventory3'),
+          idbGet('vault_cache_inventory4'),
+          idbGet('vault_cache_inventory5')
+        ]);
+        
+        const skuLookup = new Map<string, string>();
+        if (cachedSkus && Array.isArray(cachedSkus)) {
+          setSkuMaster(cachedSkus);
+          for (const s of cachedSkus) {
+            if (s.skuCode && s.description) skuLookup.set(String(s.skuCode).trim(), String(s.description).trim());
+          }
+        }
+        if (cachedRacks) setRacksMaster(cachedRacks);
+
+        const sanitizeList = (list: any[]) => {
+          if (!list || !Array.isArray(list)) return [];
+          return list.map(item => {
+            const raw = String(item.sku || '').trim();
+            if (/^\d+$/.test(raw) && skuLookup.has(raw)) {
+              return { ...item, sku: skuLookup.get(raw) };
+            }
+            return item;
+          });
+        };
+
+        if (cachedInv) setInventory(sanitizeList(cachedInv));
+        if (cachedInv2) setInventory2(sanitizeList(cachedInv2));
+        if (cachedInv3) setInventory3(sanitizeList(cachedInv3));
+        if (cachedInv4) setInventory4(sanitizeList(cachedInv4));
+        if (cachedInv5) setInventory5(sanitizeList(cachedInv5));
+      } catch (e) {
+        console.error("Cache Load Error", e);
+      } finally {
+        setIsCacheLoaded(true);
+      }
+    };
+    loadCache();
+  }, []);
+
+  // Computed used sets to hide already mapped items in the Form  // Multi-Inventory Tracker
+  const usedRacks = useMemo(() => new Set([...inventory.map(i => i.shelfId), ...inventory2.map(i => i.shelfId)]), [inventory, inventory2]);
+  const usedSkus = useMemo(() => new Set([...inventory.map(i => i.sku), ...inventory2.map(i => i.sku)]), [inventory, inventory2]);
+
+  // Kolom ID: Zona A, B, C, D, E (masing-masing 1 s/d 2000 = total 10.000 ID)
+  const availableIds = useMemo(() => {
+    const list: string[] = [];
+    const zones = ['A', 'B', 'C', 'D', 'E'];
+    for (const zone of zones) {
+      for (let i = 1; i <= 2000; i++) {
+        list.push(`${zone}${i}`);
+      }
+    }
+    return list;
+  }, []);
+
+  // Kolom Rak: Khusus 01 s/d 6000
+  const availableRaks = useMemo(() => {
+    const list: string[] = [];
+    for (let i = 1; i <= 6000; i++) {
+      list.push(i < 10 ? `0${i}` : `${i}`);
+    }
+    return list;
+  }, []);
+
+  const filteredAvailableIds = useMemo(() => {
+    let list = availableIds;
+    if (idZoneFilter !== 'ALL') {
+      list = list.filter(i => i.startsWith(idZoneFilter));
+    }
+    if (idSearch.trim()) {
+      const q = idSearch.toLowerCase().trim();
+      list = list.filter(i => i.toLowerCase().includes(q));
+    }
+    return list;
+  }, [availableIds, idZoneFilter, idSearch]);
+
+  const filteredAvailableRaks = useMemo(() => {
+    return availableRaks.filter(r => r.toLowerCase().includes(rakSearch.toLowerCase()));
+  }, [availableRaks, rakSearch]);
+
+  const filteredKemasanPresets = useMemo(() => {
+    if (!kemasanSearch.trim()) return KEMASAN_PRESETS;
+    return KEMASAN_PRESETS.filter(k => k.toLowerCase().includes(kemasanSearch.toLowerCase().trim()));
+  }, [kemasanSearch]);
+
+  const computedRackCode = useMemo(() => {
+    if (!mappingForm.id && !mappingForm.rak) return '';
+    const base = [mappingForm.id, mappingForm.rak].filter(Boolean).join('-');
+    if (mappingForm.kemasan.trim()) {
+      return `${base}-${mappingForm.kemasan.trim()}`.toUpperCase();
+    }
+    return base.toUpperCase();
+  }, [mappingForm.id, mappingForm.rak, mappingForm.kemasan]);
+
+  // Color helper untuk ID badges sesuai Zona (A, B, C, D, E)
+  const getIdZoneStyle = (item: string, isSelected: boolean) => {
+    if (isSelected) return 'bg-blue-600 text-white border-blue-600 shadow-md';
+    if (item.startsWith('A')) return 'bg-blue-50/60 hover:bg-blue-100 text-blue-900 border-blue-200';
+    if (item.startsWith('B')) return 'bg-indigo-50/60 hover:bg-indigo-100 text-indigo-900 border-indigo-200';
+    if (item.startsWith('C')) return 'bg-emerald-50/60 hover:bg-emerald-100 text-emerald-900 border-emerald-200';
+    if (item.startsWith('D')) return 'bg-amber-50/60 hover:bg-amber-100 text-amber-900 border-amber-200';
+    if (item.startsWith('E')) return 'bg-purple-50/60 hover:bg-purple-100 text-purple-900 border-purple-200';
+    return 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200';
+  };
+
+  const skuMapRef = useRef<Map<string, string>>(new Map());
+  useEffect(() => {
+    const map = new Map<string, string>();
+    for (const s of skuMaster) {
+      if (s.skuCode && s.description) {
+        map.set(String(s.skuCode).trim(), String(s.description).trim());
+      }
+    }
+    skuMapRef.current = map;
+  }, [skuMaster]);
+
+  // Helper untuk menampilkan SKU yang valid (jika tersimpan angka ID, kembalikan nama SKU asli dari Master)
+  const resolveSku = (sku: string) => {
+    if (!sku) return '-';
+    const trimmed = String(sku).trim();
+    if (/^\d+$/.test(trimmed)) {
+      const fromMap = skuMapRef.current.get(trimmed);
+      if (fromMap) return fromMap;
+      const match = skuMaster.find(s => s.skuCode === trimmed);
+      if (match?.description) return match.description;
+    }
+    return trimmed;
+  };
+
+  // isAdmin helper: Hanya akun yang terdaftar di ADMIN_EMAILS yang mendapatkan akses panel admin
+  const isAdmin = useMemo(() => {
+    if (!user?.email) return false;
+    const userEmail = user.email.trim().toLowerCase();
+    return ADMIN_EMAILS.some(adminEmail => adminEmail.trim().toLowerCase() === userEmail);
+  }, [user]);
+
+  // Toast helper
+  const addToast = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
+    const id = Date.now().toString();
+    setToasts(prev => [...prev, { id, message, type }]);
+    setTimeout(() => {
+      setToasts(prev => prev.filter(t => t.id !== id));
+    }, 3000);
+  };
+
+  // Auto-scroll logic to highlight the active Tahap
+  useEffect(() => {
+    const performScroll = () => {
+      if (activeTab === 'dashboard' && tabContainerRef.current) {
+        // Find the active button by its data-active attribute
+        const activeBtn = tabContainerRef.current.querySelector('[data-active="true"]');
+        if (activeBtn) {
+          activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        } else if (dashboardView === 'inventory5') {
+          // Absolute fallback for Tahap 5
+          tabContainerRef.current.scrollTo({ left: 9999, behavior: 'smooth' });
+        }
+      }
+    };
+
+    // Run immediately and again after a short delay for mobile rendering stability
+    performScroll();
+    const timeout = setTimeout(performScroll, 500);
+    return () => clearTimeout(timeout);
+  }, [activeTab, dashboardView, inventory5.length]);
+
+  // --- Auth & Data Listeners ---
+  useEffect(() => {
+    // Hidden Dev Mode trigger
+    let keyBuffer = '';
+    const handleKeyDown = (e: KeyboardEvent) => {
+      keyBuffer += e.key.toLowerCase();
+      if (keyBuffer.length > 7) keyBuffer = keyBuffer.slice(1);
+      if (keyBuffer === 'devmode') {
+        localStorage.setItem('vault_is_dev', 'true');
+        setUser({
+          uid: 'dev-user',
+          email: 'jgilbeth92@gmail.com',
+          displayName: 'Developer Mode',
+          photoURL: 'https://api.dicebear.com/7.x/avataaars/svg?seed=dev'
+        });
+        addToast('Developer Mode Activated.', 'success');
+        keyBuffer = '';
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
+    // 1. Initial Session Check
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) {
+        setUser({
+          uid: session.user.id,
+          email: session.user.email,
+          displayName: session.user.user_metadata.full_name,
+          photoURL: session.user.user_metadata.avatar_url
+        });
+      } else if (localStorage.getItem('vault_is_dev') === 'true') {
+        // Auto-restore Dev Mode
+        setUser({
+          uid: 'dev-user',
+          email: 'jgilbeth92@gmail.com',
+          displayName: 'Developer Mode',
+          photoURL: 'https://api.dicebear.com/7.x/avataaars/svg?seed=dev'
+        });
+      }
+      setIsAuthReady(true);
+    });
+
+    // 2. Auth State Change Listener
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (localStorage.getItem('vault_is_dev') === 'true') return; // Don't override dev mode
+      
+      if (session) {
+        setUser({
+          uid: session.user.id,
+          email: session.user.email,
+          displayName: session.user.user_metadata.full_name,
+          photoURL: session.user.user_metadata.avatar_url
+        });
+      } else {
+        setUser(null);
+      }
+      setIsAuthReady(true);
+    });
+    return () => {
+      subscription.unsubscribe();
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
+
+  // Helper to fetch ALL rows with pagination beyond Supabase 1000 limit
+  const fetchAllData = async (tableName: string, orderCol?: string) => {
+    try {
+      const { count, error: countErr } = await supabase
+        .from(tableName)
+        .select('*', { count: 'exact', head: true });
+        
+      if (countErr || count === null || count === 0) {
+        const { data, error } = await supabase.from(tableName).select('*').limit(1000);
+        return error ? [] : data || [];
+      }
+
+      const results: any[] = [];
+      const limit = 1000;
+      const totalChunks = Math.ceil(count / limit);
+      
+      for (let i = 0; i < totalChunks; i += 5) {
+        const promises = [];
+        for (let j = 0; j < 5 && i + j < totalChunks; j++) {
+          const chunkIndex = i + j;
+          let query = supabase
+            .from(tableName)
+            .select('*')
+            .range(chunkIndex * limit, chunkIndex * limit + limit - 1);
+          if (orderCol) {
+            query = query.order(orderCol, { ascending: true });
+          }
+          promises.push(query);
+        }
+        
+        const chunkResponses = await Promise.all(promises);
+        for (const res of chunkResponses) {
+          if (res.error) throw res.error;
+          if (res.data) results.push(...res.data);
+        }
+        if (totalChunks > 5) await new Promise(r => setTimeout(r, 50));
+      }
+      return results;
+    } catch (err: any) {
+      console.error(`Gagal sinkronisasi data ${tableName}:`, err);
+      const { data } = await supabase.from(tableName).select('*').limit(1000);
+      return data || [];
+    }
+  };
+
+  // Fetch Data with Live Sync & Cache Update
+  const fetchData = async (forceRefreshConfig = { racks: false, skus: false, inventory: false }) => {
+    if (!user) return;
+    setIsSyncing(true);
+
+    try {
+      // 0. Always sync App Settings & Master Inventory
+      try {
+        const { data: settingsData } = await supabase.from('app_settings').select('settings').eq('id', 'stage_visibility').order('id').maybeSingle();
+        if (settingsData?.settings) {
+          const finalSettings = { ...settingsData.settings };
+          if (finalSettings.all_master === undefined) finalSettings.all_master = true;
+          if (finalSettings.verifications === undefined) finalSettings.verifications = true;
+          setStageSettings(finalSettings);
+        }
+
+        const { data: dupData } = await supabase.from('app_settings').select('settings').eq('id', 'duplicate_sku_config').maybeSingle();
+        if (dupData?.settings?.stages && Array.isArray(dupData.settings.stages) && dupData.settings.stages.length > 0) {
+          setDuplicateSkuConfig(dupData.settings);
+        }
+      } catch (err) {
+        console.error("Gagal load setting", err);
+      }
+
+      try {
+        let allMasterData: any[] = [];
+        let page = 0;
+        let hasMore = true;
+        
+        while (hasMore) {
+          const { data, error } = await supabase
+            .from('sku_all_master_new')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .range(page * 1000, (page + 1) * 1000 - 1);
+            
+          if (error) {
+            console.error("Gagal load master data:", error);
+            break;
+          }
+          
+          if (data && data.length > 0) {
+            allMasterData = [...allMasterData, ...data];
+            if (data.length < 1000) {
+              hasMore = false;
+            } else {
+              page++;
+            }
+          } else {
+            hasMore = false;
+          }
+        }
+
+        if (allMasterData.length > 0) {
+          setAllInventoryMaster(allMasterData.map(m => ({ id: m.id, shelfId: m.shelf_id, sku: m.sku })));
+        } else {
+          setAllInventoryMaster([]);
+        }
+      } catch (err: any) {
+        console.error("Gagal load master data", err);
+      }
+
+      // 1. Sync All Inventory Stages Live (All rows fetched beyond 1000 limit)
+      const [invData, inv2Data, inv3Data, inv4Data, inv5Data, skuData, rackData, verifData, skuVerifData] = await Promise.all([
+        fetchAllData('inventory', 'created_at'),
+        fetchAllData('inventory2', 'created_at'),
+        fetchAllData('inventory3', 'created_at'),
+        fetchAllData('inventory4', 'created_at'),
+        fetchAllData('inventory5', 'created_at'),
+        fetchAllData('sku_master', 'sku_code'),
+        fetchAllData('racks_master', 'rack_code'),
+        fetchAllData('scan_verifications', 'scanned_at'),
+        fetchAllData('sku_verification_master', 'sku')
+      ]);
+
+      // Build instant SKU lookup map to resolve numeric IDs into SKU names
+      const skuMap = new Map<string, string>();
+      for (const s of skuData) {
+        if (s.sku_code && s.description) {
+          skuMap.set(String(s.sku_code).trim(), String(s.description).trim());
+        }
+      }
+
+      const getRealSku = (rawSku: string) => {
+        if (!rawSku) return '-';
+        const trimmed = String(rawSku).trim();
+        if (/^\d+$/.test(trimmed)) {
+          return skuMap.get(trimmed) || trimmed;
+        }
+        return trimmed;
+      };
+
+      // Tahap 1
+      const formattedInv = invData.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).map(item => ({
+        id: item.id,
+        shelfId: item.shelf_id,
+        sku: getRealSku(item.sku),
+        qty: item.qty,
+        userEmail: item.user_email,
+        timestamp: item.created_at,
+        editHistory: item.edit_history || []
+      }));
+      setInventory(formattedInv);
+      await idbSet('vault_cache_inventory', formattedInv);
+
+      // Tahap 2
+      const formattedInv2 = inv2Data.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).map(item => ({
+        id: item.id,
+        shelfId: item.shelf_id,
+        sku: getRealSku(item.sku),
+        qty: item.qty,
+        userEmail: item.user_email,
+        timestamp: item.created_at,
+        editHistory: item.edit_history || []
+      }));
+      setInventory2(formattedInv2);
+      await idbSet('vault_cache_inventory2', formattedInv2);
+
+      // Tahap 3
+      const formattedInv3 = inv3Data.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).map(item => ({
+        id: item.id,
+        shelfId: item.shelf_id,
+        sku: getRealSku(item.sku),
+        qty: item.qty,
+        userEmail: item.user_email,
+        timestamp: item.created_at,
+        editHistory: item.edit_history || []
+      }));
+      setInventory3(formattedInv3);
+      await idbSet('vault_cache_inventory3', formattedInv3);
+
+      // Tahap 4
+      const formattedInv4 = inv4Data.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).map(item => ({
+        id: item.id,
+        shelfId: item.shelf_id,
+        sku: getRealSku(item.sku),
+        qty: item.qty,
+        userEmail: item.user_email,
+        timestamp: item.created_at,
+        editHistory: item.edit_history || []
+      }));
+      setInventory4(formattedInv4);
+      await idbSet('vault_cache_inventory4', formattedInv4);
+
+      // Tahap 5
+      const formattedInv5 = inv5Data.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).map(item => ({
+        id: item.id,
+        shelfId: item.shelf_id,
+        sku: getRealSku(item.sku),
+        qty: item.qty,
+        userEmail: item.user_email,
+        timestamp: item.created_at,
+        editHistory: item.edit_history || []
+      }));
+      setInventory5(formattedInv5);
+      await idbSet('vault_cache_inventory5', formattedInv5);
+
+      // 2. SKU Master
+      const formattedSku = skuData.map(s => ({
+        skuCode: s.sku_code,
+        description: s.description
+      }));
+      setSkuMaster(formattedSku);
+      await idbSet('vault_cache_sku', formattedSku);
+
+      // 3. Rack Master (2 Kolom: ID & RAK)
+      const formattedRacks = rackData.map(r => ({
+        rackCode: r.rack_code || `${r.area || r.id || ''}-${r.column || r.rak || ''}`,
+        id: r.id || r.area || (r.rack_code ? r.rack_code.split('-')[0] : ''),
+        rak: r.rak || r.column || (r.rack_code && r.rack_code.includes('-') ? r.rack_code.split('-').slice(1).join('-') : '')
+      }));
+
+      const naturalSortKey = (s: string) => {
+        let norm = String(s).trim().toUpperCase();
+        return norm.split(/([0-9]+)/).map(text => {
+          const parsed = parseInt(text, 10);
+          return isNaN(parsed) ? text : parsed;
+        });
+      };
+
+      formattedRacks.sort((a, b) => {
+        const keyA = naturalSortKey(a.rackCode);
+        const keyB = naturalSortKey(b.rackCode);
+        for (let i = 0; i < Math.max(keyA.length, keyB.length); i++) {
+          if (keyA[i] === undefined) return -1;
+          if (keyB[i] === undefined) return 1;
+          if (keyA[i] < keyB[i]) return -1;
+          if (keyA[i] > keyB[i]) return 1;
+        }
+        return 0;
+      });
+
+      setRacksMaster(formattedRacks);
+      await idbSet('vault_cache_racks', formattedRacks);
+
+      // 4. Verifications
+      setVerifications(verifData.map(v => ({
+        id: v.id,
+        sku: v.sku,
+        shelf_id: v.shelf_id,
+        user_email: v.user_email,
+        scanned_at: v.scanned_at
+      })));
+
+      // 5. SKU Verification Master
+      if (skuVerifData && skuVerifData.length > 0) {
+        setSkuVerificationMaster(skuVerifData.map(s => s.sku));
+      }
+    } catch (err: any) {
+      console.error('Fetch error:', err);
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const syncInventoryOnly = async () => {
+    console.log("Realtime event detected, syncing all inventory stages...");
+    try {
+      const [inv1Data, inv2Data, inv3Data, inv4Data, inv5Data, verifData] = await Promise.all([
+        fetchAllData('inventory', 'created_at'),
+        fetchAllData('inventory2', 'created_at'),
+        fetchAllData('inventory3', 'created_at'),
+        fetchAllData('inventory4', 'created_at'),
+        fetchAllData('inventory5', 'created_at'),
+        fetchAllData('scan_verifications', 'scanned_at')
+      ]);
+
+      const getRealSkuSync = (rawSku: string) => {
+        if (!rawSku) return '-';
+        const trimmed = String(rawSku).trim();
+        if (/^\d+$/.test(trimmed)) {
+          return skuMapRef.current.get(trimmed) || skuMaster.find(s => s.skuCode === trimmed)?.description || trimmed;
+        }
+        return trimmed;
+      };
+
+      const autoCorrectNumericRows = async (table: string, rows: any[]) => {
+        if (!rows || !Array.isArray(rows)) return;
+        const numeric = rows.filter(r => /^\d+$/.test(String(r.sku || '').trim()));
+        for (const r of numeric) {
+          const trimmed = String(r.sku).trim();
+          const realName = skuMapRef.current.get(trimmed) || skuMaster.find(s => s.skuCode === trimmed)?.description;
+          if (realName) {
+            try {
+              await supabase.from(table).update({ sku: realName }).eq('id', r.id);
+            } catch (err) {
+              console.error(`Auto-heal ${table} error:`, err);
+            }
+          }
+        }
+      };
+
+      if (verifData) {
+        setVerifications(verifData.map(v => ({
+          id: v.id,
+          sku: getRealSkuSync(v.sku),
+          shelf_id: v.shelf_id,
+          user_email: v.user_email,
+          scanned_at: v.scanned_at
+        })));
+      }
+
+      if (inv1Data) {
+        const formatted = inv1Data.map(item => ({
+          id: item.id,
+          shelfId: item.shelf_id,
+          sku: getRealSkuSync(item.sku),
+          qty: item.qty,
+          userEmail: item.user_email,
+          timestamp: item.created_at
+        }));
+        setInventory(formatted);
+        await idbSet('vault_cache_inventory', formatted);
+        autoCorrectNumericRows('inventory', inv1Data);
+      }
+      
+      if (inv2Data) {
+        const formatted2 = inv2Data.map(item => ({
+          id: item.id,
+          shelfId: item.shelf_id,
+          sku: getRealSkuSync(item.sku),
+          qty: item.qty,
+          userEmail: item.user_email,
+          timestamp: item.created_at
+        }));
+        setInventory2(formatted2);
+        await idbSet('vault_cache_inventory2', formatted2);
+        autoCorrectNumericRows('inventory2', inv2Data);
+      }
+
+      if (inv3Data) {
+        const formatted3 = inv3Data.map(item => ({
+          id: item.id,
+          shelfId: item.shelf_id,
+          sku: getRealSkuSync(item.sku),
+          qty: item.qty,
+          userEmail: item.user_email,
+          timestamp: item.created_at
+        }));
+        setInventory3(formatted3);
+        await idbSet('vault_cache_inventory3', formatted3);
+        autoCorrectNumericRows('inventory3', inv3Data);
+      }
+
+      if (inv4Data) {
+        const formatted4 = inv4Data.map(item => ({
+          id: item.id,
+          shelfId: item.shelf_id,
+          sku: getRealSkuSync(item.sku),
+          qty: item.qty,
+          userEmail: item.user_email,
+          timestamp: item.created_at
+        }));
+        setInventory4(formatted4);
+        await idbSet('vault_cache_inventory4', formatted4);
+        autoCorrectNumericRows('inventory4', inv4Data);
+      }
+
+      if (inv5Data) {
+        const formatted5 = inv5Data.map(item => ({
+          id: item.id,
+          shelfId: item.shelf_id,
+          sku: getRealSkuSync(item.sku),
+          qty: item.qty,
+          userEmail: item.user_email,
+          timestamp: item.created_at
+        }));
+        setInventory5(formatted5);
+        await idbSet('vault_cache_inventory5', formatted5);
+        autoCorrectNumericRows('inventory5', inv5Data);
+      }
+    } catch (e) {
+      console.error("Realtime sync failed", e);
+    }
+  };
+
+  // Effects removed since we now derive columns/levels instantly from racksMaster in memory
+  // No longer generating massive overhead API requests when typing.
+  // 2. Data Fetching Effect - Only runs once cache is ready
+  useEffect(() => {
+    if (isCacheLoaded && user?.uid) {
+      fetchData();
+    }
+
+    let fetchTimeout: ReturnType<typeof setTimeout>;
+    const debouncedFetchData = () => {
+      clearTimeout(fetchTimeout);
+      fetchTimeout = setTimeout(() => fetchData(), 2000);
+    };
+
+    let syncTimeout: ReturnType<typeof setTimeout>;
+    const debouncedSyncInventory = () => {
+      clearTimeout(syncTimeout);
+      syncTimeout = setTimeout(() => syncInventoryOnly(), 2000);
+    };
+
+    // Realtime persistence
+    const invChannel = supabase
+      .channel('db-changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'app_settings' }, debouncedFetchData)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'sku_all_master_new' }, debouncedFetchData)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'sku_master' }, debouncedFetchData)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'racks_master' }, debouncedFetchData)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'sku_verification_master' }, debouncedFetchData)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory' }, debouncedSyncInventory)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory2' }, debouncedSyncInventory)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory3' }, debouncedSyncInventory)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory4' }, debouncedSyncInventory)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory5' }, debouncedSyncInventory)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'scan_verifications' }, debouncedSyncInventory)
+      .subscribe();
+
+    return () => {
+      clearTimeout(fetchTimeout);
+      clearTimeout(syncTimeout);
+      supabase.removeChannel(invChannel);
+    };
+  }, [user?.uid, isCacheLoaded]);
+
+  const handleLogin = async () => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: window.location.origin
+      }
+    });
+    if (error) addToast('Login gagal: ' + error.message, 'error');
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    localStorage.removeItem('vault_is_dev');
+    setUser(null);
+    addToast('Berhasil keluar.', 'info');
+    setActiveTab('dashboard');
+  };
+
+  const logActivity = async (action: string, table: string, recordId: string, oldData: any, newData: any) => {
+    try {
+      await supabase.from('activity_logs').insert({
+        user_email: user?.email || 'unknown',
+        action_type: action,
+        table_name: table,
+        record_id: recordId,
+        old_data: oldData,
+        new_data: newData
+      });
+    } catch (e) {
+      console.error('Logging failed:', e);
+    }
+  };
+
+  const handleSaveMapping = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mappingForm.id.trim() || !mappingForm.rak.trim() || !mappingForm.sku.trim()) {
+      addToast('Harap isi Kolom ID, Kolom Rak, dan pilih SKU.', 'error');
+      return;
+    }
+
+    try {
+      const kemasanClean = mappingForm.kemasan.trim().toUpperCase();
+      const rackCode = kemasanClean 
+        ? `${mappingForm.id.trim()}-${mappingForm.rak.trim()}-${kemasanClean}`.toUpperCase()
+        : `${mappingForm.id.trim()}-${mappingForm.rak.trim()}`.toUpperCase();
+      
+      const resolvedSku = resolveSku(mappingForm.sku).trim();
+
+      // ATURAN VALIDASI DUPLIKASI GUDANG:
+      // 1. Jika Rak sama & SKU sama: GAGAL & DITOLAK.
+      // 2. Jika SKU sama & Rak beda: JUGA GAGAL & DITOLAK (1 SKU hanya boleh terdaftar pada 1 Rak).
+      
+      // Verifikasi 1: Cek di memori lokal (Tahap 1 dan tahap aktif lainnya)
+      const stages = duplicateSkuConfig.stages || ['inventory'];
+      const localPool: { shelfId: string; sku: string; stageLabel: string }[] = [];
+      if (stages.includes('inventory')) inventory.forEach(i => localPool.push({ shelfId: i.shelfId, sku: i.sku, stageLabel: 'Tahap 1' }));
+      if (stages.includes('inventory2')) inventory2.forEach(i => localPool.push({ shelfId: i.shelfId, sku: i.sku, stageLabel: 'Tahap 2' }));
+      if (stages.includes('inventory3')) inventory3.forEach(i => localPool.push({ shelfId: i.shelfId, sku: i.sku, stageLabel: 'Tahap 3' }));
+      if (stages.includes('inventory4')) inventory4.forEach(i => localPool.push({ shelfId: i.shelfId, sku: i.sku, stageLabel: 'Tahap 4' }));
+      if (stages.includes('inventory5')) inventory5.forEach(i => localPool.push({ shelfId: i.shelfId, sku: i.sku, stageLabel: 'Tahap 5' }));
+
+      const existingInLocal = localPool.find(item => 
+        resolveSku(item.sku || '').trim().toLowerCase() === resolvedSku.toLowerCase()
+      );
+
+      // Verifikasi 2: Cek langsung di database Supabase untuk memastikan sinkronisasi multi-operator
+      let existingInDb: { shelf_id: string; sku: string } | null = null;
+      try {
+        const { data: dbRows, error: dbErr } = await supabase
+          .from('inventory')
+          .select('id, shelf_id, sku')
+          .ilike('sku', resolvedSku);
+
+        if (!dbErr && dbRows && dbRows.length > 0) {
+          const match = dbRows.find(row => 
+            resolveSku(row.sku || '').trim().toLowerCase() === resolvedSku.toLowerCase()
+          );
+          if (match) {
+            existingInDb = match;
+          }
+        }
+      } catch (checkErr) {
+        console.error('Error saat verifikasi duplikat di Supabase:', checkErr);
+      }
+
+      const existingMatch = existingInLocal 
+        ? { shelf_id: existingInLocal.shelfId, sku: existingInLocal.sku } 
+        : existingInDb;
+
+      if (existingMatch) {
+        const existingShelf = (existingMatch.shelf_id || '').trim().toUpperCase();
+        const isSameRack = existingShelf === rackCode.toUpperCase();
+
+        setDuplicateRejected({
+          show: true,
+          rackCode,
+          sku: resolvedSku,
+          existingRack: existingShelf,
+          reason: isSameRack ? 'same_rack' : 'different_rack'
+        });
+
+        if (isSameRack) {
+          addToast(`Ditolak: Rak ${rackCode} dengan SKU ini sudah terdaftar!`, 'error');
+        } else {
+          addToast(`Ditolak: SKU ini sudah terdaftar di rak lain (${existingShelf})!`, 'error');
+        }
+        return; // STOP! JANGAN simpan ke Supabase!
+      }
+
+      // Save to Tahap 1 (inventory table)
+      const newData = {
+        shelf_id: rackCode,
+        sku: resolvedSku,
+        qty: 1,
+        user_email: user?.email,
+        sub_type: kemasanClean || null
+      };
+
+      await performSave({ ...newData, _targetTable: 'inventory' });
+    } catch (error: any) {
+      addToast('Gagal memverifikasi pemetaan: ' + error.message, 'error');
+    }
+  };
+
+  const performSave = async (data: any, existingId?: string) => {
+    try {
+      const targetTable = data._targetTable || 'inventory';
+      const cleanData = { ...data };
+      delete cleanData._targetTable; // Remove helper before saving
+
+      // Pastikan SKU selalu berupa nama deskripsi SKU asli, bukan angka ID
+      if (cleanData.sku) {
+        cleanData.sku = resolveSku(cleanData.sku);
+      }
+
+      let error;
+      if (existingId) {
+        const oldItem1 = inventory.find(i => i.id === existingId);
+        const oldItem2 = inventory2.find(i => i.id === existingId);
+        const oldItem3 = inventory3.find(i => i.id === existingId);
+        const oldItem4 = inventory4.find(i => i.id === existingId);
+        const oldItem5 = inventory5.find(i => i.id === existingId);
+        const oldItem = oldItem1 || oldItem2 || oldItem3 || oldItem4 || oldItem5;
+        
+        const { error: updateErr } = await supabase
+          .from(targetTable)
+          .update({
+            sku: cleanData.sku,
+            qty: 1,
+            user_email: user?.email,
+            sub_type: cleanData.sub_type || null
+          })
+          .eq('id', existingId);
+        error = updateErr;
+        
+        await logActivity('UPDATE', targetTable, cleanData.shelf_id, oldItem, { ...oldItem, sku: cleanData.sku, user_email: user?.email });
+      } else {
+        const { error: insertErr } = await supabase
+          .from(targetTable) // Save to the specified target table
+          .insert(cleanData);
+        error = insertErr;
+        
+        await logActivity('INSERT', targetTable, cleanData.shelf_id, null, cleanData);
+      }
+
+      if (error) throw error;
+
+      await syncInventoryOnly();
+      
+      addToast(`Rak ${cleanData.shelf_id} berhasil dipetakan!`, 'success');
+      setMappingForm({ id: '', rak: '', kemasan: '', sku: '' });
+      setSkuSearch('');
+      setIdSearch('');
+      setRakSearch('');
+      setKemasanSearch('');
+      setDuplicateWarning({ show: false });
+      setActiveTab('dashboard');
+    } catch (error: any) {
+      addToast('Gagal menyimpan pemetaan: ' + error.message, 'error');
+    }
+  };
+
+  const confirmOverwrite = async () => {
+    if (duplicateWarning.newData) {
+      await performSave(duplicateWarning.newData, duplicateWarning.existingId);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    try {
+      const oldItem1 = inventory.find(i => i.id === id);
+      const oldItem2 = inventory2.find(i => i.id === id);
+      const oldItem3 = inventory3.find(i => i.id === id);
+      const oldItem4 = inventory4.find(i => i.id === id);
+      const oldItem5 = inventory5.find(i => i.id === id);
+      const oldItem = oldItem1 || oldItem2 || oldItem3 || oldItem4 || oldItem5;
+      const targetTable = oldItem1 ? 'inventory' : oldItem2 ? 'inventory2' : oldItem3 ? 'inventory3' : oldItem4 ? 'inventory4' : 'inventory5';
+
+      const { error } = await supabase.from(targetTable).delete().eq('id', id);
+      if (error) throw error;
+      
+      await logActivity('DELETE', targetTable, oldItem?.shelfId || id, oldItem, null);
+
+      // Force instant UI refresh
+      if (oldItem1) setInventory(prev => prev.filter(i => i.id !== id));
+      if (oldItem2) setInventory2(prev => prev.filter(i => i.id !== id));
+      if (oldItem3) setInventory3(prev => prev.filter(i => i.id !== id));
+      if (oldItem4) setInventory4(prev => prev.filter(i => i.id !== id));
+      if (oldItem5) setInventory5(prev => prev.filter(i => i.id !== id));
+      
+      addToast('Item dihapus dari inventaris.', 'success');
+      setIsDeleting(null);
+    } catch (error: any) {
+      addToast('Gagal menghapus item: ' + error.message, 'error');
+    }
+  };
+
+  const handleConfirmVerify = async () => {
+    if (!verifyData) return;
+    try {
+      let finalSku = verifyData.sku;
+      let finalShelfId = verifyData.shelfId;
+
+      if (verifyData.isManual) {
+        finalSku = manualVerifyForm.sku;
+        
+        if (!finalSku) {
+          addToast('SKU tidak boleh kosong', 'error');
+          return;
+        }
+
+        if (manualVerifyForm.rackStatus === 'ASSIGNED') {
+          const p1 = manualVerifyForm.part1.trim();
+          const p2 = manualVerifyForm.part2.trim();
+          
+          if (!p1 || !p2) {
+            addToast('Lokasi rak (ID dan Rak) tidak lengkap', 'error');
+            return;
+          }
+          
+          finalShelfId = `${p1}-${p2}`.toUpperCase();
+        } else {
+          finalShelfId = '';
+        }
+      }
+
+      const insertData: any = {
+        sku: finalSku,
+        shelf_id: finalShelfId || null,
+        user_email: user?.email || 'unknown',
+        rack_status: verifyData.isManual ? manualVerifyForm.rackStatus : 'ASSIGNED'
+      };
+      const { error } = await supabase.from('scan_verifications').insert(insertData);
+      if (error) throw error;
+      const statusLabel = manualVerifyForm.rackStatus === 'BARANG_BARU' ? ' (Barang Baru)' : manualVerifyForm.rackStatus === 'BELUM_ADA_RAK' ? ' (Belum Ada Rak)' : '';
+      addToast(`Verifikasi berhasil disimpan!${statusLabel}`, 'success');
+      setVerifyData(null);
+      setManualVerifyForm({ sku: '', part1: '', part2: '', part3: '', part4: '', rackStatus: 'ASSIGNED' });
+      fetchData(); 
+    } catch (e: any) {
+      addToast('Gagal menyimpan verifikasi: ' + e.message, 'error');
+    }
+  };
+
+  // Custom Dashboard Complex Sorting function
+  const sortCoordData = (data: InventoryItem[], sortType: 'date' | 'rak' | 'rak_desc' | 'kolom' | 'level') => {
+    if (sortType === 'date') return data; // Default from DB is already ordered by date descending
+    
+    return [...data].sort((a, b) => {
+      const partsA = (a.shelfId || '').split('-');
+      const partsB = (b.shelfId || '').split('-');
+      
+      const lorongA = parseInt(partsA[0]) || 0;
+      const lorongB = parseInt(partsB[0]) || 0;
+      const areaA = partsA[1] || '';
+      const areaB = partsB[1] || '';
+      const kolomA = parseInt(partsA[2]) || 0;
+      const kolomB = parseInt(partsB[2]) || 0;
+      const levelA = parseInt(partsA[3]) || 0;
+      const levelB = parseInt(partsB[3]) || 0;
+
+      if (sortType === 'rak' || sortType === 'rak_desc') {
+        const modifier = sortType === 'rak_desc' ? -1 : 1;
+        // Priority: Lorong -> Area Length -> Area Lexical -> Kolom -> Level
+        if (lorongA !== lorongB) return (lorongA - lorongB) * modifier;
+        if (areaA.length !== areaB.length) return (areaA.length - areaB.length) * modifier;
+        if (areaA !== areaB) return areaA.localeCompare(areaB) * modifier;
+        if (kolomA !== kolomB) return (kolomA - kolomB) * modifier;
+        return (levelA - levelB) * modifier;
+      }
+      
+      if (sortType === 'kolom') {
+        // Priority: Kolom -> Lorong -> Area -> Level
+        if (kolomA !== kolomB) return kolomA - kolomB;
+        if (lorongA !== lorongB) return lorongA - lorongB;
+        if (areaA.length !== areaB.length) return areaA.length - areaB.length;
+        if (areaA !== areaB) return areaA.localeCompare(areaB);
+        return levelA - levelB;
+      }
+
+      if (sortType === 'level') {
+        // Priority: Level -> Lorong -> Area -> Kolom
+        if (levelA !== levelB) return levelA - levelB;
+        if (lorongA !== lorongB) return lorongA - lorongB;
+        if (areaA.length !== areaB.length) return areaA.length - areaB.length;
+        if (areaA !== areaB) return areaA.localeCompare(areaB);
+        return kolomA - kolomB;
+      }
+
+      return 0;
+    });
+  };
+
+  const filteredInventory = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    let result = inventory;
+    if (q) {
+      const words = q.split(/\s+/).filter(Boolean);
+      result = inventory.filter(item => {
+        const shelfId = (item.shelfId || '').toLowerCase();
+        const sku = (item.sku || '').toLowerCase();
+        const realSku = resolveSku(item.sku).toLowerCase();
+        if (searchType === 'sku') {
+          return words.every(w => sku.includes(w) || realSku.includes(w));
+        } else {
+          return words.every(w => shelfId.includes(w));
+        }
+      });
+    }
+    return sortCoordData(result, dashboardSort);
+  }, [inventory, searchQuery, dashboardSort, searchType]);
+
+  const filteredInventory2 = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    let result = inventory2;
+    if (q) {
+      const words = q.split(/\s+/).filter(Boolean);
+      result = inventory2.filter(item => {
+        const shelfId = (item.shelfId || '').toLowerCase();
+        const sku = (item.sku || '').toLowerCase();
+        const realSku = resolveSku(item.sku).toLowerCase();
+        if (searchType === 'sku') {
+          return words.every(w => sku.includes(w) || realSku.includes(w));
+        } else {
+          return words.every(w => shelfId.includes(w));
+        }
+      });
+    }
+    return sortCoordData(result, dashboardSort);
+  }, [inventory2, searchQuery, dashboardSort, searchType]);
+
+  const filteredInventory3 = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    let result = inventory3;
+    if (q) {
+      const words = q.split(/\s+/).filter(Boolean);
+      result = inventory3.filter(item => {
+        const shelfId = (item.shelfId || '').toLowerCase();
+        const sku = (item.sku || '').toLowerCase();
+        const realSku = resolveSku(item.sku).toLowerCase();
+        if (searchType === 'sku') {
+          return words.every(w => sku.includes(w) || realSku.includes(w));
+        } else {
+          return words.every(w => shelfId.includes(w));
+        }
+      });
+    }
+    return sortCoordData(result, dashboardSort);
+  }, [inventory3, searchQuery, dashboardSort, searchType]);
+
+  const filteredInventory4 = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    let result = inventory4;
+    if (q) {
+      const words = q.split(/\s+/).filter(Boolean);
+      result = inventory4.filter(item => {
+        const shelfId = (item.shelfId || '').toLowerCase();
+        const sku = (item.sku || '').toLowerCase();
+        const realSku = resolveSku(item.sku).toLowerCase();
+        if (searchType === 'sku') {
+          return words.every(w => sku.includes(w) || realSku.includes(w));
+        } else {
+          return words.every(w => shelfId.includes(w));
+        }
+      });
+    }
+    return sortCoordData(result, dashboardSort);
+  }, [inventory4, searchQuery, dashboardSort, searchType]);
+
+  const filteredInventory5 = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    let result = inventory5;
+    if (q) {
+      const words = q.split(/\s+/).filter(Boolean);
+      result = inventory5.filter(item => {
+        const shelfId = (item.shelfId || '').toLowerCase();
+        const sku = (item.sku || '').toLowerCase();
+        const realSku = resolveSku(item.sku).toLowerCase();
+        if (searchType === 'sku') {
+          return words.every(w => sku.includes(w) || realSku.includes(w));
+        } else {
+          return words.every(w => shelfId.includes(w));
+        }
+      });
+    }
+    return sortCoordData(result, dashboardSort);
+  }, [inventory5, searchQuery, dashboardSort, searchType]);
+
+  const filteredMaster = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    console.log(`[V3-FILTER] searchQuery state = "${searchQuery}", trimmed q = "${q}", searchType = ${searchType}, totalMaster = ${allInventoryMaster.length}`);
+    if (!q) {
+      console.log(`[V3-FILTER] No query, returning first 100 of ${allInventoryMaster.length} items`);
+      return allInventoryMaster.slice(0, 100);
+    }
+    // Use the FULL query string as a single search term (no word splitting)
+    // This ensures "md-100" is matched as one complete string, not split into "md" and "100"
+    const results = allInventoryMaster.filter(item => {
+      if (searchType === 'sku') {
+        const skuLower = (item.sku || '').toLowerCase();
+        const match = skuLower.includes(q);
+        return match;
+      } else {
+        const shelfLower = (item.shelfId || '').toLowerCase();
+        const match = shelfLower.includes(q);
+        return match;
+      }
+    });
+    console.log(`[V3-FILTER] Query: "${q}", Type: ${searchType}, Total: ${allInventoryMaster.length}, Matches: ${results.length}`);
+    if (results.length > 0 && results.length <= 5) {
+      results.forEach(r => console.log(`  [V3-MATCH] SKU="${r.sku}", Shelf="${r.shelfId}"`));
+    }
+    return results.slice(0, 100);
+  }, [allInventoryMaster, searchQuery, searchType]);
+
+
+  // --- Kalkulasi Duplikat SKU untuk Dasbor ---
+  const duplicateDashboardItems = useMemo(() => {
+    const stages = duplicateSkuConfig.stages || ['inventory'];
+    const itemsWithStage: (InventoryItem & { _stageTable: string; _stageLabel: string })[] = [];
+
+    if (stages.includes('inventory')) {
+      inventory.forEach(i => itemsWithStage.push({ ...i, _stageTable: 'inventory', _stageLabel: 'Tahap 1' }));
+    }
+    if (stages.includes('inventory2')) {
+      inventory2.forEach(i => itemsWithStage.push({ ...i, _stageTable: 'inventory2', _stageLabel: 'Tahap 2' }));
+    }
+    if (stages.includes('inventory3')) {
+      inventory3.forEach(i => itemsWithStage.push({ ...i, _stageTable: 'inventory3', _stageLabel: 'Tahap 3' }));
+    }
+    if (stages.includes('inventory4')) {
+      inventory4.forEach(i => itemsWithStage.push({ ...i, _stageTable: 'inventory4', _stageLabel: 'Tahap 4' }));
+    }
+    if (stages.includes('inventory5')) {
+      inventory5.forEach(i => itemsWithStage.push({ ...i, _stageTable: 'inventory5', _stageLabel: 'Tahap 5' }));
+    }
+
+    const skuGroups = new Map<string, typeof itemsWithStage>();
+    for (const it of itemsWithStage) {
+      const key = (it.sku || '').trim().toLowerCase();
+      if (!key) continue;
+      if (!skuGroups.has(key)) {
+        skuGroups.set(key, []);
+      }
+      skuGroups.get(key)!.push(it);
+    }
+
+    const results: typeof itemsWithStage = [];
+    skuGroups.forEach((group) => {
+      const uniqueShelves = new Set(group.map(g => (g.shelfId || '').trim().toUpperCase()));
+      if (uniqueShelves.size > 1) {
+        results.push(...group);
+      }
+    });
+
+    return results.sort((a, b) => {
+      const cmp = (a.sku || '').localeCompare(b.sku || '', 'id-ID');
+      if (cmp !== 0) return cmp;
+      return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
+    });
+  }, [duplicateSkuConfig, inventory, inventory2, inventory3, inventory4, inventory5]);
+
+  const filteredDuplicateDashboard = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    if (!q) return duplicateDashboardItems;
+    return duplicateDashboardItems.filter(item => 
+      (item.sku || '').toLowerCase().includes(q) ||
+      (item.shelfId || '').toLowerCase().includes(q) ||
+      (item.userEmail || '').toLowerCase().includes(q)
+    );
+  }, [duplicateDashboardItems, searchQuery]);
+
+  const openEditDupDashboard = (item: any) => {
+    const parts = (item.shelfId || '').split('-');
+    let idPart = '';
+    let rakPart = '';
+    let kemasanPart = '';
+    if (parts.length >= 3) {
+      idPart = parts[0] || '';
+      rakPart = parts[1] || '';
+      kemasanPart = parts.slice(2).join('-');
+    } else if (parts.length === 2) {
+      idPart = parts[0] || '';
+      rakPart = parts[1] || '';
+    } else {
+      idPart = parts[0] || '';
+    }
+    setEditingDupDashboardItem({
+      id: item.id,
+      shelfId: item.shelfId,
+      sku: item.sku,
+      userEmail: item.userEmail,
+      _stageTable: item._stageTable,
+      _stageLabel: item._stageLabel,
+      editHistory: item.editHistory || item.edit_history || []
+    });
+    setEditDupDashboardForm({
+      idPart,
+      rakPart,
+      kemasanPart,
+      sku: item.sku
+    });
+  };
+
+  const handleSaveDupDashboardEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingDupDashboardItem) return;
+    if (!editDupDashboardForm.idPart.trim() || !editDupDashboardForm.rakPart.trim() || !editDupDashboardForm.sku.trim()) {
+      addToast('Harap lengkapi Kolom ID, Rak, dan SKU.', 'error');
+      return;
+    }
+
+    const kemasanClean = editDupDashboardForm.kemasanPart.trim().toUpperCase();
+    const newShelf = kemasanClean 
+      ? `${editDupDashboardForm.idPart.trim()}-${editDupDashboardForm.rakPart.trim()}-${kemasanClean}`.toUpperCase()
+      : `${editDupDashboardForm.idPart.trim()}-${editDupDashboardForm.rakPart.trim()}`.toUpperCase();
+    const newSku = editDupDashboardForm.sku.trim();
+
+    setIsSavingDupDashboardEdit(true);
+    try {
+      const existingHistory = Array.isArray(editingDupDashboardItem.editHistory) ? editingDupDashboardItem.editHistory : [];
+      const historyEntry = {
+        edited_at: new Date().toISOString(),
+        edited_by: user?.email || 'admin',
+        previous_user: editingDupDashboardItem.userEmail || 'unknown',
+        previous_shelf: editingDupDashboardItem.shelfId,
+        new_shelf: newShelf,
+        previous_sku: editingDupDashboardItem.sku,
+        new_sku: newSku
+      };
+      const updatedHistory = [historyEntry, ...existingHistory];
+
+      const { error } = await supabase
+        .from(editingDupDashboardItem._stageTable)
+        .update({
+          shelf_id: newShelf,
+          sku: newSku,
+          sub_type: kemasanClean || null,
+          user_email: user?.email, // Kolom user terupdate ke email yang merevisi!
+          edit_history: updatedHistory
+        })
+        .eq('id', editingDupDashboardItem.id);
+
+      if (error) throw error;
+
+      await logActivity('UPDATE_DUPLICATE_REVISION', editingDupDashboardItem._stageTable, newShelf, editingDupDashboardItem, {
+        ...editingDupDashboardItem,
+        shelf_id: newShelf,
+        sku: newSku,
+        user_email: user?.email,
+        edit_history: updatedHistory
+      });
+
+      addToast('Data pemetaan duplikat berhasil direvisi & email penginput diperbarui!', 'success');
+      setEditingDupDashboardItem(null);
+      await syncInventoryOnly();
+    } catch (err: any) {
+      addToast('Gagal merevisi data: ' + err.message, 'error');
+    } finally {
+      setIsSavingDupDashboardEdit(false);
+    }
+  };
+
+  const filteredSkus = useMemo(() => {
+    const q = skuSearch.toLowerCase().trim();
+    let list = skuMaster;
+    if (q) {
+      list = skuMaster.filter(s => 
+        (s.description && s.description.toLowerCase().includes(q)) ||
+        (s.skuCode && s.skuCode.toLowerCase().includes(q))
+      );
+    }
+    const sorted = [...list].sort((a, b) => {
+      const nameA = (a.description || a.skuCode || '').trim();
+      const nameB = (b.description || b.skuCode || '').trim();
+      const cmp = nameA.localeCompare(nameB, 'id-ID', { numeric: true, sensitivity: 'base' });
+      return skuSortOrder === 'asc' ? cmp : -cmp;
+    });
+    return sorted.slice(0, 200);
+  }, [skuMaster, skuSearch, skuSortOrder]);
+
+
+  // --- Loading State ---
+  const filteredVerifications = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    let result = verifications;
+    if (q) {
+      const words = q.split(/\s+/).filter(Boolean);
+      result = verifications.filter(item => {
+        const shelfId = (item.shelf_id || '').toLowerCase();
+        const sku = (item.sku || '').toLowerCase();
+        if (searchType === 'sku') {
+          return words.every(w => sku.includes(w));
+        } else {
+          return words.every(w => shelfId.includes(w));
+        }
+      });
+    }
+    return result;
+  }, [verifications, searchQuery, searchType]);
+
+  if (!isAuthReady) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen bg-slate-50">
+        <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+        <p className="mt-4 text-slate-600 font-medium">Menghubungkan ke VAULT NEXUS...</p>
+      </div>
+    );
+  }
+
+  // --- Login Screen ---
+  if (!user) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen bg-slate-50 p-6">
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="bg-white p-8 rounded-3xl shadow-xl shadow-blue-100 max-w-sm w-full text-center"
+        >
+          <div className="bg-blue-600 w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg shadow-blue-200">
+            <Layers className="text-white w-8 h-8" />
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900 mb-2">QR SKU Finder</h1>
+          <p className="text-slate-500 mb-8 leading-relaxed text-sm">
+            Sistem pencarian SKU cerdas berbasis pemindaian QR/Barcode Rak. Silakan masuk untuk mengakses database.
+          </p>
+          <button 
+            onClick={handleLogin}
+            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-4 rounded-2xl transition-all active:scale-95 flex items-center justify-center gap-3 shadow-md shadow-blue-100"
+          >
+            <UserIcon className="w-5 h-5" />
+            Masuk dengan Google
+          </button>
+        </motion.div>
+      </div>
+    );
+  }
+
+
+  return (
+    <>
+      <Routes>
+      <Route path="/" element={
+        <MainLayout 
+          user={user} 
+          activeTab={activeTab} 
+          setActiveTab={setActiveTab} 
+          searchQuery={searchQuery} 
+          setSearchQuery={handleSetSearchQuery}
+          searchType={searchType}
+          setSearchType={setSearchType}
+          isSearchTypeOpen={isSearchTypeOpen}
+          setIsSearchTypeOpen={setIsSearchTypeOpen}
+          isDeleting={isDeleting}
+          setIsDeleting={setIsDeleting}
+          handleDelete={handleDelete}
+          toasts={toasts}
+          isAdmin={isAdmin}
+          isSyncing={isSyncing}
+          duplicateWarning={duplicateWarning}
+          setDuplicateWarning={setDuplicateWarning}
+          duplicateRejected={duplicateRejected}
+          setDuplicateRejected={setDuplicateRejected}
+          confirmOverwrite={confirmOverwrite}
+          onRefresh={fetchData}
+          onScanClick={() => setScannerMode('search')}
+          onVerifyClick={() => setScannerMode('verify')}
+        >
+          {scannerMode !== 'none' && (
+            <BarcodeScanner 
+              onScan={(code) => {
+                const extractedSku = extractSKU(code);
+                if (scannerMode === 'search') {
+                  React.startTransition(() => {
+                    handleSetSearchQuery(code);
+                  });
+                  setScannerMode('none');
+                  addToast(`Berhasil scan: ${extractedSku}`, 'success');
+                } else if (scannerMode === 'verify') {
+                  setScannerMode('none');
+                  const foundItem = allInventoryMaster.find(item => item.sku === extractedSku);
+                  if (foundItem) {
+                    setVerifyData({ sku: foundItem.sku, shelfId: foundItem.shelfId });
+                    addToast(`SKU ditemukan, silakan konfirmasi`, 'success');
+                  } else {
+                    setVerifyData({ sku: extractedSku, shelfId: '', isManual: true });
+                    setManualVerifyForm(prev => ({ ...prev, sku: extractedSku }));
+                    addToast(`SKU ${extractedSku} tidak ditemukan, masuk mode manual`, 'info');
+                  }
+                }
+              }}
+              onClose={() => setScannerMode('none')}
+            />
+          )}
+          {activeTab === 'dashboard' && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
+              {/* Segmented Stage Filter Bar - Kompak & Cepat Diakses */}
+              <div 
+                ref={tabContainerRef}
+                role="tablist"
+                aria-label="Filter Tahap Gudang"
+                className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 scroll-smooth"
+              >
+                {stageSettings.all_master && (
+                  <button 
+                    type="button"
+                    role="tab"
+                    aria-selected={dashboardView === 'all_master'}
+                    onClick={() => setDashboardView('all_master')}
+                    data-active={dashboardView === 'all_master'}
+                    className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${
+                      dashboardView === 'all_master' 
+                        ? 'bg-slate-900 text-white border-slate-900 shadow-sm' 
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+                    }`}
+                  >
+                    <span>Semua Data</span>
+                    <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono ${dashboardView === 'all_master' ? 'bg-slate-800 text-amber-300' : 'bg-slate-100 text-slate-600'}`}>
+                      {allInventoryMaster.length}
+                    </span>
+                  </button>
+                )}
+                {stageSettings.inventory && (
+                  <button 
+                    type="button"
+                    role="tab"
+                    aria-selected={dashboardView === 'inventory'}
+                    onClick={() => setDashboardView('inventory')}
+                    data-active={dashboardView === 'inventory'}
+                    className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${
+                      dashboardView === 'inventory' 
+                        ? 'bg-slate-900 text-white border-slate-900 shadow-sm' 
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+                    }`}
+                  >
+                    <span>Tahap 1</span>
+                    <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono ${dashboardView === 'inventory' ? 'bg-slate-800 text-amber-300' : 'bg-slate-100 text-slate-600'}`}>
+                      {inventory.length}
+                    </span>
+                  </button>
+                )}
+
+                {/* Tab Duplikat SKU (Langsung di samping kanan tab Tahap 1) */}
+                <button 
+                  type="button"
+                  role="tab"
+                  aria-selected={dashboardView === 'duplicate_sku'}
+                  onClick={() => setDashboardView('duplicate_sku')}
+                  data-active={dashboardView === 'duplicate_sku'}
+                  className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${
+                    dashboardView === 'duplicate_sku' 
+                      ? 'bg-amber-600 text-white border-amber-600 shadow-sm' 
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-amber-50 hover:border-amber-300'
+                  }`}
+                  title="Tampilkan data duplikat SKU lintas rak"
+                >
+                  <AlertTriangle className={`w-3.5 h-3.5 ${dashboardView === 'duplicate_sku' ? 'text-white' : 'text-amber-500'}`} />
+                  <span>Duplikat SKU</span>
+                  <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-bold ${
+                    dashboardView === 'duplicate_sku' 
+                      ? 'bg-amber-700 text-amber-100' 
+                      : 'bg-amber-100 text-amber-900 border border-amber-300'
+                  }`}>
+                    {duplicateDashboardItems.length}
+                  </span>
+                </button>
+                {stageSettings.inventory2 && (
+                  <button 
+                    type="button"
+                    role="tab"
+                    aria-selected={dashboardView === 'inventory2'}
+                    onClick={() => setDashboardView('inventory2')}
+                    data-active={dashboardView === 'inventory2'}
+                    className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${
+                      dashboardView === 'inventory2' 
+                        ? 'bg-slate-900 text-white border-slate-900 shadow-sm' 
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+                    }`}
+                  >
+                    <span>Tahap 2</span>
+                    <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono ${dashboardView === 'inventory2' ? 'bg-slate-800 text-amber-300' : 'bg-slate-100 text-slate-600'}`}>
+                      {inventory2.length}
+                    </span>
+                  </button>
+                )}
+                {stageSettings.inventory3 && (
+                  <button 
+                    type="button"
+                    role="tab"
+                    aria-selected={dashboardView === 'inventory3'}
+                    onClick={() => setDashboardView('inventory3')}
+                    data-active={dashboardView === 'inventory3'}
+                    className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${
+                      dashboardView === 'inventory3' 
+                        ? 'bg-slate-900 text-white border-slate-900 shadow-sm' 
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+                    }`}
+                  >
+                    <span>Tahap 3</span>
+                    <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono ${dashboardView === 'inventory3' ? 'bg-slate-800 text-amber-300' : 'bg-slate-100 text-slate-600'}`}>
+                      {inventory3.length}
+                    </span>
+                  </button>
+                )}
+                {stageSettings.inventory4 && (
+                  <button 
+                    type="button"
+                    role="tab"
+                    aria-selected={dashboardView === 'inventory4'}
+                    onClick={() => setDashboardView('inventory4')}
+                    data-active={dashboardView === 'inventory4'}
+                    className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${
+                      dashboardView === 'inventory4' 
+                        ? 'bg-slate-900 text-white border-slate-900 shadow-sm' 
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+                    }`}
+                  >
+                    <span>Tahap 4</span>
+                    <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono ${dashboardView === 'inventory4' ? 'bg-slate-800 text-amber-300' : 'bg-slate-100 text-slate-600'}`}>
+                      {inventory4.length}
+                    </span>
+                  </button>
+                )}
+                {stageSettings.inventory5 && (
+                  <button 
+                    type="button"
+                    role="tab"
+                    aria-selected={dashboardView === 'inventory5'}
+                    onClick={() => setDashboardView('inventory5')}
+                    data-active={dashboardView === 'inventory5'}
+                    className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${
+                      dashboardView === 'inventory5' 
+                        ? 'bg-slate-900 text-white border-slate-900 shadow-sm' 
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+                    }`}
+                  >
+                    <span>Tahap 5</span>
+                    <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono ${dashboardView === 'inventory5' ? 'bg-slate-800 text-amber-300' : 'bg-slate-100 text-slate-600'}`}>
+                      {inventory5.length}
+                    </span>
+                  </button>
+                )}
+                {stageSettings.verifications && (
+                  <button 
+                    type="button"
+                    role="tab"
+                    aria-selected={dashboardView === 'verifications'}
+                    onClick={() => setDashboardView('verifications')}
+                    data-active={dashboardView === 'verifications'}
+                    className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${
+                      dashboardView === 'verifications' 
+                        ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm' 
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+                    }`}
+                  >
+                    <span>Verifikasi Staff</span>
+                    <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono ${dashboardView === 'verifications' ? 'bg-emerald-800 text-emerald-100' : 'bg-slate-100 text-slate-600'}`}>
+                      {verifications.length}
+                    </span>
+                  </button>
+                )}
+
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-xs font-black text-slate-700 uppercase tracking-wider px-0.5">
+                    {dashboardView === 'all_master' ? 'Master Data Barang' : dashboardView === 'verifications' ? 'Riwayat Verifikasi Rak' : dashboardView === 'duplicate_sku' ? 'Data Duplikat SKU (Lintas Rak)' : 'Aktivitas Terkini Gudang'}
+                  </h2>
+                </div>
+                {dashboardView !== 'all_master' && (
+                  <div className="relative w-full sm:w-auto">
+                    <select
+                      value={dashboardSort}
+                      onChange={(e: any) => setDashboardSort(e.target.value)}
+                      className="appearance-none w-full sm:w-auto bg-white text-slate-700 outline-none text-xs font-bold pl-3.5 pr-8 py-2 rounded-lg cursor-pointer focus:ring-2 focus:ring-slate-200 border border-slate-200 shadow-sm"
+                    >
+                      <option value="date">Urutan: Terbaru</option>
+                      <option value="rak">Lorong & Area (A-Z)</option>
+                      <option value="rak_desc">Lorong & Area (Z-A)</option>
+                      <option value="kolom">Kolom (ID Barang)</option>
+                      <option value="level">Level (Lantai)</option>
+                    </select>
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {dashboardView === 'all_master' ? (
+                <div className="flex flex-col gap-3">
+                  {filteredMaster.length === 1 && searchQuery.trim() !== '' ? (
+                    <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 text-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="space-y-2 flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xl sm:text-2xl font-black text-amber-400 bg-slate-800/90 px-3 py-1 rounded-lg border border-slate-700 tracking-wider">
+                            {filteredMaster[0].shelfId}
+                          </span>
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-300 bg-emerald-950/80 border border-emerald-800 px-2.5 py-0.5 rounded-md">
+                            Cocok Tepat
+                          </span>
+                        </div>
+                        <h3 className="text-base sm:text-lg font-bold text-white break-words">
+                          {resolveSku(filteredMaster[0].sku)}
+                        </h3>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button 
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(`${filteredMaster[0].shelfId} - ${resolveSku(filteredMaster[0].sku)}`);
+                            addToast('Disalin ke clipboard', 'success');
+                          }}
+                          className="min-h-[44px] px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-lg border border-slate-700 transition-colors"
+                        >
+                          Salin
+                        </button>
+                        <button 
+                          type="button"
+                          onClick={() => { 
+                            const parts = (filteredMaster[0].shelfId || '').split('-');
+                            let idPart = '';
+                            let rakPart = '';
+                            let kemasanPart = '';
+                            if (parts.length >= 3) {
+                              idPart = parts[0] || '';
+                              rakPart = parts[1] || '';
+                              kemasanPart = parts.slice(2).join('-');
+                            } else if (parts.length === 2) {
+                              idPart = parts[0] || '';
+                              rakPart = parts[1] || '';
+                              kemasanPart = '';
+                            } else {
+                              idPart = parts[0] || '';
+                              rakPart = '';
+                              kemasanPart = '';
+                            }
+                            const realSku = resolveSku(filteredMaster[0].sku);
+                            setMappingForm({ 
+                              id: idPart,
+                              rak: rakPart,
+                              kemasan: kemasanPart,
+                              sku: realSku 
+                            });
+                            setActiveTab('mapping'); 
+                            setSkuSearch(realSku); 
+                          }} 
+                          className="min-h-[44px] px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg transition-colors flex items-center gap-1.5"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                          <span>Edit Pemetaan</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    filteredMaster.map((item) => (
+                      <div 
+                        key={item.id} 
+                        onClick={() => setSearchQuery(resolveSku(item.sku) || item.shelfId)}
+                        className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm transition-all hover:border-slate-300 hover:bg-slate-50/50 cursor-pointer flex items-start justify-between group gap-3"
+                      >
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between mb-1.5">
+                            <span className="font-mono bg-slate-100 text-slate-800 font-bold text-xs px-2.5 py-0.5 rounded border border-slate-200">{item.shelfId}</span>
+                          </div>
+                          <h3 className="text-sm font-semibold text-slate-900 leading-snug break-words">{resolveSku(item.sku)}</h3>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button 
+                            type="button"
+                            onClick={(e) => { 
+                              e.stopPropagation();
+                              const parts = (item.shelfId || '').split('-');
+                              let idPart = '';
+                              let rakPart = '';
+                              let kemasanPart = '';
+                              if (parts.length >= 3) {
+                                idPart = parts[0] || '';
+                                rakPart = parts[1] || '';
+                                kemasanPart = parts.slice(2).join('-');
+                              } else if (parts.length === 2) {
+                                idPart = parts[0] || '';
+                                rakPart = parts[1] || '';
+                                kemasanPart = '';
+                              } else {
+                                idPart = parts[0] || '';
+                                rakPart = '';
+                                kemasanPart = '';
+                              }
+                              const realSku = resolveSku(item.sku);
+                              setMappingForm({ 
+                                id: idPart,
+                                rak: rakPart,
+                                kemasan: kemasanPart,
+                                sku: realSku 
+                              });
+                              setActiveTab('mapping'); 
+                              setSkuSearch(realSku); 
+                            }} 
+                            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-blue-600 rounded-lg hover:bg-slate-100"
+                            title="Edit Pemetaan"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                  {filteredMaster.length === 0 && (
+                    <div className="text-center p-8 text-slate-500 font-semibold text-xs border border-dashed border-slate-200 rounded-xl">Belum ada master data.</div>
+                  )}
+                </div>
+              ) : dashboardView === 'duplicate_sku' ? (
+                filteredDuplicateDashboard.length === 0 ? (
+                  <div className="bg-white rounded-xl p-10 text-center border border-dashed border-slate-300">
+                    <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-3" />
+                    <p className="text-slate-800 text-sm font-bold">Tidak Ada Duplikat SKU</p>
+                    <p className="text-slate-500 text-xs font-medium mt-1">
+                      {searchQuery ? 'Tidak ada data duplikat yang sesuai pencarian.' : 'Seluruh SKU di tahap terpilih berada di lokasi rak yang unik.'}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="bg-amber-50 border border-amber-200/80 rounded-xl p-3 flex flex-wrap items-center justify-between text-xs gap-2">
+                      <span className="font-semibold text-amber-900">
+                        Ditemukan <strong className="font-mono font-bold text-amber-950">{filteredDuplicateDashboard.length}</strong> data dengan SKU sama di koordinat rak berbeda.
+                      </span>
+                      <span className="text-[11px] font-bold text-amber-800 bg-amber-100/80 border border-amber-200 px-2 py-0.5 rounded uppercase tracking-wider">
+                        Tahap: {duplicateSkuConfig.stages.map(s => s === 'inventory' ? 'Tahap 1' : `Tahap ${s.replace('inventory', '')}`).join(', ')}
+                      </span>
+                    </div>
+
+                    {/* Tampilan Desktop: Tabel 3 Kolom Utama (Koordinat Rak, SKU Terisi, Penginput) */}
+                    <div className="hidden md:block bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                      <table className="w-full text-left text-sm">
+                        <thead>
+                          <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase tracking-wider">
+                            <th className="px-4 py-3.5 w-1/4">1. Koordinat Rak</th>
+                            <th className="px-4 py-3.5 w-2/5">2. SKU Terisi</th>
+                            <th className="px-4 py-3.5 w-1/4">3. Penginput</th>
+                            <th className="px-4 py-3.5 text-center w-24">Aksi</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {filteredDuplicateDashboard.slice(0, 100).map((item) => {
+                            const historyList = Array.isArray(item.editHistory) ? item.editHistory : [];
+                            const lastEdit = historyList.length > 0 ? historyList[0] : null;
+
+                            return (
+                              <tr key={`${item._stageTable}-${item.id}`} className="hover:bg-amber-50/30 transition-colors">
+                                <td className="px-4 py-3.5 align-top">
+                                  <div className="flex flex-col gap-1">
+                                    <span className="font-mono font-bold text-sm bg-blue-50 text-blue-800 border border-blue-200 px-2.5 py-1 rounded-md inline-block w-fit">
+                                      {item.shelfId}
+                                    </span>
+                                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                                      {item._stageLabel}
+                                    </span>
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3.5 align-top">
+                                  <div className="text-sm font-bold text-slate-900 leading-snug break-words">
+                                    {resolveSku(item.sku)}
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3.5 align-top">
+                                  <div className="space-y-1">
+                                    <div className="text-xs font-mono font-semibold text-slate-800 break-all">
+                                      {item.userEmail || '-'}
+                                    </div>
+                                    <div className="text-[11px] text-slate-500 font-mono">
+                                      {item.timestamp ? new Intl.DateTimeFormat('id-ID', {
+                                        day: '2-digit', month: 'short',
+                                        hour: '2-digit', minute: '2-digit'
+                                      }).format(new Date(item.timestamp)) : '-'}
+                                    </div>
+                                    {lastEdit && (
+                                      <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-medium" title={`Sebelumnya diinput oleh: ${lastEdit.previous_user}`}>
+                                        <History className="w-3 h-3 shrink-0" />
+                                        <span>Diedit: {lastEdit.edited_by}</span>
+                                      </div>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3.5 align-top text-center">
+                                  <div className="flex items-center justify-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => openEditDupDashboard(item)}
+                                      className="min-h-[38px] min-w-[38px] flex items-center justify-center text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors border border-transparent hover:border-blue-200"
+                                      title="Edit / Revisi Pemetaan Duplikat"
+                                    >
+                                      <Edit3 className="w-4 h-4" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setIsDeleting(item)}
+                                      className="min-h-[38px] min-w-[38px] flex items-center justify-center text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200"
+                                      title="Hapus Baris Duplikat Ini"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Tampilan Mobile: Kartu Responsif */}
+                    <div className="md:hidden flex flex-col gap-3">
+                      <AnimatePresence mode="popLayout">
+                        {filteredDuplicateDashboard.slice(0, 100).map((item) => {
+                          const historyList = Array.isArray(item.editHistory) ? item.editHistory : [];
+                          const lastEdit = historyList.length > 0 ? historyList[0] : null;
+
+                          return (
+                            <motion.div 
+                              key={`${item._stageTable}-${item.id}`} 
+                              layout 
+                              initial={{ opacity: 0, y: 10 }} 
+                              animate={{ opacity: 1, y: 0 }} 
+                              exit={{ opacity: 0, scale: 0.95 }} 
+                              className="bg-white p-4 rounded-xl border border-amber-200/80 hover:border-amber-300 shadow-sm relative group transition-colors"
+                            >
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                                    <span className="font-mono bg-blue-50 text-blue-700 font-bold text-sm px-2.5 py-0.5 rounded border border-blue-200">
+                                      {item.shelfId}
+                                    </span>
+                                    <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                                      {item._stageLabel}
+                                    </span>
+                                    <span className="text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">
+                                      Duplikat SKU
+                                    </span>
+                                  </div>
+                                  <h3 className="text-sm font-bold text-slate-900 leading-snug break-words">
+                                    {resolveSku(item.sku)}
+                                  </h3>
+                                </div>
+
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button 
+                                    type="button"
+                                    onClick={() => openEditDupDashboard(item)}
+                                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-blue-600 rounded-lg hover:bg-slate-100"
+                                    title="Edit / Revisi Pemetaan Duplikat"
+                                  >
+                                    <Edit3 className="w-4 h-4" />
+                                  </button>
+                                  <button 
+                                    type="button"
+                                    onClick={() => setIsDeleting(item)} 
+                                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-red-500 rounded-lg hover:bg-slate-100" 
+                                    title="Hapus Data"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="pt-2.5 border-t border-slate-100 mt-2.5 flex flex-wrap items-center justify-between text-xs text-slate-500 font-medium gap-1">
+                                <span className="font-mono text-[11px]">
+                                  {item.timestamp ? new Intl.DateTimeFormat('id-ID', { hour: 'numeric', minute: 'numeric', day: '2-digit', month: 'short' }).format(new Date(item.timestamp)) : '-'}
+                                </span>
+                                <div className="flex items-center gap-2">
+                                  {lastEdit && (
+                                    <span className="inline-flex items-center gap-1 text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 font-mono" title={`Sebelumnya diinput oleh: ${lastEdit.previous_user}`}>
+                                      <History className="w-3 h-3" />
+                                      <span>Diedit: {lastEdit.edited_by}</span>
+                                    </span>
+                                  )}
+                                  <span className="truncate max-w-[150px] font-mono text-[11px] text-slate-700 font-semibold">
+                                    {item.userEmail}
+                                  </span>
+                                </div>
+                              </div>
+                            </motion.div>
+                          );
+                        })}
+                      </AnimatePresence>
+                    </div>
+
+                    {filteredDuplicateDashboard.length > 100 && (
+                      <p className="text-center text-xs text-slate-500 font-medium py-3 bg-slate-50 rounded-xl border border-slate-200">
+                        Menampilkan 100 dari {filteredDuplicateDashboard.length} data duplikat. Gunakan kolom pencarian untuk mempersempit.
+                      </p>
+                    )}
+                  </div>
+                )
+              ) : dashboardView === 'verifications' ? (
+                filteredVerifications.length === 0 ? (
+                  <div className="bg-white rounded-xl p-10 text-center border border-dashed border-slate-300">
+                    <ShieldCheck className="w-10 h-10 text-slate-300 mx-auto mb-3" />
+                    <p className="text-slate-500 text-xs font-medium">Tidak ada riwayat verifikasi.</p>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    <AnimatePresence mode="popLayout">
+                      {filteredVerifications.slice(0, 50).map((item) => (
+                        <motion.div key={item.id} layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm relative">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 mb-1.5">
+                                <span className="font-mono bg-emerald-50 text-emerald-700 font-bold text-sm px-2.5 py-0.5 rounded border border-emerald-200">{item.shelf_id}</span>
+                              </div>
+                              <h3 className="text-sm font-semibold text-slate-900 leading-snug break-words">{resolveSku(item.sku)}</h3>
+                            </div>
+                          </div>
+                          <div className="pt-2.5 border-t border-slate-100 mt-2.5 flex items-center justify-between text-xs text-slate-500 font-medium">
+                            <span className="font-mono text-[11px]">{item.scanned_at ? new Intl.DateTimeFormat('id-ID', { hour: 'numeric', minute: 'numeric', hour12: false, day: '2-digit', month: 'short' }).format(new Date(item.scanned_at)) : 'Baru saja'}</span>
+                            <span className="truncate max-w-[150px] font-mono text-[11px]">{item.user_email}</span>
+                          </div>
+                        </motion.div>
+                      ))}
+                    </AnimatePresence>
+                    {filteredVerifications.length > 50 && (
+                      <p className="text-center text-xs text-slate-500 font-medium py-3 bg-slate-50 rounded-xl border border-slate-200">
+                        Menampilkan 50 dari {filteredVerifications.length} hasil. Persempit pencarian untuk hasil lebih spesifik.
+                      </p>
+                    )}
+                  </div>
+                )
+              ) : (
+                (dashboardView === 'inventory' ? filteredInventory : 
+                 dashboardView === 'inventory2' ? filteredInventory2 : 
+                 dashboardView === 'inventory3' ? filteredInventory3 : 
+                 dashboardView === 'inventory4' ? filteredInventory4 : filteredInventory5).length === 0 ? (
+                  <div className="bg-white rounded-xl p-10 text-center border border-dashed border-slate-300">
+                    <Package className="w-10 h-10 text-slate-300 mx-auto mb-3" />
+                    <p className="text-slate-500 text-xs font-medium">Tidak ada data inventaris ditemukan.</p>
+                    <button 
+                      type="button"
+                      onClick={() => setActiveTab('mapping')} 
+                      className="mt-3 min-h-[44px] px-4 py-2 inline-flex items-center text-blue-600 font-semibold text-xs hover:text-blue-700 hover:underline"
+                    >
+                      Mulai Pemetaan
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    <AnimatePresence mode="popLayout">
+                      {(dashboardView === 'inventory' ? filteredInventory : 
+                       dashboardView === 'inventory2' ? filteredInventory2 : 
+                       dashboardView === 'inventory3' ? filteredInventory3 : 
+                       dashboardView === 'inventory4' ? filteredInventory4 : filteredInventory5).slice(0, 50).map((item) => (
+                        <motion.div key={item.id} layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm relative group">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between mb-1.5">
+                                <span className="font-mono bg-blue-50 text-blue-700 font-bold text-sm px-2.5 py-0.5 rounded border border-blue-200">{item.shelfId}</span>
+                                <span className="font-mono text-xs font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">Qty: {item.qty}</span>
+                              </div>
+                              <h3 className="text-sm font-semibold text-slate-900 leading-snug break-words">{resolveSku(item.sku)}</h3>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button 
+                                type="button"
+                                onClick={() => { 
+                                  const parts = (item.shelfId || '').split('-');
+                                  let idPart = '';
+                                  let rakPart = '';
+                                  let kemasanPart = '';
+                                  if (parts.length >= 3) {
+                                    idPart = parts[0] || '';
+                                    rakPart = parts[1] || '';
+                                    kemasanPart = parts.slice(2).join('-');
+                                  } else if (parts.length === 2) {
+                                    idPart = parts[0] || '';
+                                    rakPart = parts[1] || '';
+                                    kemasanPart = '';
+                                  } else {
+                                    idPart = parts[0] || '';
+                                    rakPart = '';
+                                    kemasanPart = '';
+                                  }
+                                  const realSku = resolveSku(item.sku);
+                                  setMappingForm({ 
+                                    id: idPart,
+                                    rak: rakPart,
+                                    kemasan: kemasanPart,
+                                    sku: realSku 
+                                  });
+                                  setActiveTab('mapping'); 
+                                  setSkuSearch(realSku); 
+                                }} 
+                                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-blue-600 rounded-lg hover:bg-slate-100"
+                                title="Edit Pemetaan"
+                              >
+                                <Edit3 className="w-4 h-4" />
+                              </button>
+                              <button 
+                                type="button"
+                                onClick={() => setIsDeleting(item)} 
+                                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-red-500 rounded-lg hover:bg-slate-100" 
+                                title="Hapus Data"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                          <div className="pt-2.5 border-t border-slate-100 mt-2.5 flex items-center justify-between text-xs text-slate-500 font-medium">
+                            <span className="font-mono text-[11px]">{item.timestamp ? new Intl.DateTimeFormat('id-ID', { hour: 'numeric', minute: 'numeric', hour12: false }).format(new Date(item.timestamp)) : 'Menyinkronkan...'}</span>
+                            <span className="truncate max-w-[150px] font-mono text-[11px]">{item.userEmail}</span>
+                          </div>
+                        </motion.div>
+                      ))}
+                    </AnimatePresence>
+                    
+                    {(dashboardView === 'inventory' ? filteredInventory : 
+                     dashboardView === 'inventory2' ? filteredInventory2 : 
+                     dashboardView === 'inventory3' ? filteredInventory3 : 
+                     dashboardView === 'inventory4' ? filteredInventory4 : filteredInventory5).length > 50 && (
+                      <p className="text-center text-xs text-slate-500 font-medium py-3 bg-slate-50 rounded-xl border border-slate-200">
+                        Menampilkan 50 dari {(dashboardView === 'inventory' ? filteredInventory : dashboardView === 'inventory2' ? filteredInventory2 : dashboardView === 'inventory3' ? filteredInventory3 : dashboardView === 'inventory4' ? filteredInventory4 : filteredInventory5).length} hasil. Persempit pencarian untuk hasil lebih spesifik.
+                      </p>
+                    )}
+                  </div>
+                )
+              )}
+            </motion.div>
+          )}
+
+          {activeTab === 'mapping' && (
+            <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="space-y-4 pb-20">
+              <div className="flex items-center justify-between px-0.5">
+                <div className="flex items-center gap-2">
+                  <MapPin className="text-blue-600 w-5 h-5" />
+                  <h2 className="text-slate-900 font-bold text-base sm:text-lg tracking-tight">Stasiun Pemetaan</h2>
+                </div>
+              </div>
+              
+              <form onSubmit={handleSaveMapping} className="space-y-4">
+                <div className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-sm space-y-4 relative">
+                  {/* Live preview banner */}
+                  {computedRackCode && (
+                    <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 text-white flex items-center justify-between">
+                      <div className="min-w-0">
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 block">Kode Rak Siap Simpan</span>
+                        <span className="font-mono text-base sm:text-lg font-bold text-amber-400 tracking-wider truncate block">
+                          {computedRackCode}
+                        </span>
+                      </div>
+                      <span className="text-xs font-semibold px-2 py-1 rounded bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
+                        {mappingForm.kemasan ? '3 Kolom' : '2 Kolom'}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Rack Coordinates & SKU Fields (Desktop: 4 Kolom Berjejer, Mobile: 3 Kolom + 1 Baris SKU) */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                        Tahapan Pemetaan (1. ID, 2. Rak, 3. Kemasan, 4. SKU)
+                      </label>
+                      <span className="text-[11px] text-slate-500 font-normal hidden sm:inline">
+                        Klik kolom untuk membuka atau mengganti pilihan
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 md:grid-cols-4 gap-2.5 sm:gap-3.5 items-end">
+                      {/* Kolom 1: Kolom ID */}
+                      <div className="space-y-1.5">
+                        <div className="h-5 flex items-center justify-between text-xs px-0.5">
+                          <span className="text-[11px] sm:text-xs font-bold text-slate-600 uppercase tracking-wide truncate">1. ID</span>
+                          <span className="text-[10px] font-bold text-rose-600 shrink-0">Wajib</span>
+                        </div>
+                        <div className="relative">
+                          <button 
+                            type="button"
+                            onClick={() => setSelectionMode('id')}
+                            className={`w-full h-14 sm:h-16 min-h-[56px] sm:min-h-[64px] px-2 sm:px-3 border-2 rounded-2xl text-center font-mono font-black text-base sm:text-lg outline-none transition-all flex items-center justify-center relative active:scale-[0.98] ${
+                              selectionMode === 'id'
+                                ? 'ring-2 ring-blue-600 border-blue-600 bg-blue-50 text-blue-900 shadow-sm'
+                                : mappingForm.id 
+                                  ? 'bg-blue-50/80 border-blue-300 text-blue-900 pr-8' 
+                                  : 'bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100 hover:border-slate-300'
+                            }`}
+                          >
+                            <span className="truncate">{mappingForm.id || 'Pilih ID'}</span>
+                          </button>
+                          {mappingForm.id && (
+                            <button 
+                              type="button" 
+                              onClick={(e) => { e.stopPropagation(); setMappingForm(p => ({ ...p, id: '' })); }}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-blue-200/80 hover:bg-rose-100 hover:text-rose-600 text-blue-800 flex items-center justify-center shadow-xs transition-colors"
+                              title="Hapus ID"
+                            >
+                              <X className="w-3.5 h-3.5 stroke-[2.5]" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Kolom 2: Kolom Rak */}
+                      <div className="space-y-1.5">
+                        <div className="h-5 flex items-center justify-between text-xs px-0.5">
+                          <span className="text-[11px] sm:text-xs font-bold text-slate-600 uppercase tracking-wide truncate">2. Rak</span>
+                          <span className="text-[10px] font-bold text-rose-600 shrink-0">Wajib</span>
+                        </div>
+                        <div className="relative">
+                          <button 
+                            type="button"
+                            onClick={() => setSelectionMode('rak')}
+                            className={`w-full h-14 sm:h-16 min-h-[56px] sm:min-h-[64px] px-2 sm:px-3 border-2 rounded-2xl text-center font-mono font-black text-base sm:text-lg outline-none transition-all flex items-center justify-center relative active:scale-[0.98] ${
+                              selectionMode === 'rak'
+                                ? 'ring-2 ring-blue-600 border-blue-600 bg-blue-50 text-blue-900 shadow-sm'
+                                : mappingForm.rak 
+                                  ? 'bg-blue-50/80 border-blue-300 text-blue-900 pr-8' 
+                                  : 'bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100 hover:border-slate-300'
+                            }`}
+                          >
+                            <span className="truncate">{mappingForm.rak || 'Pilih Rak'}</span>
+                          </button>
+                          {mappingForm.rak && (
+                            <button 
+                              type="button" 
+                              onClick={(e) => { e.stopPropagation(); setMappingForm(p => ({ ...p, rak: '' })); }}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-blue-200/80 hover:bg-rose-100 hover:text-rose-600 text-blue-800 flex items-center justify-center shadow-xs transition-colors"
+                              title="Hapus Rak"
+                            >
+                              <X className="w-3.5 h-3.5 stroke-[2.5]" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Kolom 3: Kolom Kemasan */}
+                      <div className="space-y-1.5">
+                        <div className="h-5 flex items-center justify-between text-xs px-0.5">
+                          <span className="text-[10px] sm:text-xs font-bold text-slate-600 uppercase tracking-wide truncate">3. Kemasan</span>
+                          <span className="text-[8.5px] sm:text-[9px] font-semibold text-emerald-700 shrink-0 ml-1">Opsional</span>
+                        </div>
+                        <div className="relative">
+                          <button 
+                            type="button"
+                            onClick={() => setSelectionMode('kemasan')}
+                            className={`w-full h-14 sm:h-16 min-h-[56px] sm:min-h-[64px] px-1 sm:px-3 border-2 rounded-2xl text-center font-mono font-bold text-xs sm:text-sm outline-none transition-all flex items-center justify-center relative active:scale-[0.98] ${
+                              selectionMode === 'kemasan'
+                                ? 'ring-2 ring-amber-600 border-amber-600 bg-amber-50 text-amber-900 shadow-sm'
+                                : mappingForm.kemasan 
+                                  ? 'bg-amber-50/80 border-amber-300 text-amber-900 pr-7 sm:pr-8' 
+                                  : 'bg-slate-50 border-dashed border-slate-200 text-slate-500 hover:bg-slate-100 hover:border-slate-300'
+                            }`}
+                          >
+                            <span className="truncate max-w-full leading-tight text-[11px] sm:text-xs font-bold">{mappingForm.kemasan || '+ Tipe'}</span>
+                          </button>
+                          {mappingForm.kemasan && (
+                            <button 
+                              type="button" 
+                              onClick={(e) => { e.stopPropagation(); setMappingForm(p => ({ ...p, kemasan: '' })); }}
+                              className="absolute right-1 sm:right-2 top-1/2 -translate-y-1/2 w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-amber-200/80 hover:bg-rose-100 hover:text-rose-600 text-amber-800 flex items-center justify-center shadow-xs transition-colors"
+                              title="Kosongkan Kemasan"
+                            >
+                              <X className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[2.5]" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Kolom 4: Identifikasi SKU (Responsive: Desktop kol 4, Mobile col-span-3) */}
+                      <div className="space-y-1.5 col-span-3 md:col-span-1">
+                        <div className="h-5 flex items-center justify-between text-xs px-0.5">
+                          <span className="text-[11px] sm:text-xs font-bold text-slate-600 uppercase tracking-wide truncate">4. SKU</span>
+                          <span className="text-[10px] font-bold text-rose-600 shrink-0">Wajib</span>
+                        </div>
+                        <div className="relative">
+                          <button 
+                            type="button"
+                            onClick={() => setSelectionMode('sku')}
+                            className={`w-full h-14 sm:h-16 min-h-[56px] sm:min-h-[64px] px-3 sm:px-4 border-2 rounded-2xl text-left outline-none transition-all flex items-center justify-between relative active:scale-[0.98] ${
+                              selectionMode === 'sku'
+                                ? 'ring-2 ring-emerald-600 border-emerald-600 bg-emerald-50 text-emerald-950 shadow-sm'
+                                : mappingForm.sku 
+                                  ? 'bg-emerald-50/80 border-emerald-300 text-emerald-900 pr-9' 
+                                  : 'bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100 hover:border-slate-300'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0 pr-1">
+                              <Package className={`w-5 h-5 shrink-0 ${mappingForm.sku ? 'text-emerald-700' : 'text-slate-400'}`} />
+                              <span className={`truncate text-xs sm:text-sm ${mappingForm.sku ? 'font-bold text-slate-900' : 'font-medium text-slate-500'}`}>
+                                {mappingForm.sku || 'Pilih SKU'}
+                              </span>
+                            </div>
+                            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                          </button>
+                          {mappingForm.sku && (
+                            <button 
+                              type="button" 
+                              onClick={(e) => { e.stopPropagation(); setMappingForm(p => ({ ...p, sku: '' })); setSkuSearch(''); }}
+                              className="absolute right-8 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-emerald-200/80 hover:bg-rose-100 hover:text-rose-600 text-emerald-800 flex items-center justify-center shadow-xs transition-colors"
+                              title="Hapus SKU"
+                            >
+                              <X className="w-3.5 h-3.5 stroke-[2.5]" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Selection Panel (Desktop: Inline di bawah form, Mobile: Full-screen overlay) */}
+                  <AnimatePresence>
+                    {selectionMode && (
+                      <div className="fixed inset-0 z-[200] md:relative md:inset-auto md:z-auto md:mt-3 bg-white md:rounded-xl border md:border-slate-200 flex flex-col overflow-hidden shadow-xl md:shadow-xs md:min-h-[460px] md:max-h-[600px]">
+                        {/* Header Overlays: Khusus Mobile (Dropdown Vertikal Judul & Tutup) */}
+                        <div className="flex md:hidden p-3.5 border-b border-slate-200 items-center justify-between bg-white sticky top-0 z-20">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shrink-0">
+                              {selectionMode === 'sku' ? <Package className="w-4 h-4" /> : <MapPin className="w-4 h-4" />}
+                            </div>
+                            <div className="min-w-0">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Pilihan Dropdown</span>
+                              <h3 className="text-sm font-bold text-slate-900 truncate">
+                                {selectionMode === 'id' && '1. Pilih Kolom ID'}
+                                {selectionMode === 'rak' && '2. Pilih Kolom Rak'}
+                                {selectionMode === 'kemasan' && '3. Pilih Kemasan / Tipe'}
+                                {selectionMode === 'sku' && '4. Pilih Identifikasi SKU'}
+                              </h3>
+                            </div>
+                          </div>
+                          <button 
+                            type="button" 
+                            onClick={() => setSelectionMode(null)}
+                            className="min-h-[40px] px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-bold text-xs rounded-xl flex items-center gap-1.5 transition-colors"
+                          >
+                            <X className="w-4 h-4" />
+                            <span>Tutup</span>
+                          </button>
+                        </div>
+
+                        {/* Header Overlays: Khusus Desktop (Step Switcher Pills & Tutup) */}
+                        <div className="hidden md:flex p-3.5 sm:p-4 border-b border-slate-200 flex-wrap items-center justify-between bg-white sticky top-0 z-10 gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                              Pilih:
+                            </span>
+                            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
+                              <button
+                                type="button"
+                                onClick={() => setSelectionMode('id')}
+                                className={`px-2.5 py-1 text-xs font-bold rounded-md transition-colors ${
+                                  selectionMode === 'id' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                              >
+                                1. ID
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setSelectionMode('rak')}
+                                className={`px-2.5 py-1 text-xs font-bold rounded-md transition-colors ${
+                                  selectionMode === 'rak' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                              >
+                                2. Rak
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setSelectionMode('kemasan')}
+                                className={`px-2.5 py-1 text-xs font-bold rounded-md transition-colors ${
+                                  selectionMode === 'kemasan' ? 'bg-white text-amber-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                              >
+                                3. Kemasan
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setSelectionMode('sku')}
+                                className={`px-2.5 py-1 text-xs font-bold rounded-md transition-colors ${
+                                  selectionMode === 'sku' ? 'bg-white text-emerald-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                              >
+                                4. SKU
+                              </button>
+                            </div>
+                          </div>
+
+                          <button 
+                            type="button" 
+                            onClick={() => setSelectionMode(null)}
+                            className="min-h-[38px] px-2.5 py-1 text-xs font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg flex items-center gap-1 transition-colors"
+                            aria-label="Tutup panel pilihan"
+                          >
+                            <X className="w-4 h-4" />
+                            <span className="hidden sm:inline">Tutup</span>
+                          </button>
+                        </div>
+
+                        {/* Search Bar - Keyboard TIDAK otomatis aktif (tanpa autoFocus) */}
+                        <div className="p-3 bg-slate-50 border-b border-slate-200">
+                          <div className="relative">
+                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                            <input 
+                              type="text" 
+                              value={selectionMode === 'id' ? idSearch :
+                                     selectionMode === 'rak' ? rakSearch : 
+                                     selectionMode === 'kemasan' ? kemasanSearch : skuSearch}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  if (selectionMode === 'sku') {
+                                    if (filteredSkus.length > 0) {
+                                      const topItem = filteredSkus[0];
+                                      const chosenSku = topItem.description?.trim() || topItem.skuCode;
+                                      handleSelectSku(chosenSku);
+                                    } else if (skuSearch.trim()) {
+                                      const resolved = resolveSku(skuSearch.trim());
+                                      handleSelectSku(resolved);
+                                    }
+                                  } else if (selectionMode === 'id' && idSearch.trim()) {
+                                    handleSelectId(idSearch.trim().toUpperCase());
+                                  } else if (selectionMode === 'rak' && rakSearch.trim()) {
+                                    handleSelectRak(rakSearch.trim());
+                                  } else if (selectionMode === 'kemasan' && kemasanSearch.trim()) {
+                                    handleSelectKemasan(kemasanSearch.trim().toUpperCase());
+                                  }
+                                }
+                              }}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                if (selectionMode === 'id') setIdSearch(val);
+                                else if (selectionMode === 'rak') setRakSearch(val);
+                                else if (selectionMode === 'kemasan') setKemasanSearch(val);
+                                else setSkuSearch(val);
+                              }}
+                              placeholder={`Cari atau ketik ${selectionMode === 'sku' ? 'Deskripsi SKU' : 
+                                            selectionMode === 'id' ? 'Kolom ID (contoh: A1, B2)' : 
+                                            selectionMode === 'rak' ? 'Kolom Rak (contoh: 01, 02)' : 'Kemasan (contoh: BOX, DRUM, PACK)'}...`}
+                              className="w-full min-h-[44px] pl-10 pr-10 py-2 bg-white border border-slate-300 rounded-lg text-sm font-medium outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
+                            />
+                            {(selectionMode === 'id' ? idSearch :
+                               selectionMode === 'rak' ? rakSearch : 
+                               selectionMode === 'kemasan' ? kemasanSearch : skuSearch) && (
+                              <button 
+                                type="button"
+                                onClick={() => {
+                                  if (selectionMode === 'id') setIdSearch('');
+                                  else if (selectionMode === 'rak') setRakSearch('');
+                                  else if (selectionMode === 'kemasan') setKemasanSearch('');
+                                  else setSkuSearch('');
+                                }}
+                                className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-400 hover:text-slate-600"
+                                aria-label="Hapus kata kunci"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Quick Type & Freeform Option */}
+                        {(selectionMode === 'id' && idSearch.trim()) && (
+                          <div className="px-3 py-2 bg-blue-50 border-b border-blue-200 flex items-center justify-between gap-2">
+                            <span className="text-xs text-blue-900 font-medium">Gunakan teks yang diketik:</span>
+                            <button
+                              type="button"
+                              onClick={() => handleSelectId(idSearch.trim().toUpperCase())}
+                              className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-3.5 py-2 rounded-lg shadow-sm"
+                            >
+                              Pilih ID "{idSearch.trim().toUpperCase()}"
+                            </button>
+                          </div>
+                        )}
+
+                        {(selectionMode === 'rak' && rakSearch.trim()) && (
+                          <div className="px-3 py-2 bg-blue-50 border-b border-blue-200 flex items-center justify-between gap-2">
+                            <span className="text-xs text-blue-900 font-medium">Gunakan nomor yang diketik:</span>
+                            <button
+                              type="button"
+                              onClick={() => handleSelectRak(rakSearch.trim())}
+                              className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-3.5 py-2 rounded-lg shadow-sm"
+                            >
+                              Pilih Rak "{rakSearch.trim()}"
+                            </button>
+                          </div>
+                        )}
+
+                        {(selectionMode === 'kemasan' && kemasanSearch.trim()) && (
+                          <div className="px-3 py-2 bg-amber-50 border-b border-amber-200 flex items-center justify-between gap-2">
+                            <span className="text-xs text-amber-900 font-medium">Gunakan kemasan yang diketik:</span>
+                            <button
+                              type="button"
+                              onClick={() => handleSelectKemasan(kemasanSearch.trim().toUpperCase())}
+                              className="min-h-[44px] bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs px-3.5 py-2 rounded-lg shadow-sm"
+                            >
+                              Pilih Kemasan "{kemasanSearch.trim().toUpperCase()}"
+                            </button>
+                          </div>
+                        )}
+
+                        {(selectionMode === 'sku' && skuSearch.trim()) && (
+                          <div className="px-3 py-2 bg-blue-50 border-b border-blue-200 flex items-center justify-between gap-2">
+                            <span className="text-xs text-blue-900 font-medium">Gunakan SKU yang diketik:</span>
+                            <button
+                              type="button"
+                              onClick={() => handleSelectSku(resolveSku(skuSearch.trim()))}
+                              className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-3.5 py-2 rounded-lg shadow-sm truncate max-w-[200px]"
+                            >
+                              Pilih SKU "{resolveSku(skuSearch.trim())}"
+                            </button>
+                          </div>
+                        )}
+
+                        {/* List Area */}
+                        <div className="flex-1 overflow-y-auto p-3 sm:p-4 pb-20 flex flex-col gap-2">
+                          {selectionMode === 'id' && (
+                            <div className="space-y-3">
+                              {/* Quick Zone Tabs */}
+                              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 bg-slate-100 p-1 rounded-lg">
+                                {(['ALL', 'A', 'B', 'C', 'D', 'E'] as const).map(z => (
+                                  <button
+                                    key={z}
+                                    type="button"
+                                    onClick={() => setIdZoneFilter(z)}
+                                    className={`min-h-[38px] py-1 px-1 rounded-md text-xs font-semibold transition-colors truncate text-center ${
+                                      idZoneFilter === z ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                                    }`}
+                                  >
+                                    {z === 'ALL' ? 'Semua' : `Zona ${z}`}
+                                  </button>
+                                ))}
+                              </div>
+
+                              {filteredAvailableIds.length > 0 ? (
+                                <div className="space-y-3">
+                                  <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-8 gap-1.5">
+                                    {filteredAvailableIds.slice(0, 160).map(item => (
+                                      <button 
+                                        key={item} 
+                                        type="button" 
+                                        onClick={() => handleSelectId(item)} 
+                                        className={`min-h-[48px] p-2.5 text-center rounded-xl border font-mono font-bold text-sm sm:text-base transition-colors ${
+                                          getIdZoneStyle(item, mappingForm.id === item)
+                                        }`}
+                                      >
+                                        {item}
+                                      </button>
+                                    ))}
+                                  </div>
+                                  {filteredAvailableIds.length > 160 && (
+                                    <div className="p-3 bg-slate-50 border border-dashed border-slate-300 rounded-lg text-center text-xs text-slate-500 font-medium">
+                                      Menampilkan 160 dari total {filteredAvailableIds.length.toLocaleString('id-ID')} ID. Ketik nomor di kolom pencarian untuk memilih ID hingga 2000.
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <div className="p-8 text-center text-slate-500">
+                                  <p className="text-xs font-medium">Tidak ada Kolom ID yang cocok.</p>
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {selectionMode === 'rak' && (
+                            filteredAvailableRaks.length > 0 ? (
+                              <div className="space-y-3">
+                                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
+                                  {filteredAvailableRaks.slice(0, 120).map(item => (
+                                    <button 
+                                      key={item} 
+                                      type="button" 
+                                      onClick={() => handleSelectRak(item)} 
+                                      className={`min-h-[44px] p-2.5 text-center rounded-lg border font-mono font-bold text-sm transition-colors ${
+                                        mappingForm.rak === item 
+                                          ? 'bg-blue-600 text-white border-blue-600' 
+                                          : 'bg-slate-50 hover:bg-blue-50 text-slate-800 border-slate-200 hover:border-blue-300'
+                                      }`}
+                                    >
+                                      {item}
+                                    </button>
+                                  ))}
+                                </div>
+                                {filteredAvailableRaks.length > 120 && (
+                                  <div className="p-3 bg-slate-50 border border-dashed border-slate-300 rounded-lg text-center text-xs text-slate-500 font-medium">
+                                    Menampilkan 120 dari total {filteredAvailableRaks.length.toLocaleString('id-ID')} nomor rak. Ketik nomor di kolom pencarian untuk memilih nomor hingga 6000.
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="p-8 text-center text-slate-500">
+                                <p className="text-xs font-medium">Belum ada daftar Master Rak yang cocok.</p>
+                                {rakSearch && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSelectRak(rakSearch.trim())}
+                                    className="mt-3 min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-4 py-2 rounded-lg"
+                                  >
+                                    Gunakan "{rakSearch.trim()}"
+                                  </button>
+                                )}
+                              </div>
+                            )
+                          )}
+
+                          {selectionMode === 'kemasan' && (
+                            <div className="space-y-4">
+                              {/* Option to clear/skip (2-column mode) */}
+                              <div className="flex items-center justify-between p-3.5 bg-slate-50 border border-slate-200 rounded-lg">
+                                <div>
+                                  <div className="text-xs font-bold text-slate-800">Gunakan Mode 2 Kolom Saja</div>
+                                  <div className="text-[11px] text-slate-500">Kosongkan jika lokasi rak tidak memerlukan kode kemasan/tipe.</div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setMappingForm(p => ({ ...p, kemasan: '' }));
+                                    setSelectionMode(null);
+                                    setKemasanSearch('');
+                                  }}
+                                  className="min-h-[44px] px-3.5 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg shadow-sm"
+                                >
+                                  Kosongkan (2 Kolom)
+                                </button>
+                              </div>
+
+                              <div>
+                                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+                                  Pilihan Cepat (Preset Populer)
+                                </h4>
+                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                                  {filteredKemasanPresets.map(preset => (
+                                    <button
+                                      key={preset}
+                                      type="button"
+                                      onClick={() => handleSelectKemasan(preset)}
+                                      className={`min-h-[44px] p-2.5 text-center rounded-lg border font-mono font-semibold text-xs flex items-center justify-between transition-colors ${
+                                        mappingForm.kemasan?.toUpperCase() === preset.toUpperCase()
+                                          ? 'bg-amber-600 text-white border-amber-600'
+                                          : 'bg-slate-50 hover:bg-amber-50 text-slate-800 border-slate-200 hover:border-amber-300'
+                                      }`}
+                                    >
+                                      <span>{preset}</span>
+                                      {mappingForm.kemasan?.toUpperCase() === preset.toUpperCase() && <CheckCircle2 className="w-4 h-4 text-white" />}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {selectionMode === 'sku' && (
+                            <div className="space-y-2">
+                              {/* SKU Sort & Count Toolbar */}
+                              <div className="flex items-center justify-between px-3 py-2 bg-slate-100 rounded-xl text-xs">
+                                <span className="font-bold text-slate-600 text-[11px] truncate">
+                                  {filteredSkus.length} SKU Ditemukan
+                                </span>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Urutan:</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setSkuSortOrder('asc')}
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${
+                                      skuSortOrder === 'asc' 
+                                        ? 'bg-blue-600 text-white shadow-xs' 
+                                        : 'bg-white text-slate-700 hover:text-slate-900 border border-slate-200 shadow-2xs'
+                                    }`}
+                                  >
+                                    <span>A → Z</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setSkuSortOrder('desc')}
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${
+                                      skuSortOrder === 'desc' 
+                                        ? 'bg-blue-600 text-white shadow-xs' 
+                                        : 'bg-white text-slate-700 hover:text-slate-900 border border-slate-200 shadow-2xs'
+                                    }`}
+                                  >
+                                    <span>Z → A</span>
+                                  </button>
+                                </div>
+                              </div>
+
+                              {filteredSkus.length > 0 ? (
+                                <div className="divide-y divide-slate-100">
+                                  {filteredSkus.map(s => {
+                                    const skuName = s.description?.trim() || s.skuCode;
+                                    const isSelected = mappingForm.sku === skuName;
+                                    return (
+                                      <button 
+                                        key={s.skuCode} 
+                                        type="button" 
+                                        onClick={() => handleSelectSku(skuName)} 
+                                        className={`w-full min-h-[50px] sm:min-h-[54px] p-3 sm:p-3.5 text-left transition-colors flex items-center justify-between rounded-xl active:bg-slate-100 ${
+                                          isSelected ? 'bg-emerald-50 text-emerald-950 font-bold border border-emerald-200' : 'hover:bg-slate-50 text-slate-800 font-medium'
+                                        }`}
+                                      >
+                                        <div className="min-w-0 pr-3">
+                                          <div className="text-xs sm:text-sm break-words leading-snug">
+                                            {skuName}
+                                          </div>
+                                        </div>
+                                        {isSelected && (
+                                          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                                        )}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              ) : (
+                                <div className="p-8 text-center text-slate-500">
+                                  <Package className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                                  <p className="text-xs font-medium">SKU tidak ditemukan di Master SKU.</p>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                <div className="pt-1 pb-6 grid grid-cols-2 gap-3">
+                  <button 
+                    type="button" 
+                    onClick={() => setActiveTab('dashboard')} 
+                    className="min-h-[48px] py-3 text-slate-700 font-semibold hover:bg-slate-50 bg-white border border-slate-300 rounded-lg transition-colors text-xs uppercase tracking-wider"
+                  >
+                    Batal
+                  </button>
+                  <button 
+                    type="submit" 
+                    disabled={!mappingForm.id || !mappingForm.rak || !mappingForm.sku}
+                    className="min-h-[48px] bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed text-xs uppercase tracking-wider"
+                  >
+                    <Save className="w-4 h-4" />
+                    Simpan Pemetaan
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          )}
+
+          {activeTab === 'settings' && (
+            <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4 pb-20">
+              <div className="flex items-center justify-between px-0.5">
+                <h2 className="text-slate-900 font-bold text-base sm:text-lg tracking-tight">Pengaturan & Sistem</h2>
+              </div>
+              
+              {/* Operator Profile Card */}
+              <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 bg-slate-100 border border-slate-200 rounded-lg flex items-center justify-center text-slate-700">
+                      <UserIcon className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-sm text-slate-900">{user.displayName || 'Operator'}</h3>
+                      <p className="text-xs text-slate-500 font-mono">{user.email}</p>
+                    </div>
+                  </div>
+                  <span className="font-mono text-[10px] font-bold px-2.5 py-1 rounded-md bg-blue-50 text-blue-800 border border-blue-200 tracking-wider uppercase">
+                    {isAdmin ? 'ADMIN' : 'OPERATOR'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Database & Local Cache Status */}
+              <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">Status Database & Cache</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                    <span className="text-[11px] font-semibold text-emerald-700">Online</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                    <span className="text-[11px] text-slate-500 block font-medium">Master SKU</span>
+                    <span className="font-mono text-base font-bold text-slate-900">{skuMaster.length.toLocaleString('id-ID')}</span>
+                    <span className="text-[10px] text-slate-400 block">Tersimpan lokal</span>
+                  </div>
+                  <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                    <span className="text-[11px] text-slate-500 block font-medium">Master Rak</span>
+                    <span className="font-mono text-base font-bold text-slate-900">{racksMaster.length.toLocaleString('id-ID')}</span>
+                    <span className="text-[10px] text-slate-400 block">Tersimpan lokal</span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => fetchData({ racks: true, skus: true, inventory: true })}
+                  disabled={isSyncing}
+                  className="min-h-[44px] w-full px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm"
+                >
+                  <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
+                  <span>{isSyncing ? 'Menyinkronkan Data...' : 'Muat Ulang Cache & Sinkronisasi'}</span>
+                </button>
+              </div>
+              
+              {/* Menu Actions */}
+              <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 shadow-sm overflow-hidden">
+                {isAdmin && (
+                  <button 
+                    type="button"
+                    onClick={() => navigate('/admin')} 
+                    className="w-full min-h-[56px] flex items-center justify-between p-4 hover:bg-slate-50 transition-colors text-left"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 bg-slate-100 rounded-lg flex items-center justify-center text-slate-700">
+                        <ShieldCheck className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <span className="block text-sm font-bold text-slate-900">Panel Admin</span>
+                        <span className="block text-xs text-slate-500">Kelola SKU, Rak Master, dan Log</span>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </button>
+                )}
+
+                <button 
+                  type="button"
+                  onClick={handleLogout} 
+                  className="w-full min-h-[56px] flex items-center justify-between p-4 hover:bg-red-50/50 transition-colors text-left group"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 bg-red-50 rounded-lg flex items-center justify-center text-red-600">
+                      <LogOut className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="block text-sm font-bold text-red-600">Keluar Sistem</span>
+                      <span className="block text-xs text-slate-500">Akhiri sesi operator saat ini</span>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-red-400" />
+                </button>
+              </div>
+
+              {/* System Note */}
+              <div className="p-3 text-center text-slate-400 font-mono text-[11px]">
+                QR SKU Finder v2.5 • Warehouse Vault WMS
+              </div>
+            </motion.div>
+          )}
+
+          {/* VERIFY MODAL */}
+          <AnimatePresence>
+            {verifyData && (
+              <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+                <motion.div 
+                  initial={{ opacity: 0 }} 
+                  animate={{ opacity: 1 }} 
+                  exit={{ opacity: 0 }} 
+                  className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
+                  onClick={() => setVerifyData(null)}
+                />
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95, y: 20 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95, y: 20 }}
+                  className="relative w-full max-w-sm bg-white rounded-[2rem] shadow-2xl overflow-hidden"
+                >
+                  <div className="bg-gradient-to-br from-blue-600 to-indigo-700 p-8 text-center relative overflow-hidden">
+                    <div className="absolute top-0 right-0 p-4 opacity-20">
+                      <ShieldCheck className="w-24 h-24" />
+                    </div>
+                    <div className="relative z-10">
+                      <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4 backdrop-blur-md border border-white/30 shadow-inner">
+                        <CheckCircle2 className="w-8 h-8 text-white" />
+                      </div>
+                      <h3 className="text-2xl font-black text-white tracking-tight mb-1">Konfirmasi Lokasi</h3>
+                      <p className="text-blue-100 text-sm font-medium">Pastikan fisik barang sesuai dengan rak.</p>
+                    </div>
+                  </div>
+                  
+                  <div className="p-6 space-y-4">
+                    {verifyData.isManual ? (
+                      <>
+                        <div className="bg-orange-50 rounded-2xl p-4 border border-orange-100 flex flex-col items-center relative">
+                          <span className="text-[10px] font-bold text-orange-400 uppercase tracking-widest mb-2">Pilih SKU (Manual) — {skuVerificationMaster.length} data</span>
+                          <button
+                            type="button"
+                            onClick={() => { setIsSkuPickerOpen(true); setSkuPickerSearch(manualVerifyForm.sku || ''); }}
+                            className="w-full text-center text-lg font-black text-slate-800 bg-white border border-slate-200 rounded-xl p-3 outline-none hover:border-orange-400 transition-colors cursor-pointer min-h-[48px]"
+                          >
+                            {manualVerifyForm.sku || <span className="text-slate-400 font-semibold text-base">Ketuk untuk pilih SKU...</span>}
+                          </button>
+                        </div>
+                        
+                        {/* Rack Status Selector */}
+                        <div className="bg-slate-50 rounded-2xl p-3 border border-slate-100">
+                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block text-center">Status Lokasi Rak</span>
+                          <div className="grid grid-cols-3 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setManualVerifyForm(prev => ({ ...prev, rackStatus: 'ASSIGNED' }))}
+                              className={`py-2.5 px-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all text-center leading-tight ${
+                                manualVerifyForm.rackStatus === 'ASSIGNED' 
+                                  ? 'bg-blue-600 text-white shadow-lg shadow-blue-200' 
+                                  : 'bg-white text-slate-500 border border-slate-200 hover:border-blue-300'
+                              }`}
+                            >
+                              <div className="flex flex-col items-center gap-1 justify-center">
+                                <MapPin className={`w-5 h-5 ${manualVerifyForm.rackStatus === 'ASSIGNED' ? 'text-white' : 'text-blue-500'}`} />
+                                <span>Ada Rak</span>
+                              </div>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setManualVerifyForm(prev => ({ ...prev, rackStatus: 'BARANG_BARU' }))}
+                              className={`py-2.5 px-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all text-center leading-tight ${
+                                manualVerifyForm.rackStatus === 'BARANG_BARU' 
+                                  ? 'bg-amber-500 text-white shadow-lg shadow-amber-200' 
+                                  : 'bg-white text-slate-500 border border-slate-200 hover:border-amber-300'
+                              }`}
+                            >
+                              <div className="flex flex-col items-center gap-1 justify-center">
+                                <Package className={`w-5 h-5 ${manualVerifyForm.rackStatus === 'BARANG_BARU' ? 'text-white' : 'text-amber-500'}`} />
+                                <span>Barang Baru</span>
+                              </div>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setManualVerifyForm(prev => ({ ...prev, rackStatus: 'BELUM_ADA_RAK' }))}
+                              className={`py-2.5 px-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all text-center leading-tight ${
+                                manualVerifyForm.rackStatus === 'BELUM_ADA_RAK' 
+                                  ? 'bg-purple-600 text-white shadow-lg shadow-purple-200' 
+                                  : 'bg-white text-slate-500 border border-slate-200 hover:border-purple-300'
+                              }`}
+                            >
+                              <div className="flex flex-col items-center gap-1 justify-center">
+                                <Construction className={`w-5 h-5 ${manualVerifyForm.rackStatus === 'BELUM_ADA_RAK' ? 'text-white' : 'text-purple-500'}`} />
+                                <span>Belum Ada Rak</span>
+                              </div>
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Conditional Rack Location Form (2 Kolom: ID & Rak) */}
+                        {manualVerifyForm.rackStatus === 'ASSIGNED' ? (
+                          <div className="bg-blue-50/50 rounded-2xl p-4 border border-blue-100/50 flex flex-col items-center">
+                            <span className="text-[10px] font-bold text-blue-400 uppercase tracking-widest mb-2">Lokasi Rak Manual (ID - Rak)</span>
+                            <div className="flex items-center justify-center gap-2 text-2xl font-black text-slate-800">
+                              <input 
+                                type="text"
+                                value={manualVerifyForm.part1}
+                                onChange={(e) => {
+                                  const val = e.target.value.toUpperCase();
+                                  setManualVerifyForm(prev => ({ ...prev, part1: val }));
+                                }}
+                                className="w-24 text-center bg-white border-2 border-slate-200 rounded-xl p-2 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 uppercase font-bold text-lg"
+                                placeholder="A1"
+                              />
+                              <span className="text-slate-400 font-bold">-</span>
+                              <input 
+                                type="text"
+                                value={manualVerifyForm.part2}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setManualVerifyForm(prev => ({ ...prev, part2: val }));
+                                }}
+                                className="w-24 text-center bg-white border-2 border-slate-200 rounded-xl p-2 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 font-bold text-lg"
+                                placeholder="01"
+                              />
+                            </div>
+                          </div>
+                        ) : manualVerifyForm.rackStatus === 'BARANG_BARU' ? (
+                          <div className="bg-amber-50 rounded-2xl p-5 border border-amber-100 flex flex-col items-center text-center">
+                            <Package className="w-12 h-12 text-amber-500 mb-3" strokeWidth={1.5} />
+                            <span className="text-sm font-bold text-amber-700">Barang Baru</span>
+                            <p className="text-[11px] text-amber-500 mt-1 leading-relaxed">Barang ini belum memiliki lokasi rak. Akan dicatat tanpa lokasi.</p>
+                          </div>
+                        ) : (
+                          <div className="bg-purple-50 rounded-2xl p-5 border border-purple-100 flex flex-col items-center text-center">
+                            <Construction className="w-12 h-12 text-purple-500 mb-3" strokeWidth={1.5} />
+                            <span className="text-sm font-bold text-purple-700">Belum Ada Rak</span>
+                            <p className="text-[11px] text-purple-500 mt-1 leading-relaxed">Menunggu gudang baru selesai dibangun. Akan dicatat untuk penempatan nanti.</p>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100 flex flex-col items-center">
+                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">SKU Barang</span>
+                          <span className="text-lg font-black text-slate-800 text-center">{verifyData.sku}</span>
+                        </div>
+                        
+                        <div className="bg-blue-50/50 rounded-2xl p-4 border border-blue-100/50 flex flex-col items-center">
+                          <span className="text-[10px] font-bold text-blue-400 uppercase tracking-widest mb-1">Lokasi Rak</span>
+                          <span className="text-2xl font-black text-blue-600">{verifyData.shelfId}</span>
+                        </div>
+                      </>
+                    )}
+
+                    <div className="flex gap-3 pt-2">
+                      <button 
+                        onClick={() => setVerifyData(null)}
+                        className="flex-1 py-3.5 rounded-xl text-slate-500 font-bold hover:bg-slate-100 transition-colors"
+                      >
+                        Batal
+                      </button>
+                      <button 
+                        onClick={handleConfirmVerify}
+                        className="flex-1 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-lg shadow-blue-200 transition-all active:scale-95"
+                      >
+                        Ya, Sesuai
+                      </button>
+                    </div>
+                  </div>
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>
+
+          {/* FULLSCREEN SKU PICKER OVERLAY (Mobile-friendly) */}
+          <AnimatePresence>
+            {isSkuPickerOpen && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 z-[200] bg-white flex flex-col"
+              >
+                {/* Header with search */}
+                <div className="bg-gradient-to-r from-orange-500 to-amber-500 px-4 pt-12 pb-5 shadow-lg">
+                  <div className="flex items-center gap-3 mb-4">
+                    <button
+                      onClick={() => { setIsSkuPickerOpen(false); setSkuPickerSearch(''); }}
+                      className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-sm border border-white/30"
+                    >
+                      <X className="w-5 h-5 text-white" />
+                    </button>
+                    <div>
+                      <h3 className="text-lg font-black text-white tracking-tight">Pilih SKU</h3>
+                      <p className="text-orange-100 text-[11px] font-semibold">{skuVerificationMaster.length} SKU tersedia</p>
+                    </div>
+                  </div>
+                  <div className="relative">
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-orange-300" />
+                    <input
+                      type="text"
+                      autoFocus
+                      value={skuPickerSearch}
+                      onChange={(e) => setSkuPickerSearch(e.target.value.toUpperCase())}
+                      placeholder="Cari SKU..."
+                      className="w-full pl-12 pr-12 py-3.5 bg-white/20 backdrop-blur-sm border border-white/30 rounded-2xl text-white placeholder:text-orange-200 font-bold text-base outline-none focus:bg-white/30 transition-colors"
+                    />
+                    {skuPickerSearch && (
+                      <button
+                        onClick={() => setSkuPickerSearch('')}
+                        className="absolute right-4 top-1/2 -translate-y-1/2 w-7 h-7 bg-white/20 rounded-full flex items-center justify-center"
+                      >
+                        <X className="w-4 h-4 text-white" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* SKU List */}
+                <div className="flex-1 overflow-y-auto">
+                  {(() => {
+                    const q = skuPickerSearch.toLowerCase().trim();
+                    const filtered = q
+                      ? skuVerificationMaster.filter(s => s.toLowerCase().includes(q))
+                      : skuVerificationMaster;
+                    
+                    if (filtered.length === 0) {
+                      return (
+                        <div className="flex flex-col items-center justify-center py-20 px-6 text-center">
+                          <Search className="w-12 h-12 text-slate-200 mb-4" />
+                          <p className="text-slate-400 font-bold text-sm">
+                            {skuVerificationMaster.length === 0 
+                              ? 'Tabel sku_verification_master kosong. Pastikan data sudah di-import dan RLS policy sudah benar.' 
+                              : `Tidak ada SKU yang cocok dengan "${skuPickerSearch}"`
+                            }
+                          </p>
+                        </div>
+                      );
+                    }
+
+                    return filtered.slice(0, 200).map((sku, idx) => (
+                      <button
+                        key={sku}
+                        onClick={() => {
+                          setManualVerifyForm(prev => ({ ...prev, sku }));
+                          setIsSkuPickerOpen(false);
+                          setSkuPickerSearch('');
+                        }}
+                        className={`w-full text-left px-5 py-4 flex items-center justify-between border-b border-slate-100 active:bg-orange-50 transition-colors ${
+                          manualVerifyForm.sku === sku ? 'bg-orange-50' : 'bg-white'
+                        }`}
+                      >
+                        <span className="font-bold text-slate-800 text-[14px]">{sku}</span>
+                        {manualVerifyForm.sku === sku && (
+                          <CheckCircle2 className="w-5 h-5 text-orange-500 flex-shrink-0" />
+                        )}
+                      </button>
+                    ));
+                  })()}
+                  {skuVerificationMaster.length > 200 && !skuPickerSearch && (
+                    <div className="px-5 py-3 text-center text-xs text-slate-400 font-semibold bg-slate-50">
+                      Menampilkan 200 dari {skuVerificationMaster.length}. Gunakan pencarian untuk mempersempit.
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </MainLayout>
+      } />
+
+        {user && isAdmin && (
+          <Route path="/admin" element={<AdminPanel user={user} inventory={inventory} inventory2={inventory2} inventory3={inventory3} inventory4={inventory4} inventory5={inventory5} allInventoryMaster={allInventoryMaster} stageSettings={stageSettings} skuMaster={skuMaster} racksMaster={racksMaster} addToast={addToast} onRefresh={fetchData} />} />
+        )}
+      </Routes>
+
+
+      {/* Modal Revisi Pemetaan Duplikat (Dasbor) */}
+      <AnimatePresence>
+        {editingDupDashboardItem && (
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                    <Edit3 className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-sm text-slate-900">Revisi Pemetaan Duplikat</h4>
+                    <span className="text-[11px] text-slate-500 font-medium">Target: {editingDupDashboardItem._stageLabel}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditingDupDashboardItem(null)}
+                  className="text-slate-400 hover:text-slate-600 p-1"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveDupDashboardEdit} className="space-y-3">
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1">1. Kolom ID</label>
+                    <input
+                      type="text"
+                      required
+                      value={editDupDashboardForm.idPart}
+                      onChange={(e) => setEditDupDashboardForm(p => ({ ...p, idPart: e.target.value.toUpperCase() }))}
+                      placeholder="A1, B2..."
+                      className="w-full h-11 px-3 border border-slate-300 rounded-lg font-mono font-bold text-sm uppercase"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1">2. Rak</label>
+                    <input
+                      type="text"
+                      required
+                      value={editDupDashboardForm.rakPart}
+                      onChange={(e) => setEditDupDashboardForm(p => ({ ...p, rakPart: e.target.value }))}
+                      placeholder="01, 02..."
+                      className="w-full h-11 px-3 border border-slate-300 rounded-lg font-mono font-bold text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1">3. Kemasan</label>
+                    <input
+                      type="text"
+                      value={editDupDashboardForm.kemasanPart}
+                      onChange={(e) => setEditDupDashboardForm(p => ({ ...p, kemasanPart: e.target.value.toUpperCase() }))}
+                      placeholder="BOX, PCS..."
+                      className="w-full h-11 px-3 border border-slate-300 rounded-lg font-mono font-bold text-sm uppercase"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1">4. SKU Terisi</label>
+                  <input
+                    type="text"
+                    required
+                    value={editDupDashboardForm.sku}
+                    onChange={(e) => setEditDupDashboardForm(p => ({ ...p, sku: e.target.value }))}
+                    className="w-full h-11 px-3 border border-slate-300 rounded-lg font-bold text-sm"
+                  />
+                </div>
+
+                <div className="bg-blue-50/70 border border-blue-200/80 rounded-xl p-3 text-xs space-y-1">
+                  <div className="flex items-center justify-between text-blue-900 font-medium">
+                    <span>Penginput Semula:</span>
+                    <span className="font-mono font-bold">{editingDupDashboardItem.userEmail}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-blue-900 font-medium">
+                    <span>Penginput Pembaruan:</span>
+                    <span className="font-mono font-bold text-blue-700">{user.email} (Anda)</span>
+                  </div>
+                  <p className="text-[11px] text-blue-700/80 pt-1 border-t border-blue-200/60">
+                    *Kolom penginput otomatis diperbarui ke email Anda dan jejak penginput sebelumnya dicatat di riwayat revisi.
+                  </p>
+                </div>
+
+                <div className="pt-2 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingDupDashboardItem(null)}
+                    className="min-h-[42px] px-4 py-2 border border-slate-300 text-slate-700 rounded-lg font-bold text-xs hover:bg-slate-50"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSavingDupDashboardEdit}
+                    className="min-h-[42px] px-5 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-lg font-bold text-xs shadow-xs disabled:opacity-50"
+                  >
+                    {isSavingDupDashboardEdit ? 'Menyimpan...' : 'Simpan Revisi'}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Global Toast System */}
+      <div className="fixed top-24 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none flex flex-col items-center w-[85%] max-w-sm">
+        <AnimatePresence>
+          {toasts.map(toast => (
+            <motion.div 
+              key={toast.id}
+              initial={{ opacity: 0, y: -40, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -20, scale: 0.9 }}
+              className={`px-5 py-3.5 rounded-xl shadow-2xl flex items-center gap-3 w-full border mt-2 ${
+                toast.type === 'success' ? 'bg-emerald-900 border-emerald-500 text-white' : 
+                toast.type === 'error' ? 'bg-red-900 border-red-500 text-white' : 'bg-slate-800 border-slate-600 text-white'
+              }`}
+            >
+              <div className={`w-3.5 h-3.5 rounded-full flex-shrink-0 ${
+                toast.type === 'success' ? 'bg-emerald-400' : 
+                toast.type === 'error' ? 'bg-red-400' : 'bg-slate-400'
+              }`} />
+              <p className="text-[13px] font-bold tracking-tight">{toast.message}</p>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+    </>
+  );
+}
