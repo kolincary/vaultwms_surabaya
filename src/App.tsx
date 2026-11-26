@@ -29,7 +29,12 @@ import {
   Save,
   RefreshCw,
   Camera,
-  Construction
+  Construction,
+  Printer,
+  Copy,
+  Download,
+  RotateCcw,
+  Clock
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import * as XLSX from 'xlsx';
@@ -498,7 +503,22 @@ export default function App() {
   const [stageSettings, setStageSettings] = useState<{[key: string]: boolean}>({
     all_master: true, inventory: false, inventory2: false, inventory3: false, inventory4: false, inventory5: false, verifications: true
   });
-  const [dashboardView, setDashboardView] = useState<'inventory' | 'inventory2' | 'inventory3' | 'inventory4' | 'inventory5' | 'all_master' | 'verifications' | 'duplicate_sku'>('all_master');
+  const [dashboardView, setDashboardView] = useState<'inventory' | 'inventory2' | 'inventory3' | 'inventory4' | 'inventory5' | 'all_master' | 'verifications' | 'duplicate_sku' | 'print_sku'>('all_master');
+
+  // Print Queue & History States
+  const [printQueue, setPrintQueue] = useState<{ id: string; shelf_id: string; sku: string; created_at?: string; created_by?: string }[]>([]);
+  const [printHistory, setPrintHistory] = useState<{ id: string; title: string; total_items: number; items: { shelf_id: string; sku: string }[]; created_at: string; created_by?: string }[]>([]);
+  const [isLoadingPrintQueue, setIsLoadingPrintQueue] = useState(false);
+  const [printSubTab, setPrintSubTab] = useState<'queue' | 'history'>('queue');
+  const [showAddPrintModal, setShowAddPrintModal] = useState(false);
+  const [addPrintMode, setAddPrintMode] = useState<'bulk' | 'single'>('bulk');
+  const [bulkPrintInput, setBulkPrintInput] = useState('');
+  const [singlePrintSku, setSinglePrintSku] = useState('');
+  const [singlePrintShelf, setSinglePrintShelf] = useState('');
+  const [isSubmittingPrint, setIsSubmittingPrint] = useState(false);
+  const [showResetConfirmModal, setShowResetConfirmModal] = useState(false);
+  const [isResettingPrint, setIsResettingPrint] = useState(false);
+  const [previewHistorySession, setPreviewHistorySession] = useState<{ id: string; title: string; total_items: number; items: { shelf_id: string; sku: string }[]; created_at: string; created_by?: string } | null>(null);
   const [duplicateSkuConfig, setDuplicateSkuConfig] = useState<{ stages: string[] }>({ stages: ['inventory'] });
   const [editingDupDashboardItem, setEditingDupDashboardItem] = useState<{
     id: string;
@@ -1143,6 +1163,16 @@ export default function App() {
       if (skuVerifData && skuVerifData.length > 0) {
         setSkuVerificationMaster(skuVerifData.map(s => s.sku));
       }
+
+      // 6. Print Queue & History
+      try {
+        const { data: pqData } = await supabase.from('print_queue').select('*').order('created_at', { ascending: false });
+        if (pqData) setPrintQueue(pqData);
+        const { data: phData } = await supabase.from('print_history').select('*').order('created_at', { ascending: false }).limit(50);
+        if (phData) setPrintHistory(phData);
+      } catch (printErr) {
+        console.error("Gagal load print queue / history:", printErr);
+      }
     } catch (err: any) {
       console.error('Fetch error:', err);
     } finally {
@@ -1305,6 +1335,8 @@ export default function App() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory4' }, debouncedSyncInventory)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory5' }, debouncedSyncInventory)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'scan_verifications' }, debouncedSyncInventory)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'print_queue' }, () => fetchPrintQueue())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'print_history' }, () => fetchPrintHistory())
       .subscribe();
 
     return () => {
@@ -1897,6 +1929,270 @@ export default function App() {
     }
   };
 
+  // --- Print Queue & History Helpers ---
+  const findShelfForSku = (targetSku: string): string => {
+    const clean = targetSku.trim().toLowerCase();
+    if (!clean) return '-';
+    
+    const m1 = inventory.find(i => resolveSku(i.sku || '').trim().toLowerCase() === clean);
+    if (m1?.shelfId) return m1.shelfId;
+    const m2 = inventory2.find(i => resolveSku(i.sku || '').trim().toLowerCase() === clean);
+    if (m2?.shelfId) return m2.shelfId;
+    const m3 = inventory3.find(i => resolveSku(i.sku || '').trim().toLowerCase() === clean);
+    if (m3?.shelfId) return m3.shelfId;
+    const m4 = inventory4.find(i => resolveSku(i.sku || '').trim().toLowerCase() === clean);
+    if (m4?.shelfId) return m4.shelfId;
+    const m5 = inventory5.find(i => resolveSku(i.sku || '').trim().toLowerCase() === clean);
+    if (m5?.shelfId) return m5.shelfId;
+    const ma = allInventoryMaster.find(i => resolveSku(i.sku || '').trim().toLowerCase() === clean);
+    if (ma?.shelfId) return ma.shelfId;
+    return '-';
+  };
+
+  const fetchPrintQueue = async () => {
+    setIsLoadingPrintQueue(true);
+    try {
+      const { data, error } = await supabase
+        .from('print_queue')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (!error && data) {
+        setPrintQueue(data);
+      }
+    } catch (e) {
+      console.error('Error fetch print queue:', e);
+    } finally {
+      setIsLoadingPrintQueue(false);
+    }
+  };
+
+  const fetchPrintHistory = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('print_history')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(50);
+      if (!error && data) {
+        setPrintHistory(data);
+      }
+    } catch (e) {
+      console.error('Error fetch print history:', e);
+    }
+  };
+
+  const handleAddBulkPrint = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (addPrintMode === 'single') {
+      const sku = singlePrintSku.trim();
+      if (!sku) {
+        addToast('Harap masukkan SKU.', 'error');
+        return;
+      }
+      const shelf = singlePrintShelf.trim() || findShelfForSku(sku);
+      setIsSubmittingPrint(true);
+      try {
+        const { error } = await supabase.from('print_queue').insert([{
+          shelf_id: shelf,
+          sku: resolveSku(sku),
+          created_by: user?.email || 'staf'
+        }]);
+        if (error) throw error;
+        addToast(`SKU ${sku} berhasil ditambahkan ke antrean cetak!`, 'success');
+        setSinglePrintSku('');
+        setSinglePrintShelf('');
+        setShowAddPrintModal(false);
+        fetchPrintQueue();
+      } catch (err: any) {
+        addToast('Gagal menambahkan: ' + err.message, 'error');
+      } finally {
+        setIsSubmittingPrint(false);
+      }
+      return;
+    }
+
+    const raw = bulkPrintInput.trim();
+    if (!raw) {
+      addToast('Harap tempel daftar SKU.', 'error');
+      return;
+    }
+
+    const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (lines.length === 0) return;
+
+    setIsSubmittingPrint(true);
+    try {
+      const toInsert: { shelf_id: string; sku: string; created_by?: string }[] = [];
+      for (const line of lines) {
+        let shelf = '-';
+        let sku = line;
+        if (line.includes('\t')) {
+          const parts = line.split('\t').map(p => p.trim()).filter(Boolean);
+          if (parts.length >= 2) {
+            shelf = parts[0];
+            sku = parts[1];
+          } else {
+            sku = parts[0];
+            shelf = findShelfForSku(sku);
+          }
+        } else if (line.includes(',') && !line.includes(' ')) {
+          const parts = line.split(',').map(p => p.trim()).filter(Boolean);
+          if (parts.length >= 2) {
+            shelf = parts[0];
+            sku = parts[1];
+          } else {
+            sku = parts[0];
+            shelf = findShelfForSku(sku);
+          }
+        } else {
+          sku = line;
+          shelf = findShelfForSku(sku);
+        }
+        toInsert.push({
+          shelf_id: shelf,
+          sku: resolveSku(sku).trim(),
+          created_by: user?.email || 'staf'
+        });
+      }
+
+      const { error } = await supabase.from('print_queue').insert(toInsert);
+      if (error) throw error;
+
+      addToast(`Berhasil menambahkan ${toInsert.length} SKU ke antrean cetak!`, 'success');
+      setBulkPrintInput('');
+      setShowAddPrintModal(false);
+      fetchPrintQueue();
+    } catch (err: any) {
+      addToast('Gagal menambahkan ke antrean: ' + err.message, 'error');
+    } finally {
+      setIsSubmittingPrint(false);
+    }
+  };
+
+  const handleDeletePrintQueueItem = async (id: string) => {
+    try {
+      const { error } = await supabase.from('print_queue').delete().eq('id', id);
+      if (error) throw error;
+      setPrintQueue(prev => prev.filter(p => p.id !== id));
+      addToast('Item dihapus dari antrean cetak', 'info');
+    } catch (e: any) {
+      addToast('Gagal menghapus item: ' + e.message, 'error');
+    }
+  };
+
+  const handleResetPrintQueue = async () => {
+    if (printQueue.length === 0) {
+      addToast('Antrean cetak sudah kosong.', 'info');
+      setShowResetConfirmModal(false);
+      return;
+    }
+
+    setIsResettingPrint(true);
+    try {
+      const now = new Date();
+      const formattedDate = new Intl.DateTimeFormat('id-ID', {
+        day: '2-digit', month: 'short', year: 'numeric',
+        hour: '2-digit', minute: '2-digit'
+      }).format(now);
+
+      const historySession = {
+        title: `Sesi Cetak - ${formattedDate} (${printQueue.length} SKU)`,
+        total_items: printQueue.length,
+        items: printQueue.map(i => ({ shelf_id: i.shelf_id, sku: i.sku })),
+        created_by: user?.email || 'staf',
+        created_at: now.toISOString()
+      };
+
+      const { error: histErr } = await supabase.from('print_history').insert([historySession]);
+      if (histErr) throw histErr;
+
+      const { error: delErr } = await supabase.from('print_queue').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+      if (delErr) throw delErr;
+
+      setPrintQueue([]);
+      setShowResetConfirmModal(false);
+      addToast(`Antrean berhasil direset & ${printQueue.length} data tersimpan di Riwayat!`, 'success');
+      fetchPrintHistory();
+    } catch (err: any) {
+      addToast('Gagal mereset antrean: ' + err.message, 'error');
+    } finally {
+      setIsResettingPrint(false);
+    }
+  };
+
+  const handleRestoreHistoryToQueue = async (session: { id: string; title: string; total_items: number; items: { shelf_id: string; sku: string }[]; created_at: string; created_by?: string }) => {
+    if (!session.items || session.items.length === 0) {
+      addToast('Riwayat ini tidak memiliki item.', 'error');
+      return;
+    }
+
+    const confirmMsg = `Pulihkan ${session.items.length} SKU dari sesi "${session.title}" ke Antrean Cetak? Data ini akan dimasukkan kembali ke antrean aktif.`;
+    if (!window.confirm(confirmMsg)) return;
+
+    try {
+      const toInsert = session.items.map(it => ({
+        shelf_id: it.shelf_id || '-',
+        sku: it.sku,
+        created_by: user?.email || 'staf'
+      }));
+
+      const { error } = await supabase.from('print_queue').insert(toInsert);
+      if (error) throw error;
+
+      addToast(`Berhasil memulihkan ${toInsert.length} SKU ke antrean cetak!`, 'success');
+      setPrintSubTab('queue');
+      setPreviewHistorySession(null);
+      fetchPrintQueue();
+    } catch (e: any) {
+      addToast('Gagal memulihkan riwayat: ' + e.message, 'error');
+    }
+  };
+
+  const handleExportPrintQueue = () => {
+    if (printQueue.length === 0) {
+      addToast('Tidak ada data dalam antrean cetak.', 'error');
+      return;
+    }
+
+    const exportData = printQueue.map((item, idx) => ({
+      'No': idx + 1,
+      'Koordinat Rak': item.shelf_id,
+      'SKU': item.sku,
+      'Waktu Ditambahkan': item.created_at ? new Date(item.created_at).toLocaleString('id-ID') : '-'
+    }));
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(exportData);
+    XLSX.utils.book_append_sheet(wb, ws, 'Daftar_Cetak_SKU');
+    const nowStr = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(wb, `List_Cetak_SKU_${nowStr}.xlsx`);
+    addToast('Berhasil mengekspor daftar cetak ke Excel!', 'success');
+  };
+
+  const handleCopyAllPrintText = () => {
+    if (printQueue.length === 0) {
+      addToast('Tidak ada data untuk disalin.', 'error');
+      return;
+    }
+
+    const textLines = printQueue.map((item, idx) => `${item.shelf_id}\t${item.sku}`).join('\n');
+
+    navigator.clipboard.writeText(textLines).then(() => {
+      addToast(`Berhasil menyalin seluruh ${printQueue.length} baris teks ke clipboard!`, 'success');
+    }).catch(() => {
+      addToast('Gagal menyalin teks ke clipboard.', 'error');
+    });
+  };
+
+  const filteredPrintQueue = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    if (!q) return printQueue;
+    return printQueue.filter(item => 
+      (item.sku || '').toLowerCase().includes(q) ||
+      (item.shelf_id || '').toLowerCase().includes(q)
+    );
+  }, [printQueue, searchQuery]);
+
   const filteredSkus = useMemo(() => {
     const q = skuSearch.toLowerCase().trim();
     let list = skuMaster;
@@ -2098,6 +2394,31 @@ export default function App() {
                       : 'bg-amber-100 text-amber-900 border border-amber-300'
                   }`}>
                     {duplicateDashboardItems.length}
+                  </span>
+                </button>
+
+                {/* Tab Cetak SKU (Langsung di samping kanan tab Duplikat SKU) */}
+                <button 
+                  type="button"
+                  role="tab"
+                  aria-selected={dashboardView === 'print_sku'}
+                  onClick={() => setDashboardView('print_sku')}
+                  data-active={dashboardView === 'print_sku'}
+                  className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${
+                    dashboardView === 'print_sku' 
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-sm' 
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-blue-50 hover:border-blue-300'
+                  }`}
+                  title="List SKU apa saja yang mau di-print"
+                >
+                  <Printer className={`w-3.5 h-3.5 ${dashboardView === 'print_sku' ? 'text-white' : 'text-blue-600'}`} />
+                  <span>Cetak SKU</span>
+                  <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-bold ${
+                    dashboardView === 'print_sku' 
+                      ? 'bg-blue-700 text-blue-100' 
+                      : 'bg-blue-50 text-blue-800 border border-blue-200'
+                  }`}>
+                    {printQueue.length}
                   </span>
                 </button>
                 {stageSettings.inventory2 && (
@@ -2529,6 +2850,336 @@ export default function App() {
                     )}
                   </div>
                 )
+              ) : dashboardView === 'print_sku' ? (
+                <div className="space-y-4">
+                  {/* Sub-Tab Navigation & Action Toolbar */}
+                  <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-sm space-y-3 no-print">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      {/* Sub-Tab: Antrean vs Riwayat */}
+                      <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl w-fit">
+                        <button
+                          type="button"
+                          onClick={() => setPrintSubTab('queue')}
+                          className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                            printSubTab === 'queue'
+                              ? 'bg-white text-blue-700 shadow-xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          <List className="w-3.5 h-3.5" />
+                          <span>Daftar Siap Cetak</span>
+                          <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${printSubTab === 'queue' ? 'bg-blue-100 text-blue-800' : 'bg-slate-200 text-slate-700'}`}>
+                            {printQueue.length}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPrintSubTab('history')}
+                          className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                            printSubTab === 'history'
+                              ? 'bg-white text-blue-700 shadow-xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          <History className="w-3.5 h-3.5" />
+                          <span>Riwayat Sesi Cetak</span>
+                          <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${printSubTab === 'history' ? 'bg-blue-100 text-blue-800' : 'bg-slate-200 text-slate-700'}`}>
+                            {printHistory.length}
+                          </span>
+                        </button>
+                      </div>
+
+                      {/* Action Buttons Toolbar */}
+                      {printSubTab === 'queue' && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setShowAddPrintModal(true)}
+                            className="min-h-[40px] px-3.5 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                          >
+                            <Plus className="w-4 h-4" />
+                            <span>Input List SKU</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleCopyAllPrintText}
+                            disabled={printQueue.length === 0}
+                            className="min-h-[40px] px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors disabled:opacity-40 cursor-pointer"
+                            title="Salin seluruh data dari semua pagination ke clipboard"
+                          >
+                            <Copy className="w-3.5 h-3.5 text-slate-500" />
+                            <span>Salin Semua Teks</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleExportPrintQueue}
+                            disabled={printQueue.length === 0}
+                            className="min-h-[40px] px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors disabled:opacity-40 cursor-pointer"
+                            title="Ekspor seluruh data antrean ke Excel"
+                          >
+                            <Download className="w-3.5 h-3.5 text-slate-500" />
+                            <span>Ekspor Excel</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => window.print()}
+                            disabled={printQueue.length === 0}
+                            className="min-h-[40px] px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors disabled:opacity-40 cursor-pointer"
+                            title="Cetak langsung (layout 2 kolom)"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            <span>Cetak</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowResetConfirmModal(true)}
+                            disabled={printQueue.length === 0}
+                            className="min-h-[40px] px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-40 cursor-pointer"
+                            title="Bersihkan antrean dan arsipkan ke Riwayat Cetak"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Reset Antrean</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Sub-Tab 1: Antrean Cetak Aktif */}
+                  {printSubTab === 'queue' && (
+                    filteredPrintQueue.length === 0 ? (
+                      <div className="bg-white rounded-xl p-10 text-center border border-dashed border-slate-300 space-y-3">
+                        <Printer className="w-10 h-10 text-slate-300 mx-auto" />
+                        <div>
+                          <p className="text-slate-800 text-sm font-bold">Antrean Cetak Kosong</p>
+                          <p className="text-slate-500 text-xs font-medium mt-1">
+                            {searchQuery ? 'Tidak ada SKU dalam antrean yang sesuai pencarian.' : 'Belum ada SKU yang dimasukkan ke antrean cetak.'}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowAddPrintModal(true)}
+                          className="min-h-[42px] px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-xs hover:bg-blue-700 cursor-pointer"
+                        >
+                          <Plus className="w-4 h-4" />
+                          <span>Input List SKU untuk Dicetak</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-3 print-area">
+                        {/* Header Banner info */}
+                        <div className="bg-blue-50 border border-blue-200/80 rounded-xl p-3 flex flex-wrap items-center justify-between text-xs gap-2 no-print">
+                          <span className="font-semibold text-blue-900">
+                            Menampilkan <strong className="font-mono font-bold text-blue-950">{filteredPrintQueue.length}</strong> SKU siap dicetak.
+                          </span>
+                          <span className="text-[11px] font-bold text-blue-800 bg-blue-100/80 border border-blue-200 px-2 py-0.5 rounded">
+                            Tampilan Desktop: Tabel 2 Kolom (Kiri & Kanan)
+                          </span>
+                        </div>
+
+                        {/* DESKTOP VIEW: TABEL 2 KOLOM (KIRI & KANAN) */}
+                        <div className="hidden md:grid md:grid-cols-2 gap-3.5 lg:gap-4 print-grid">
+                          {/* Tabel Kolom Kiri */}
+                          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+                            <table className="w-full text-left text-sm border-collapse">
+                              <thead>
+                                <tr className="bg-slate-100/90 border-b border-slate-200 text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                                  <th className="px-3 py-2.5 w-12 text-center">No</th>
+                                  <th className="px-3 py-2.5 w-1/3">1. Koordinat Rak</th>
+                                  <th className="px-3 py-2.5">2. SKU</th>
+                                  <th className="px-2 py-2.5 w-10 text-center no-print">Aksi</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100 text-xs">
+                                {filteredPrintQueue.slice(0, Math.ceil(filteredPrintQueue.length / 2)).map((item, idx) => (
+                                  <tr key={item.id} className="hover:bg-blue-50/30 transition-colors">
+                                    <td className="px-3 py-2.5 text-center font-mono font-bold text-slate-400">
+                                      {idx + 1}
+                                    </td>
+                                    <td className="px-3 py-2.5 align-middle">
+                                      <span className="font-mono font-bold text-xs bg-blue-50 text-blue-800 border border-blue-200 px-2 py-0.5 rounded inline-block">
+                                        {item.shelf_id || '-'}
+                                      </span>
+                                    </td>
+                                    <td className="px-3 py-2.5 align-middle font-bold text-slate-900 break-words">
+                                      {item.sku}
+                                    </td>
+                                    <td className="px-2 py-2.5 text-center align-middle no-print">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeletePrintQueueItem(item.id)}
+                                        className="w-7 h-7 inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                        title="Hapus dari antrean cetak"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+
+                          {/* Tabel Kolom Kanan */}
+                          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+                            <table className="w-full text-left text-sm border-collapse">
+                              <thead>
+                                <tr className="bg-slate-100/90 border-b border-slate-200 text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                                  <th className="px-3 py-2.5 w-12 text-center">No</th>
+                                  <th className="px-3 py-2.5 w-1/3">1. Koordinat Rak</th>
+                                  <th className="px-3 py-2.5">2. SKU</th>
+                                  <th className="px-2 py-2.5 w-10 text-center no-print">Aksi</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100 text-xs">
+                                {filteredPrintQueue.slice(Math.ceil(filteredPrintQueue.length / 2)).map((item, idx) => {
+                                  const realIdx = Math.ceil(filteredPrintQueue.length / 2) + idx + 1;
+                                  return (
+                                    <tr key={item.id} className="hover:bg-blue-50/30 transition-colors">
+                                      <td className="px-3 py-2.5 text-center font-mono font-bold text-slate-400">
+                                        {realIdx}
+                                      </td>
+                                      <td className="px-3 py-2.5 align-middle">
+                                        <span className="font-mono font-bold text-xs bg-blue-50 text-blue-800 border border-blue-200 px-2 py-0.5 rounded inline-block">
+                                          {item.shelf_id || '-'}
+                                        </span>
+                                      </td>
+                                      <td className="px-3 py-2.5 align-middle font-bold text-slate-900 break-words">
+                                        {item.sku}
+                                      </td>
+                                      <td className="px-2 py-2.5 text-center align-middle no-print">
+                                        <button
+                                          type="button"
+                                          onClick={() => handleDeletePrintQueueItem(item.id)}
+                                          className="w-7 h-7 inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                          title="Hapus dari antrean cetak"
+                                        >
+                                          <Trash2 className="w-3.5 h-3.5" />
+                                        </button>
+                                      </td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+
+                        {/* MOBILE VIEW: TABEL 1 KOLOM BERSIH */}
+                        <div className="md:hidden bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden no-print">
+                          <table className="w-full text-left text-xs">
+                            <thead>
+                              <tr className="bg-slate-100 border-b border-slate-200 font-bold text-slate-700 uppercase">
+                                <th className="px-3 py-2 w-10 text-center">No</th>
+                                <th className="px-3 py-2 w-28">Rak</th>
+                                <th className="px-3 py-2">SKU</th>
+                                <th className="px-2 py-2 w-8 text-center"></th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {filteredPrintQueue.map((item, idx) => (
+                                <tr key={item.id} className="hover:bg-slate-50">
+                                  <td className="px-3 py-2.5 text-center font-mono font-bold text-slate-400">
+                                    {idx + 1}
+                                  </td>
+                                  <td className="px-3 py-2.5 align-top">
+                                    <span className="font-mono font-bold text-[11px] bg-blue-50 text-blue-800 border border-blue-200 px-2 py-0.5 rounded inline-block">
+                                      {item.shelf_id || '-'}
+                                    </span>
+                                  </td>
+                                  <td className="px-3 py-2.5 align-top font-bold text-slate-900 break-words">
+                                    {item.sku}
+                                  </td>
+                                  <td className="px-2 py-2.5 text-center align-top">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeletePrintQueueItem(item.id)}
+                                      className="w-7 h-7 inline-flex items-center justify-center text-slate-400 hover:text-rose-600 rounded cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )
+                  )}
+
+                  {/* Sub-Tab 2: Riwayat Sesi Cetak (History) */}
+                  {printSubTab === 'history' && (
+                    printHistory.length === 0 ? (
+                      <div className="bg-white rounded-xl p-10 text-center border border-dashed border-slate-300 space-y-2">
+                        <History className="w-10 h-10 text-slate-300 mx-auto" />
+                        <p className="text-slate-800 text-sm font-bold">Belum Ada Riwayat Cetak</p>
+                        <p className="text-slate-500 text-xs font-medium">
+                          Setiap kali staf menekan tombol "Reset Antrean", seluruh list cetak akan otomatis tersimpan di sini lengkap dengan tanggal & timestamp.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between text-xs">
+                          <span className="font-semibold text-slate-700">
+                            Tersimpan <strong className="font-mono font-bold text-slate-900">{printHistory.length}</strong> sesi riwayat cetak sebelumnya.
+                          </span>
+                          <span className="text-[11px] text-slate-500">
+                            Aman untuk dipulihkan & dicetak ulang kapan saja
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-2.5">
+                          {printHistory.map((session) => (
+                            <div 
+                              key={session.id} 
+                              className="bg-white p-4 rounded-xl border border-slate-200 hover:border-blue-300 shadow-2xs hover:shadow-xs transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                            >
+                              <div className="space-y-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <h4 className="font-bold text-sm text-slate-900">{session.title}</h4>
+                                  <span className="font-mono text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-md">
+                                    {session.total_items} SKU
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-3 text-xs text-slate-500 font-medium">
+                                  <span className="flex items-center gap-1 font-mono text-[11px]">
+                                    <Clock className="w-3 h-3 text-slate-400" />
+                                    {new Date(session.created_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                  </span>
+                                  {session.created_by && (
+                                    <span className="truncate max-w-[180px] font-mono text-[11px] text-slate-400">
+                                      Oleh: {session.created_by}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-2 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewHistorySession(session)}
+                                  className="min-h-[36px] px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                                >
+                                  Lihat Detail
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRestoreHistoryToQueue(session)}
+                                  className="min-h-[36px] px-3.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
+                                  title="Muat ulang seluruh SKU dari sesi ini ke antrean aktif untuk dicetak ulang"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                  <span>Print Ulang</span>
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  )}
+                </div>
               ) : dashboardView === 'verifications' ? (
                 filteredVerifications.length === 0 ? (
                   <div className="bg-white rounded-xl p-10 text-center border border-dashed border-slate-300">
@@ -3757,6 +4408,278 @@ export default function App() {
                   </button>
                 </div>
               </form>
+            </motion.div>
+          </div>
+        )}
+
+        {/* Modal Input List SKU untuk Dicetak */}
+        {showAddPrintModal && (
+          <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 15 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 15 }}
+              className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                    <Printer className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-sm text-slate-900">Input List SKU untuk Dicetak</h4>
+                    <span className="text-[11px] text-slate-500 font-medium">Staf dapat menempel banyak SKU sekaligus</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAddPrintModal(false)}
+                  className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Mode Toggle: Bulk Paste vs Satuan */}
+              <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setAddPrintMode('bulk')}
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    addPrintMode === 'bulk' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600'
+                  }`}
+                >
+                  Tempel Banyak SKU (Bulk Paste)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAddPrintMode('single')}
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    addPrintMode === 'single' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600'
+                  }`}
+                >
+                  Input Satuan
+                </button>
+              </div>
+
+              <form onSubmit={handleAddBulkPrint} className="space-y-3">
+                {addPrintMode === 'bulk' ? (
+                  <div className="space-y-2">
+                    <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                      Daftar SKU (Satu per baris):
+                    </label>
+                    <textarea
+                      rows={6}
+                      required
+                      value={bulkPrintInput}
+                      onChange={(e) => setBulkPrintInput(e.target.value)}
+                      placeholder={`Tempel daftar SKU di sini, contoh:\nBAG-DCB-45/B5\nBINDERNOTE-B5-MHAC-M131/GREEN\nB4-39-PCS\tBAG-B-002`}
+                      className="w-full p-3 border border-slate-300 rounded-xl font-mono text-xs focus:border-blue-600 focus:ring-1 focus:ring-blue-600 outline-none"
+                    />
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      💡 <strong>Pencarian Rak Otomatis:</strong> Sistem akan otomatis mencocokkan setiap SKU dengan koordinat rak yang ada di inventaris gudang.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-1">
+                        Kode / Nama SKU
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={singlePrintSku}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setSinglePrintSku(val);
+                          const foundShelf = findShelfForSku(val);
+                          if (foundShelf !== '-') {
+                            setSinglePrintShelf(foundShelf);
+                          }
+                        }}
+                        placeholder="Contoh: BAG-DCB-45/B5"
+                        className="w-full h-11 px-3 border border-slate-300 rounded-lg text-sm font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-1">
+                        Koordinat Rak (Otomatis / Manual)
+                      </label>
+                      <input
+                        type="text"
+                        value={singlePrintShelf}
+                        onChange={(e) => setSinglePrintShelf(e.target.value.toUpperCase())}
+                        placeholder="Contoh: B2-30-PCS"
+                        className="w-full h-11 px-3 border border-slate-300 rounded-lg font-mono text-sm font-bold"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddPrintModal(false)}
+                    className="min-h-[42px] px-4 py-2 border border-slate-300 text-slate-700 rounded-xl font-bold text-xs hover:bg-slate-50 cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmittingPrint}
+                    className="min-h-[42px] px-5 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl font-bold text-xs shadow-xs flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>{isSubmittingPrint ? 'Memproses...' : 'Tambahkan ke Antrean'}</span>
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+
+        {/* Modal Konfirmasi Reset Antrean Cetak */}
+        {showResetConfirmModal && (
+          <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 15 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 15 }}
+              className="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4"
+            >
+              <div className="flex items-start gap-3.5">
+                <div className="w-11 h-11 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 shrink-0">
+                  <RotateCcw className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-base text-slate-900">Reset & Arsipkan Antrean?</h4>
+                  <p className="text-xs text-slate-500 font-medium mt-1 leading-relaxed">
+                    Sebanyak <strong>{printQueue.length} SKU</strong> saat ini akan otomatis disimpan ke menu <strong>Riwayat Cetak</strong> dengan waktu & tanggal lengkap.
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-600 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">Total SKU yang Diarsipkan:</span>
+                  <span className="font-mono font-bold text-slate-900">{printQueue.length} item</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">Waktu Reset:</span>
+                  <span className="font-mono text-slate-700">{new Date().toLocaleString('id-ID')}</span>
+                </div>
+                <p className="text-[11px] text-slate-500 pt-1 border-t border-slate-200">
+                  Setelah di-reset, antrean cetak akan bersih dan staf dapat menginput list SKU baru. Anda tetap dapat mencetak ulang data ini dari tab Riwayat.
+                </p>
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowResetConfirmModal(false)}
+                  className="min-h-[42px] px-4 py-2 border border-slate-300 text-slate-700 rounded-xl font-bold text-xs hover:bg-slate-50 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={isResettingPrint}
+                  onClick={handleResetPrintQueue}
+                  className="min-h-[42px] px-5 py-2 bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white rounded-xl font-bold text-xs shadow-xs flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  <span>{isResettingPrint ? 'Mereset...' : 'Ya, Reset & Simpan ke Riwayat'}</span>
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+
+        {/* Modal Detail Riwayat Sesi Cetak */}
+        {previewHistorySession && (
+          <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 15 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 15 }}
+              className="bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[85vh] flex flex-col"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3 shrink-0">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                    <History className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-sm text-slate-900">{previewHistorySession.title}</h4>
+                    <span className="text-[11px] text-slate-500 font-medium">
+                      Waktu: {new Date(previewHistorySession.created_at).toLocaleString('id-ID')} • {previewHistorySession.total_items} SKU
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPreviewHistorySession(null)}
+                  className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Table list of items in this session */}
+              <div className="overflow-y-auto flex-1 border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-[50vh]">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 sticky top-0 border-b border-slate-200">
+                    <tr className="font-bold text-slate-600 uppercase">
+                      <th className="px-3 py-2 w-10 text-center">No</th>
+                      <th className="px-3 py-2 w-1/3">Koordinat Rak</th>
+                      <th className="px-3 py-2">SKU</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {previewHistorySession.items.map((it, idx) => (
+                      <tr key={idx} className="hover:bg-slate-50">
+                        <td className="px-3 py-2 text-center font-mono font-bold text-slate-400">{idx + 1}</td>
+                        <td className="px-3 py-2 font-mono font-bold text-blue-700">{it.shelf_id || '-'}</td>
+                        <td className="px-3 py-2 font-bold text-slate-900">{it.sku}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="pt-2 flex items-center justify-between gap-2 border-t border-slate-100 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const textLines = previewHistorySession.items.map(it => `${it.shelf_id || '-'}\t${it.sku}`).join('\n');
+                    navigator.clipboard.writeText(textLines);
+                    addToast('Data sesi disalin ke clipboard!', 'success');
+                  }}
+                  className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Salin Teks</span>
+                </button>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewHistorySession(null)}
+                    className="min-h-[40px] px-4 py-2 border border-slate-300 text-slate-700 rounded-xl font-bold text-xs hover:bg-slate-50 cursor-pointer"
+                  >
+                    Tutup
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRestoreHistoryToQueue(previewHistorySession)}
+                    className="min-h-[40px] px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs shadow-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Pulihkan ke Antrean Cetak</span>
+                  </button>
+                </div>
+              </div>
             </motion.div>
           </div>
         )}
