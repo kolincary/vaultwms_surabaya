@@ -45,3 +45,7 @@ END $$;
 
 GRANT ALL ON public.print_queue TO anon, authenticated;
 GRANT ALL ON public.print_history TO anon, authenticated;
+
+-- 5. Kueri Tambahan Opsional (Jika ingin menyalin langsung data tahap 1 ke antrean cetak via SQL Editor):
+-- INSERT INTO public.print_queue (shelf_id, sku, created_by, created_at)
+-- SELECT shelf_id, sku, COALESCE(user_email, 'staf'), created_at FROM public.inventory;
