@@ -509,9 +509,7 @@ export default function App() {
   const [printQueue, setPrintQueue] = useState<{ id: string; shelf_id: string; sku: string; created_at?: string; created_by?: string }[]>([]);
   const [printHistory, setPrintHistory] = useState<{ id: string; title: string; total_items: number; items: { shelf_id: string; sku: string }[]; created_at: string; created_by?: string }[]>([]);
   const [isLoadingPrintQueue, setIsLoadingPrintQueue] = useState(false);
-  const [printSubTab, setPrintSubTab] = useState<'queue' | 'history'>('queue');
-  const [printSourceStage, setPrintSourceStage] = useState<'inventory' | 'inventory2' | 'inventory3' | 'inventory4' | 'inventory5' | 'all' | 'custom'>('inventory');
-  const [excludedPrintIds, setExcludedPrintIds] = useState<Set<string>>(new Set());
+  const [printSubTab, setPrintSubTab] = useState<'queue' | 'picker' | 'history'>('queue');
   const [printPage, setPrintPage] = useState<number>(1);
   const [printPageSize, setPrintPageSize] = useState<number>(100);
   const [showAddPrintModal, setShowAddPrintModal] = useState(false);
@@ -523,6 +521,13 @@ export default function App() {
   const [showResetConfirmModal, setShowResetConfirmModal] = useState(false);
   const [isResettingPrint, setIsResettingPrint] = useState(false);
   const [previewHistorySession, setPreviewHistorySession] = useState<{ id: string; title: string; total_items: number; items: { shelf_id: string; sku: string }[]; created_at: string; created_by?: string } | null>(null);
+
+  // Stage Item Picker States (Pilih satu-satu dari Tahap 1, 2, dst)
+  const [pickerSelectedIds, setPickerSelectedIds] = useState<Set<string>>(new Set());
+  const [pickerStage, setPickerStage] = useState<'inventory' | 'inventory2' | 'inventory3' | 'inventory4' | 'inventory5' | 'all'>('inventory');
+  const [pickerSearch, setPickerSearch] = useState<string>('');
+  const [pickerPage, setPickerPage] = useState<number>(1);
+  const [pickerPageSize, setPickerPageSize] = useState<number>(50);
   const [duplicateSkuConfig, setDuplicateSkuConfig] = useState<{ stages: string[] }>({ stages: ['inventory'] });
   const [editingDupDashboardItem, setEditingDupDashboardItem] = useState<{
     id: string;
@@ -2076,11 +2081,6 @@ export default function App() {
   };
 
   const handleDeletePrintQueueItem = async (id: string) => {
-    if (id.startsWith('inv')) {
-      setExcludedPrintIds(prev => new Set([...prev, id]));
-      addToast('Item disembunyikan dari daftar cetak', 'info');
-      return;
-    }
     try {
       const { error } = await supabase.from('print_queue').delete().eq('id', id);
       if (error) throw error;
@@ -2092,7 +2092,7 @@ export default function App() {
   };
 
   const handleResetPrintQueue = async () => {
-    if (activePrintList.length === 0) {
+    if (printQueue.length === 0) {
       addToast('Antrean cetak sudah kosong.', 'info');
       setShowResetConfirmModal(false);
       return;
@@ -2106,16 +2106,10 @@ export default function App() {
         hour: '2-digit', minute: '2-digit'
       }).format(now);
 
-      const sourceLabel = printSourceStage === 'all'
-        ? 'Semua Tahap'
-        : printSourceStage === 'custom'
-          ? 'Antrean Staf'
-          : `Tahap ${printSourceStage.replace('inventory', '') || '1'}`;
-
       const historySession = {
-        title: `Sesi Cetak ${sourceLabel} - ${formattedDate} (${activePrintList.length} SKU)`,
-        total_items: activePrintList.length,
-        items: activePrintList.map(i => ({ shelf_id: i.shelf_id, sku: i.sku })),
+        title: `Sesi Cetak - ${formattedDate} (${printQueue.length} SKU)`,
+        total_items: printQueue.length,
+        items: printQueue.map(i => ({ shelf_id: i.shelf_id, sku: i.sku })),
         created_by: user?.email || 'staf',
         created_at: now.toISOString()
       };
@@ -2123,14 +2117,13 @@ export default function App() {
       const { error: histErr } = await supabase.from('print_history').insert([historySession]);
       if (histErr) throw histErr;
 
-      await supabase.from('print_queue').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+      const { error: delErr } = await supabase.from('print_queue').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+      if (delErr) throw delErr;
 
       setPrintQueue([]);
-      setExcludedPrintIds(new Set());
-      setPrintSourceStage('custom');
       setPrintPage(1);
       setShowResetConfirmModal(false);
-      addToast(`Antrean berhasil direset & ${activePrintList.length} data tersimpan di Riwayat Cetak!`, 'success');
+      addToast(`Antrean berhasil direset & ${printQueue.length} data tersimpan di Riwayat!`, 'success');
       fetchPrintHistory();
     } catch (err: any) {
       addToast('Gagal mereset antrean: ' + err.message, 'error');
@@ -2145,7 +2138,7 @@ export default function App() {
       return;
     }
 
-    const confirmMsg = `Pulihkan ${session.items.length} SKU dari sesi "${session.title}" ke Antrean Cetak? Data ini akan dimasukkan kembali ke antrean aktif.`;
+    const confirmMsg = `Pulihkan ${session.items.length} SKU dari sesi "${session.title}" ke Antrean Cetak? Data ini akan dimasukkan kembali ke antrean aktif untuk dicetak ulang.`;
     if (!window.confirm(confirmMsg)) return;
 
     try {
@@ -2160,8 +2153,6 @@ export default function App() {
 
       addToast(`Berhasil memulihkan ${toInsert.length} SKU ke antrean cetak!`, 'success');
       setPrintSubTab('queue');
-      setPrintSourceStage('custom');
-      setExcludedPrintIds(new Set());
       setPrintPage(1);
       setPreviewHistorySession(null);
       fetchPrintQueue();
@@ -2170,157 +2161,187 @@ export default function App() {
     }
   };
 
-  // Aggregated data source for Print SKU (Tahap 1 s/d seterusnya + Custom)
-  const activePrintList = useMemo(() => {
-    let list: { id: string; shelf_id: string; sku: string; stage?: string; created_at?: string; created_by?: string }[] = [];
-
-    if (printSourceStage === 'inventory') {
-      list = inventory.map(item => ({
-        id: `inv1_${item.id}`,
-        shelf_id: item.shelfId || '-',
-        sku: item.sku || '-',
-        stage: 'Tahap 1',
-        created_at: item.timestamp,
-        created_by: item.userEmail
-      }));
-    } else if (printSourceStage === 'inventory2') {
-      list = inventory2.map(item => ({
-        id: `inv2_${item.id}`,
-        shelf_id: item.shelfId || '-',
-        sku: item.sku || '-',
-        stage: 'Tahap 2',
-        created_at: item.timestamp,
-        created_by: item.userEmail
-      }));
-    } else if (printSourceStage === 'inventory3') {
-      list = inventory3.map(item => ({
-        id: `inv3_${item.id}`,
-        shelf_id: item.shelfId || '-',
-        sku: item.sku || '-',
-        stage: 'Tahap 3',
-        created_at: item.timestamp,
-        created_by: item.userEmail
-      }));
-    } else if (printSourceStage === 'inventory4') {
-      list = inventory4.map(item => ({
-        id: `inv4_${item.id}`,
-        shelf_id: item.shelfId || '-',
-        sku: item.sku || '-',
-        stage: 'Tahap 4',
-        created_at: item.timestamp,
-        created_by: item.userEmail
-      }));
-    } else if (printSourceStage === 'inventory5') {
-      list = inventory5.map(item => ({
-        id: `inv5_${item.id}`,
-        shelf_id: item.shelfId || '-',
-        sku: item.sku || '-',
-        stage: 'Tahap 5',
-        created_at: item.timestamp,
-        created_by: item.userEmail
-      }));
-    } else if (printSourceStage === 'all') {
-      const l1 = inventory.map(i => ({ id: `inv1_${i.id}`, shelf_id: i.shelfId || '-', sku: i.sku || '-', stage: 'Tahap 1', created_at: i.timestamp, created_by: i.userEmail }));
-      const l2 = inventory2.map(i => ({ id: `inv2_${i.id}`, shelf_id: i.shelfId || '-', sku: i.sku || '-', stage: 'Tahap 2', created_at: i.timestamp, created_by: i.userEmail }));
-      const l3 = inventory3.map(i => ({ id: `inv3_${i.id}`, shelf_id: i.shelfId || '-', sku: i.sku || '-', stage: 'Tahap 3', created_at: i.timestamp, created_by: i.userEmail }));
-      const l4 = inventory4.map(i => ({ id: `inv4_${i.id}`, shelf_id: i.shelfId || '-', sku: i.sku || '-', stage: 'Tahap 4', created_at: i.timestamp, created_by: i.userEmail }));
-      const l5 = inventory5.map(i => ({ id: `inv5_${i.id}`, shelf_id: i.shelfId || '-', sku: i.sku || '-', stage: 'Tahap 5', created_at: i.timestamp, created_by: i.userEmail }));
-      list = [...l1, ...l2, ...l3, ...l4, ...l5];
-    } else {
-      list = printQueue.map(item => ({
-        id: item.id,
-        shelf_id: item.shelf_id || '-',
-        sku: item.sku || '-',
-        stage: 'Antrean Staf',
-        created_at: item.created_at,
-        created_by: item.created_by
-      }));
-    }
-
-    if (excludedPrintIds.size > 0) {
-      list = list.filter(item => !excludedPrintIds.has(item.id));
-    }
-
-    return list;
-  }, [printSourceStage, inventory, inventory2, inventory3, inventory4, inventory5, printQueue, excludedPrintIds]);
-
-  const filteredPrintList = useMemo(() => {
+  // Filtered Print Queue
+  const filteredPrintQueue = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    if (!q) return activePrintList;
-    return activePrintList.filter(item => 
+    if (!q) return printQueue;
+    return printQueue.filter(item => 
       (item.sku || '').toLowerCase().includes(q) ||
-      (item.shelf_id || '').toLowerCase().includes(q) ||
-      (item.stage || '').toLowerCase().includes(q)
+      (item.shelf_id || '').toLowerCase().includes(q)
     );
-  }, [activePrintList, searchQuery]);
+  }, [printQueue, searchQuery]);
 
-  const totalPrintPages = Math.max(1, Math.ceil(filteredPrintList.length / printPageSize));
+  const totalPrintPages = Math.max(1, Math.ceil(filteredPrintQueue.length / printPageSize));
   const safePrintPage = Math.min(Math.max(1, printPage), totalPrintPages);
 
-  const pagedPrintList = useMemo(() => {
-    if (printPageSize >= 99999) return filteredPrintList;
+  const pagedPrintQueue = useMemo(() => {
+    if (printPageSize >= 99999) return filteredPrintQueue;
     const start = (safePrintPage - 1) * printPageSize;
-    return filteredPrintList.slice(start, start + printPageSize);
-  }, [filteredPrintList, safePrintPage, printPageSize]);
+    return filteredPrintQueue.slice(start, start + printPageSize);
+  }, [filteredPrintQueue, safePrintPage, printPageSize]);
 
-  const leftColumnList = useMemo(() => {
-    return pagedPrintList.slice(0, Math.ceil(pagedPrintList.length / 2));
-  }, [pagedPrintList]);
+  const leftColumnQueue = useMemo(() => {
+    return pagedPrintQueue.slice(0, Math.ceil(pagedPrintQueue.length / 2));
+  }, [pagedPrintQueue]);
 
-  const rightColumnList = useMemo(() => {
-    return pagedPrintList.slice(Math.ceil(pagedPrintList.length / 2));
-  }, [pagedPrintList]);
-
-  const getPrintSourceLabel = () => {
-    if (printSourceStage === 'all') return 'Semua Tahap';
-    if (printSourceStage === 'custom') return 'Antrean Staf / Cetak Ulang';
-    if (printSourceStage === 'inventory') return 'Tahap 1';
-    if (printSourceStage === 'inventory2') return 'Tahap 2';
-    if (printSourceStage === 'inventory3') return 'Tahap 3';
-    if (printSourceStage === 'inventory4') return 'Tahap 4';
-    if (printSourceStage === 'inventory5') return 'Tahap 5';
-    return 'Tahap 1';
-  };
+  const rightColumnQueue = useMemo(() => {
+    return pagedPrintQueue.slice(Math.ceil(pagedPrintQueue.length / 2));
+  }, [pagedPrintQueue]);
 
   const handleExportPrintQueue = () => {
-    if (filteredPrintList.length === 0) {
+    if (filteredPrintQueue.length === 0) {
       addToast('Tidak ada data dalam antrean cetak untuk diekspor.', 'error');
       return;
     }
 
-    const exportData = filteredPrintList.map((item, idx) => ({
+    const exportData = filteredPrintQueue.map((item, idx) => ({
       'No': idx + 1,
       'Koordinat Rak': item.shelf_id,
       'SKU': item.sku,
-      'Tahap': item.stage || '-'
+      'Waktu Ditambahkan': item.created_at ? new Date(item.created_at).toLocaleString('id-ID') : '-'
     }));
-
-    const stageLabel = printSourceStage === 'all' 
-      ? 'Semua_Tahap' 
-      : printSourceStage === 'custom' 
-        ? 'Antrean_Staf' 
-        : printSourceStage.toUpperCase();
 
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.json_to_sheet(exportData);
     XLSX.utils.book_append_sheet(wb, ws, 'Daftar_Cetak_SKU');
     const nowStr = new Date().toISOString().slice(0, 10);
-    XLSX.writeFile(wb, `List_Cetak_SKU_${stageLabel}_${nowStr}.xlsx`);
-    addToast(`Berhasil mengekspor seluruh ${exportData.length} data ke Excel!`, 'success');
+    XLSX.writeFile(wb, `List_Cetak_SKU_${nowStr}.xlsx`);
+    addToast(`Berhasil mengekspor ${exportData.length} data ke Excel!`, 'success');
   };
 
   const handleCopyAllPrintText = () => {
-    if (filteredPrintList.length === 0) {
+    if (filteredPrintQueue.length === 0) {
       addToast('Tidak ada data untuk disalin.', 'error');
       return;
     }
 
-    const textLines = filteredPrintList.map(item => `${item.shelf_id}	${item.sku}`).join('\n');
+    const textLines = filteredPrintQueue.map(item => `${item.shelf_id}\t${item.sku}`).join('\n');
 
     navigator.clipboard.writeText(textLines).then(() => {
-      addToast(`Berhasil menyalin seluruh ${filteredPrintList.length} data (semua halaman) ke clipboard!`, 'success');
+      addToast(`Berhasil menyalin seluruh ${filteredPrintQueue.length} data (semua halaman) ke clipboard!`, 'success');
     }).catch(() => {
       addToast('Gagal menyalin teks ke clipboard.', 'error');
+    });
+  };
+
+  // --- Stage Item Picker Helpers (Pilih SKU satu-per-satu dari Tahap 1 - 5) ---
+  const pickerAvailableItems = useMemo(() => {
+    let list: { id: string; shelf_id: string; sku: string; stage: string }[] = [];
+    if (pickerStage === 'inventory') {
+      list = inventory.map(item => ({ id: `inv1_${item.id}`, shelf_id: item.shelfId || '-', sku: item.sku || '-', stage: 'Tahap 1' }));
+    } else if (pickerStage === 'inventory2') {
+      list = inventory2.map(item => ({ id: `inv2_${item.id}`, shelf_id: item.shelfId || '-', sku: item.sku || '-', stage: 'Tahap 2' }));
+    } else if (pickerStage === 'inventory3') {
+      list = inventory3.map(item => ({ id: `inv3_${item.id}`, shelf_id: item.shelfId || '-', sku: item.sku || '-', stage: 'Tahap 3' }));
+    } else if (pickerStage === 'inventory4') {
+      list = inventory4.map(item => ({ id: `inv4_${item.id}`, shelf_id: item.shelfId || '-', sku: item.sku || '-', stage: 'Tahap 4' }));
+    } else if (pickerStage === 'inventory5') {
+      list = inventory5.map(item => ({ id: `inv5_${item.id}`, shelf_id: item.shelfId || '-', sku: item.sku || '-', stage: 'Tahap 5' }));
+    } else {
+      const l1 = inventory.map(i => ({ id: `inv1_${i.id}`, shelf_id: i.shelfId || '-', sku: i.sku || '-', stage: 'Tahap 1' }));
+      const l2 = inventory2.map(i => ({ id: `inv2_${i.id}`, shelf_id: i.shelfId || '-', sku: i.sku || '-', stage: 'Tahap 2' }));
+      const l3 = inventory3.map(i => ({ id: `inv3_${i.id}`, shelf_id: i.shelfId || '-', sku: i.sku || '-', stage: 'Tahap 3' }));
+      const l4 = inventory4.map(i => ({ id: `inv4_${i.id}`, shelf_id: i.shelfId || '-', sku: i.sku || '-', stage: 'Tahap 4' }));
+      const l5 = inventory5.map(i => ({ id: `inv5_${i.id}`, shelf_id: i.shelfId || '-', sku: i.sku || '-', stage: 'Tahap 5' }));
+      list = [...l1, ...l2, ...l3, ...l4, ...l5];
+    }
+    return list;
+  }, [pickerStage, inventory, inventory2, inventory3, inventory4, inventory5]);
+
+  const filteredPickerItems = useMemo(() => {
+    const q = pickerSearch.toLowerCase().trim();
+    if (!q) return pickerAvailableItems;
+    return pickerAvailableItems.filter(item => 
+      (item.sku || '').toLowerCase().includes(q) ||
+      (item.shelf_id || '').toLowerCase().includes(q)
+    );
+  }, [pickerAvailableItems, pickerSearch]);
+
+  const totalPickerPages = Math.max(1, Math.ceil(filteredPickerItems.length / pickerPageSize));
+  const safePickerPage = Math.min(Math.max(1, pickerPage), totalPickerPages);
+
+  const pagedPickerItems = useMemo(() => {
+    const start = (safePickerPage - 1) * pickerPageSize;
+    return filteredPickerItems.slice(start, start + pickerPageSize);
+  }, [filteredPickerItems, safePickerPage, pickerPageSize]);
+
+  // Check if an SKU is already in printQueue
+  const printQueueSkuSet = useMemo(() => {
+    return new Set(printQueue.map(p => (p.sku || '').toLowerCase().trim()));
+  }, [printQueue]);
+
+  // Tambahkan 1 item langsung dari picker ke print_queue
+  const handleAddSingleFromPicker = async (item: { shelf_id: string; sku: string }) => {
+    try {
+      const toInsert = {
+        shelf_id: item.shelf_id,
+        sku: item.sku,
+        created_by: user?.email || 'staf'
+      };
+      const { data, error } = await supabase.from('print_queue').insert([toInsert]).select();
+      if (error) throw error;
+      if (data && data[0]) {
+        setPrintQueue(prev => [data[0], ...prev]);
+      } else {
+        fetchPrintQueue();
+      }
+      addToast(`SKU ${item.sku} (${item.shelf_id}) berhasil ditambahkan ke antrean cetak!`, 'success');
+    } catch (err: any) {
+      addToast('Gagal menambahkan SKU: ' + err.message, 'error');
+    }
+  };
+
+  // Tambahkan semua yang dicentang dari picker ke print_queue
+  const handleAddSelectedFromPicker = async () => {
+    if (pickerSelectedIds.size === 0) {
+      addToast('Pilih setidaknya 1 SKU terlebih dahulu.', 'error');
+      return;
+    }
+
+    const selectedItems = pickerAvailableItems.filter(it => pickerSelectedIds.has(it.id));
+    if (selectedItems.length === 0) return;
+
+    try {
+      const toInsert = selectedItems.map(it => ({
+        shelf_id: it.shelf_id,
+        sku: it.sku,
+        created_by: user?.email || 'staf'
+      }));
+
+      const { error } = await supabase.from('print_queue').insert(toInsert);
+      if (error) throw error;
+
+      addToast(`Berhasil menambahkan ${toInsert.length} SKU terpilih ke antrean cetak!`, 'success');
+      setPickerSelectedIds(new Set());
+      setPrintSubTab('queue');
+      fetchPrintQueue();
+    } catch (err: any) {
+      addToast('Gagal menambahkan ke antrean: ' + err.message, 'error');
+    }
+  };
+
+  const handleTogglePickerSelect = (id: string) => {
+    setPickerSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const handleSelectAllCurrentPickerPage = () => {
+    setPickerSelectedIds(prev => {
+      const next = new Set(prev);
+      const allSelected = pagedPickerItems.every(i => next.has(i.id));
+      if (allSelected) {
+        pagedPickerItems.forEach(i => next.delete(i.id));
+      } else {
+        pagedPickerItems.forEach(i => next.add(i.id));
+      }
+      return next;
     });
   };
 
@@ -2549,7 +2570,7 @@ export default function App() {
                       ? 'bg-blue-700 text-blue-100' 
                       : 'bg-blue-50 text-blue-800 border border-blue-200'
                   }`}>
-                    {activePrintList.length}
+                    {printQueue.length}
                   </span>
                 </button>
                 {stageSettings.inventory2 && (
@@ -2986,8 +3007,8 @@ export default function App() {
                   {/* Sub-Tab Navigation & Action Toolbar */}
                   <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-sm space-y-3 no-print">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      {/* Sub-Tab: Antrean vs Riwayat */}
-                      <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl w-fit">
+                      {/* Sub-Tab: Antrean vs Pilih dari Tahap vs Riwayat */}
+                      <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
                         <button
                           type="button"
                           onClick={() => setPrintSubTab('queue')}
@@ -3000,9 +3021,28 @@ export default function App() {
                           <List className="w-3.5 h-3.5" />
                           <span>Daftar Siap Cetak</span>
                           <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${printSubTab === 'queue' ? 'bg-blue-100 text-blue-800 font-bold' : 'bg-slate-200 text-slate-700'}`}>
-                            {activePrintList.length}
+                            {printQueue.length}
                           </span>
                         </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setPrintSubTab('picker')}
+                          className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                            printSubTab === 'picker'
+                              ? 'bg-white text-blue-700 shadow-xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Pilih dari Data Tahap 1 - 5</span>
+                          {pickerSelectedIds.size > 0 && (
+                            <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-amber-100 text-amber-900 font-bold animate-pulse">
+                              {pickerSelectedIds.size} dipilih
+                            </span>
+                          )}
+                        </button>
+
                         <button
                           type="button"
                           onClick={() => setPrintSubTab('history')}
@@ -3020,21 +3060,30 @@ export default function App() {
                         </button>
                       </div>
 
-                      {/* Action Buttons Toolbar */}
+                      {/* Action Buttons Toolbar for Print Queue */}
                       {printSubTab === 'queue' && (
                         <div className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => setShowAddPrintModal(true)}
+                            onClick={() => setPrintSubTab('picker')}
                             className="min-h-[40px] px-3.5 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
                           >
                             <Plus className="w-4 h-4" />
-                            <span>Input List SKU</span>
+                            <span>Pilih dari Tahap 1 - 5</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowAddPrintModal(true)}
+                            className="min-h-[40px] px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                            title="Input / tempel daftar SKU manual"
+                          >
+                            <FileText className="w-3.5 h-3.5 text-slate-500" />
+                            <span>Input Manual</span>
                           </button>
                           <button
                             type="button"
                             onClick={handleCopyAllPrintText}
-                            disabled={filteredPrintList.length === 0}
+                            disabled={filteredPrintQueue.length === 0}
                             className="min-h-[40px] px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors disabled:opacity-40 cursor-pointer"
                             title="Salin seluruh data dari semua pagination ke clipboard"
                           >
@@ -3044,7 +3093,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={handleExportPrintQueue}
-                            disabled={filteredPrintList.length === 0}
+                            disabled={filteredPrintQueue.length === 0}
                             className="min-h-[40px] px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors disabled:opacity-40 cursor-pointer"
                             title="Ekspor seluruh data antrean ke Excel"
                           >
@@ -3054,7 +3103,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => window.print()}
-                            disabled={filteredPrintList.length === 0}
+                            disabled={filteredPrintQueue.length === 0}
                             className="min-h-[40px] px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors disabled:opacity-40 cursor-pointer"
                             title="Cetak langsung (layout 2 kolom)"
                           >
@@ -3064,7 +3113,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => setShowResetConfirmModal(true)}
-                            disabled={activePrintList.length === 0}
+                            disabled={printQueue.length === 0}
                             className="min-h-[40px] px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-40 cursor-pointer"
                             title="Bersihkan antrean dan arsipkan ke Riwayat Cetak"
                           >
@@ -3073,161 +3122,59 @@ export default function App() {
                           </button>
                         </div>
                       )}
+
+                      {/* Action Buttons Toolbar for Stage Picker */}
+                      {printSubTab === 'picker' && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={handleAddSelectedFromPicker}
+                            disabled={pickerSelectedIds.size === 0}
+                            className="min-h-[40px] px-4 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors disabled:opacity-40 cursor-pointer"
+                          >
+                            <Plus className="w-4 h-4" />
+                            <span>Masukkan {pickerSelectedIds.size > 0 ? `${pickerSelectedIds.size} SKU Terpilih` : 'SKU'} ke Antrean Cetak</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPrintSubTab('queue')}
+                            className="min-h-[40px] px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <span>Kembali ke Antrean ({printQueue.length})</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
-
-                    {/* Filter Sumber Data Tahap (Tahap 1 s/d seterusnya + Custom) */}
-                    {printSubTab === 'queue' && (
-                      <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
-                        <div className="flex items-center gap-1 text-xs font-semibold text-slate-500">
-                          <span>Sumber Data:</span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
-                          <button
-                            type="button"
-                            onClick={() => { setPrintSourceStage('inventory'); setPrintPage(1); }}
-                            className={`px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                              printSourceStage === 'inventory'
-                                ? 'bg-white text-blue-700 shadow-xs'
-                                : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                          >
-                            <span>Tahap 1</span>
-                            <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${printSourceStage === 'inventory' ? 'bg-blue-100 text-blue-800 font-bold' : 'bg-slate-200 text-slate-700'}`}>
-                              {inventory.length}
-                            </span>
-                          </button>
-
-                          {inventory2.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => { setPrintSourceStage('inventory2'); setPrintPage(1); }}
-                              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                                printSourceStage === 'inventory2'
-                                  ? 'bg-white text-blue-700 shadow-xs'
-                                  : 'text-slate-600 hover:text-slate-900'
-                              }`}
-                            >
-                              <span>Tahap 2</span>
-                              <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${printSourceStage === 'inventory2' ? 'bg-blue-100 text-blue-800 font-bold' : 'bg-slate-200 text-slate-700'}`}>
-                                {inventory2.length}
-                              </span>
-                            </button>
-                          )}
-
-                          {inventory3.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => { setPrintSourceStage('inventory3'); setPrintPage(1); }}
-                              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                                printSourceStage === 'inventory3'
-                                  ? 'bg-white text-blue-700 shadow-xs'
-                                  : 'text-slate-600 hover:text-slate-900'
-                              }`}
-                            >
-                              <span>Tahap 3</span>
-                              <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${printSourceStage === 'inventory3' ? 'bg-blue-100 text-blue-800 font-bold' : 'bg-slate-200 text-slate-700'}`}>
-                                {inventory3.length}
-                              </span>
-                            </button>
-                          )}
-
-                          {inventory4.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => { setPrintSourceStage('inventory4'); setPrintPage(1); }}
-                              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                                printSourceStage === 'inventory4'
-                                  ? 'bg-white text-blue-700 shadow-xs'
-                                  : 'text-slate-600 hover:text-slate-900'
-                              }`}
-                            >
-                              <span>Tahap 4</span>
-                              <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${printSourceStage === 'inventory4' ? 'bg-blue-100 text-blue-800 font-bold' : 'bg-slate-200 text-slate-700'}`}>
-                                {inventory4.length}
-                              </span>
-                            </button>
-                          )}
-
-                          {inventory5.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => { setPrintSourceStage('inventory5'); setPrintPage(1); }}
-                              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                                printSourceStage === 'inventory5'
-                                  ? 'bg-white text-blue-700 shadow-xs'
-                                  : 'text-slate-600 hover:text-slate-900'
-                              }`}
-                            >
-                              <span>Tahap 5</span>
-                              <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${printSourceStage === 'inventory5' ? 'bg-blue-100 text-blue-800 font-bold' : 'bg-slate-200 text-slate-700'}`}>
-                                {inventory5.length}
-                              </span>
-                            </button>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => { setPrintSourceStage('all'); setPrintPage(1); }}
-                            className={`px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                              printSourceStage === 'all'
-                                ? 'bg-white text-blue-700 shadow-xs'
-                                : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                          >
-                            <span>Semua Tahap</span>
-                            <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${printSourceStage === 'all' ? 'bg-blue-100 text-blue-800 font-bold' : 'bg-slate-200 text-slate-700'}`}>
-                              {inventory.length + inventory2.length + inventory3.length + inventory4.length + inventory5.length}
-                            </span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => { setPrintSourceStage('custom'); setPrintPage(1); }}
-                            className={`px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                              printSourceStage === 'custom'
-                                ? 'bg-white text-blue-700 shadow-xs'
-                                : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                          >
-                            <span>Antrean Staf / Cetak Ulang</span>
-                            <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${printSourceStage === 'custom' ? 'bg-blue-100 text-blue-800 font-bold' : 'bg-slate-200 text-slate-700'}`}>
-                              {printQueue.length}
-                            </span>
-                          </button>
-                        </div>
-                      </div>
-                    )}
                   </div>
 
-                  {/* Sub-Tab 1: Antrean Cetak Aktif */}
+                  {/* SUB-TAB 1: DAFTAR SIAP CETAK (ANTREAN AKTIF) */}
                   {printSubTab === 'queue' && (
-                    filteredPrintList.length === 0 ? (
+                    filteredPrintQueue.length === 0 ? (
                       <div className="bg-white rounded-xl p-10 text-center border border-dashed border-slate-300 space-y-3">
                         <Printer className="w-10 h-10 text-slate-300 mx-auto" />
                         <div>
-                          <p className="text-slate-800 text-sm font-bold">Daftar Cetak Kosong ({getPrintSourceLabel()})</p>
+                          <p className="text-slate-800 text-sm font-bold">Antrean Cetak Kosong</p>
                           <p className="text-slate-500 text-xs font-medium mt-1">
-                            {searchQuery ? 'Tidak ada SKU yang cocok dengan kata kunci pencarian.' : 'Belum ada SKU dalam daftar cetak pada sumber ini. Anda dapat menginput list SKU untuk dicetak ulang atau memilih tahap yang sudah di-input sebelumnya.'}
+                            {searchQuery ? 'Tidak ada SKU dalam antrean yang sesuai pencarian.' : 'Pilih satu-per-satu dari data yang sudah di-input sebelumnya pada Tahap 1, 2, dst., atau input manual list SKU untuk dicetak.'}
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                           <button
                             type="button"
-                            onClick={() => setShowAddPrintModal(true)}
+                            onClick={() => setPrintSubTab('picker')}
                             className="min-h-[42px] px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-xs hover:bg-blue-700 cursor-pointer"
                           >
                             <Plus className="w-4 h-4" />
-                            <span>Input List SKU untuk Dicetak</span>
+                            <span>Pilih SKU dari Data Tahap 1 - 5 ({inventory.length} Tersedia)</span>
                           </button>
-                          {printSourceStage !== 'inventory' && inventory.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => { setPrintSourceStage('inventory'); setPrintPage(1); }}
-                              className="min-h-[42px] px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-xs hover:bg-slate-800 cursor-pointer"
-                            >
-                              <span>Muat dari Tahap 1 ({inventory.length} SKU)</span>
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => setShowAddPrintModal(true)}
+                            className="min-h-[42px] px-4 py-2 bg-white text-slate-700 border border-slate-300 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs hover:bg-slate-50 cursor-pointer"
+                          >
+                            <FileText className="w-4 h-4 text-slate-500" />
+                            <span>Input Manual / Tempel List</span>
+                          </button>
                         </div>
                       </div>
                     ) : (
@@ -3236,10 +3183,10 @@ export default function App() {
                         <div className="bg-blue-50 border border-blue-200/80 rounded-xl p-3 flex flex-wrap items-center justify-between text-xs gap-2 no-print">
                           <div className="flex items-center gap-2">
                             <span className="font-semibold text-blue-900">
-                              Menampilkan <strong className="font-mono font-bold text-blue-950">{pagedPrintList.length}</strong> dari <strong className="font-mono font-bold text-blue-950">{filteredPrintList.length}</strong> SKU siap dicetak.
+                              Menampilkan <strong className="font-mono font-bold text-blue-950">{pagedPrintQueue.length}</strong> dari <strong className="font-mono font-bold text-blue-950">{filteredPrintQueue.length}</strong> SKU siap dicetak.
                             </span>
                             <span className="text-[11px] font-bold text-blue-800 bg-blue-100/90 border border-blue-200 px-2 py-0.5 rounded">
-                              Sumber: {getPrintSourceLabel()}
+                              Antrean Aktif
                             </span>
                           </div>
                           <span className="text-[11px] font-bold text-blue-800 bg-blue-100/80 border border-blue-200 px-2 py-0.5 rounded">
@@ -3261,7 +3208,7 @@ export default function App() {
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-slate-100 text-xs">
-                                {leftColumnList.map((item, idx) => {
+                                {leftColumnQueue.map((item, idx) => {
                                   const realIdx = (safePrintPage - 1) * printPageSize + idx + 1;
                                   return (
                                     <tr key={item.id} className="hover:bg-blue-50/30 transition-colors">
@@ -3281,7 +3228,7 @@ export default function App() {
                                           type="button"
                                           onClick={() => handleDeletePrintQueueItem(item.id)}
                                           className="w-7 h-7 inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                                          title="Hapus / sembunyikan dari daftar cetak"
+                                          title="Hapus dari antrean cetak"
                                         >
                                           <Trash2 className="w-3.5 h-3.5" />
                                         </button>
@@ -3305,8 +3252,8 @@ export default function App() {
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-slate-100 text-xs">
-                                {rightColumnList.map((item, idx) => {
-                                  const realIdx = (safePrintPage - 1) * printPageSize + leftColumnList.length + idx + 1;
+                                {rightColumnQueue.map((item, idx) => {
+                                  const realIdx = (safePrintPage - 1) * printPageSize + leftColumnQueue.length + idx + 1;
                                   return (
                                     <tr key={item.id} className="hover:bg-blue-50/30 transition-colors">
                                       <td className="px-3 py-2.5 text-center font-mono font-bold text-slate-400">
@@ -3325,7 +3272,7 @@ export default function App() {
                                           type="button"
                                           onClick={() => handleDeletePrintQueueItem(item.id)}
                                           className="w-7 h-7 inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                                          title="Hapus / sembunyikan dari daftar cetak"
+                                          title="Hapus dari antrean cetak"
                                         >
                                           <Trash2 className="w-3.5 h-3.5" />
                                         </button>
@@ -3350,7 +3297,7 @@ export default function App() {
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
-                              {pagedPrintList.map((item, idx) => {
+                              {pagedPrintQueue.map((item, idx) => {
                                 const realIdx = (safePrintPage - 1) * printPageSize + idx + 1;
                                 return (
                                   <tr key={item.id} className="hover:bg-slate-50">
@@ -3382,7 +3329,7 @@ export default function App() {
                         </div>
 
                         {/* PAGINATION TOOLBAR */}
-                        {filteredPrintList.length > 50 && (
+                        {filteredPrintQueue.length > 50 && (
                           <div className="bg-white p-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs no-print">
                             <div className="flex items-center gap-2 text-slate-600">
                               <span>Tampilkan:</span>
@@ -3397,11 +3344,11 @@ export default function App() {
                                 <option value={50}>50 per hal</option>
                                 <option value={100}>100 per hal</option>
                                 <option value={200}>200 per hal</option>
-                                <option value={99999}>Tampilkan Semua ({filteredPrintList.length})</option>
+                                <option value={99999}>Tampilkan Semua ({filteredPrintQueue.length})</option>
                               </select>
                               <span className="text-slate-400">|</span>
                               <span>
-                                Halaman <strong className="text-slate-900 font-bold">{safePrintPage}</strong> dari <strong className="text-slate-900 font-bold">{totalPrintPages}</strong> ({filteredPrintList.length} total SKU)
+                                Halaman <strong className="text-slate-900 font-bold">{safePrintPage}</strong> dari <strong className="text-slate-900 font-bold">{totalPrintPages}</strong> ({filteredPrintQueue.length} total SKU)
                               </span>
                             </div>
 
@@ -3450,6 +3397,322 @@ export default function App() {
                         )}
                       </div>
                     )
+                  )}
+
+                  {/* SUB-TAB 2: PILIH DARI DATA TAHAP (PILIH SATU PER SATU DARI TAHAP 1, 2, DST) */}
+                  {printSubTab === 'picker' && (
+                    <div className="space-y-3">
+                      {/* Filter Tahap & Live Search Bar */}
+                      <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          {/* Tahap Selector Pills */}
+                          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
+                            <button
+                              type="button"
+                              onClick={() => { setPickerStage('inventory'); setPickerPage(1); }}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                                pickerStage === 'inventory' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                              }`}
+                            >
+                              <span>Tahap 1</span>
+                              <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${pickerStage === 'inventory' ? 'bg-blue-100 text-blue-800 font-bold' : 'bg-slate-200 text-slate-700'}`}>
+                                {inventory.length}
+                              </span>
+                            </button>
+
+                            {inventory2.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => { setPickerStage('inventory2'); setPickerPage(1); }}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                                  pickerStage === 'inventory2' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                              >
+                                <span>Tahap 2</span>
+                                <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${pickerStage === 'inventory2' ? 'bg-blue-100 text-blue-800 font-bold' : 'bg-slate-200 text-slate-700'}`}>
+                                  {inventory2.length}
+                                </span>
+                              </button>
+                            )}
+
+                            {inventory3.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => { setPickerStage('inventory3'); setPickerPage(1); }}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                                  pickerStage === 'inventory3' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                              >
+                                <span>Tahap 3</span>
+                                <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${pickerStage === 'inventory3' ? 'bg-blue-100 text-blue-800 font-bold' : 'bg-slate-200 text-slate-700'}`}>
+                                  {inventory3.length}
+                                </span>
+                              </button>
+                            )}
+
+                            {inventory4.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => { setPickerStage('inventory4'); setPickerPage(1); }}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                                  pickerStage === 'inventory4' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                              >
+                                <span>Tahap 4</span>
+                                <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${pickerStage === 'inventory4' ? 'bg-blue-100 text-blue-800 font-bold' : 'bg-slate-200 text-slate-700'}`}>
+                                  {inventory4.length}
+                                </span>
+                              </button>
+                            )}
+
+                            {inventory5.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => { setPickerStage('inventory5'); setPickerPage(1); }}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                                  pickerStage === 'inventory5' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                              >
+                                <span>Tahap 5</span>
+                                <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${pickerStage === 'inventory5' ? 'bg-blue-100 text-blue-800 font-bold' : 'bg-slate-200 text-slate-700'}`}>
+                                  {inventory5.length}
+                                </span>
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => { setPickerStage('all'); setPickerPage(1); }}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                                pickerStage === 'all' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                              }`}
+                            >
+                              <span>Semua Tahap</span>
+                              <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${pickerStage === 'all' ? 'bg-blue-100 text-blue-800 font-bold' : 'bg-slate-200 text-slate-700'}`}>
+                                {inventory.length + inventory2.length + inventory3.length + inventory4.length + inventory5.length}
+                              </span>
+                            </button>
+                          </div>
+
+                          {/* Quick Live Search Bar */}
+                          <div className="relative min-w-[240px] sm:w-72">
+                            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                            <input
+                              type="text"
+                              value={pickerSearch}
+                              onChange={(e) => {
+                                setPickerSearch(e.target.value);
+                                setPickerPage(1);
+                              }}
+                              placeholder="Cari SKU atau Rak..."
+                              className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
+                            />
+                            {pickerSearch && (
+                              <button
+                                type="button"
+                                onClick={() => { setPickerSearch(''); setPickerPage(1); }}
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Selection status and bulk action */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={handleSelectAllCurrentPickerPage}
+                              className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg text-xs cursor-pointer"
+                            >
+                              {pagedPickerItems.every(i => pickerSelectedIds.has(i.id)) ? 'Batal Pilih Halaman Ini' : 'Pilih Semua Halaman Ini'}
+                            </button>
+                            {pickerSelectedIds.size > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setPickerSelectedIds(new Set())}
+                                className="px-2 py-1 text-slate-500 hover:text-rose-600 text-xs underline cursor-pointer"
+                              >
+                                Kosongkan Pilihan ({pickerSelectedIds.size})
+                              </button>
+                            )}
+                            <span className="text-slate-500">
+                              Ditemukan <strong className="text-slate-900 font-bold">{filteredPickerItems.length}</strong> data.
+                            </span>
+                          </div>
+
+                          {pickerSelectedIds.size > 0 && (
+                            <button
+                              type="button"
+                              onClick={handleAddSelectedFromPicker}
+                              className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-xs shadow-xs flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Masukkan {pickerSelectedIds.size} SKU Terpilih ke Antrean Cetak</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Tabel Data Tahap untuk Dipilih */}
+                      <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+                        <table className="w-full text-left text-xs border-collapse">
+                          <thead>
+                            <tr className="bg-slate-100/90 border-b border-slate-200 font-bold text-slate-700 uppercase tracking-wider text-[11px]">
+                              <th className="px-3 py-2.5 w-10 text-center">
+                                <input
+                                  type="checkbox"
+                                  checked={pagedPickerItems.length > 0 && pagedPickerItems.every(i => pickerSelectedIds.has(i.id))}
+                                  onChange={handleSelectAllCurrentPickerPage}
+                                  className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                />
+                              </th>
+                              <th className="px-3 py-2.5 w-12 text-center">No</th>
+                              <th className="px-3 py-2.5 w-36 sm:w-44">1. Koordinat Rak</th>
+                              <th className="px-3 py-2.5">2. SKU Terisi</th>
+                              <th className="px-3 py-2.5 w-24">Tahap</th>
+                              <th className="px-3 py-2.5 w-36 text-center">Aksi / Pilih</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {pagedPickerItems.length === 0 ? (
+                              <tr>
+                                <td colSpan={6} className="px-4 py-10 text-center text-slate-500 font-medium">
+                                  Tidak ada data yang sesuai pencarian "{pickerSearch}".
+                                </td>
+                              </tr>
+                            ) : (
+                              pagedPickerItems.map((item, idx) => {
+                                const realIdx = (safePickerPage - 1) * pickerPageSize + idx + 1;
+                                const isChecked = pickerSelectedIds.has(item.id);
+                                const isAlreadyInQueue = printQueueSkuSet.has((item.sku || '').toLowerCase().trim());
+
+                                return (
+                                  <tr
+                                    key={item.id}
+                                    className={`transition-colors ${
+                                      isChecked
+                                        ? 'bg-blue-50/70'
+                                        : isAlreadyInQueue
+                                          ? 'bg-slate-50/60'
+                                          : 'hover:bg-blue-50/20'
+                                    }`}
+                                  >
+                                    <td className="px-3 py-2.5 text-center">
+                                      <input
+                                        type="checkbox"
+                                        checked={isChecked}
+                                        onChange={() => handleTogglePickerSelect(item.id)}
+                                        className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                      />
+                                    </td>
+                                    <td className="px-3 py-2.5 text-center font-mono font-bold text-slate-400">
+                                      {realIdx}
+                                    </td>
+                                    <td className="px-3 py-2.5 align-middle">
+                                      <span className="font-mono font-bold text-xs bg-blue-50 text-blue-800 border border-blue-200 px-2 py-0.5 rounded inline-block">
+                                        {item.shelf_id}
+                                      </span>
+                                    </td>
+                                    <td className="px-3 py-2.5 align-middle font-bold text-slate-900 break-words">
+                                      {item.sku}
+                                    </td>
+                                    <td className="px-3 py-2.5 align-middle">
+                                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                                        {item.stage}
+                                      </span>
+                                    </td>
+                                    <td className="px-3 py-2.5 text-center align-middle">
+                                      {isAlreadyInQueue ? (
+                                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
+                                          <CheckCircle2 className="w-3.5 h-3.5" />
+                                          <span>Di Antrean</span>
+                                        </span>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleAddSingleFromPicker(item)}
+                                          className="min-h-[30px] px-3 py-1 bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 hover:border-blue-400 font-bold text-[11px] rounded-lg shadow-2xs transition-colors flex items-center justify-center gap-1 mx-auto cursor-pointer"
+                                          title="Tambahkan SKU ini ke antrean cetak"
+                                        >
+                                          <Plus className="w-3.5 h-3.5" />
+                                          <span>Pilih Cetak</span>
+                                        </button>
+                                      )}
+                                    </td>
+                                  </tr>
+                                );
+                              })
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {/* Pagination for Picker */}
+                      {filteredPickerItems.length > pickerPageSize && (
+                        <div className="bg-white p-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+                          <div className="flex items-center gap-2 text-slate-600">
+                            <span>Tampilkan:</span>
+                            <select
+                              value={pickerPageSize}
+                              onChange={(e) => {
+                                setPickerPageSize(Number(e.target.value));
+                                setPickerPage(1);
+                              }}
+                              className="border border-slate-300 rounded-lg px-2 py-1 text-xs bg-white font-medium"
+                            >
+                              <option value={25}>25 per hal</option>
+                              <option value={50}>50 per hal</option>
+                              <option value={100}>100 per hal</option>
+                            </select>
+                            <span className="text-slate-400">|</span>
+                            <span>
+                              Halaman <strong className="text-slate-900 font-bold">{safePickerPage}</strong> dari <strong className="text-slate-900 font-bold">{totalPickerPages}</strong> ({filteredPickerItems.length} total SKU)
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={safePickerPage <= 1}
+                              onClick={() => setPickerPage(1)}
+                              className="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 font-bold text-xs cursor-pointer"
+                            >
+                              «
+                            </button>
+                            <button
+                              type="button"
+                              disabled={safePickerPage <= 1}
+                              onClick={() => setPickerPage(p => Math.max(1, p - 1))}
+                              className="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 font-bold text-xs cursor-pointer"
+                            >
+                              ‹ Prev
+                            </button>
+                            <span className="px-2.5 font-mono font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-md py-0.5">
+                              {safePickerPage} / {totalPickerPages}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={safePickerPage >= totalPickerPages}
+                              onClick={() => setPickerPage(p => Math.min(totalPickerPages, p + 1))}
+                              className="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 font-bold text-xs cursor-pointer"
+                            >
+                              Next ›
+                            </button>
+                            <button
+                              type="button"
+                              disabled={safePickerPage >= totalPickerPages}
+                              onClick={() => setPickerPage(totalPickerPages)}
+                              className="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 font-bold text-xs cursor-pointer"
+                            >
+                              »
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   )}
                   {printSubTab === 'history' && (
                     printHistory.length === 0 ? (
@@ -4897,7 +5160,7 @@ export default function App() {
                 <div>
                   <h4 className="font-bold text-base text-slate-900">Reset & Arsipkan Antrean Cetak?</h4>
                   <p className="text-xs text-slate-500 font-medium mt-1 leading-relaxed">
-                    Sebanyak <strong>{activePrintList.length} SKU</strong> ({getPrintSourceLabel()}) saat ini akan otomatis disimpan ke menu <strong>Riwayat Cetak</strong> dengan waktu & tanggal lengkap.
+                    Sebanyak <strong>{printQueue.length} SKU</strong> ({getPrintSourceLabel()}) saat ini akan otomatis disimpan ke menu <strong>Riwayat Cetak</strong> dengan waktu & tanggal lengkap.
                   </p>
                 </div>
               </div>
@@ -4905,7 +5168,7 @@ export default function App() {
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-600 space-y-1">
                 <div className="flex items-center justify-between">
                   <span className="font-medium">Total SKU yang Diarsipkan:</span>
-                  <span className="font-mono font-bold text-slate-900">{activePrintList.length} item</span>
+                  <span className="font-mono font-bold text-slate-900">{printQueue.length} item</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="font-medium">Waktu Reset:</span>
