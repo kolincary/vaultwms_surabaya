@@ -2585,11 +2585,11 @@ export default function App() {
 
                 {/* Tombol Link Buka Tab Baru (di samping Cetak SKU) */}
                 <a 
-                  href="https://glowing-griffin-8bf550.netlify.app/"
+                  href="https://rad-lokum-ced507.netlify.app/"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all border border-blue-200 bg-blue-50/70 text-blue-700 hover:bg-blue-100 hover:border-blue-300 shadow-2xs group cursor-pointer"
-                  title="Buka https://glowing-griffin-8bf550.netlify.app/ di tab baru"
+                  title="Buka https://rad-lokum-ced507.netlify.app/ di tab baru"
                 >
                   <ExternalLink className="w-3.5 h-3.5 text-blue-600 group-hover:scale-110 transition-transform" />
                   <span>Buka Link Cetak</span>
@@ -3132,11 +3132,11 @@ export default function App() {
                             <span>Cetak</span>
                           </button>
                           <a
-                            href="https://glowing-griffin-8bf550.netlify.app/"
+                            href="https://rad-lokum-ced507.netlify.app/"
                             target="_blank"
                             rel="noopener noreferrer"
                             className="min-h-[40px] px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
-                            title="Buka https://glowing-griffin-8bf550.netlify.app/ di tab baru"
+                            title="Buka https://rad-lokum-ced507.netlify.app/ di tab baru"
                           >
                             <ExternalLink className="w-3.5 h-3.5 text-blue-600" />
                             <span>Buka Link Cetak</span>
