@@ -2099,6 +2099,7 @@ export default function App() {
     }
 
     setIsResettingPrint(true);
+    const count = printQueue.length;
     try {
       const now = new Date();
       const formattedDate = new Intl.DateTimeFormat('id-ID', {
@@ -2107,15 +2108,23 @@ export default function App() {
       }).format(now);
 
       const historySession = {
-        title: `Sesi Cetak - ${formattedDate} (${printQueue.length} SKU)`,
-        total_items: printQueue.length,
+        title: `Sesi Cetak - ${formattedDate} (${count} SKU)`,
+        total_items: count,
         items: printQueue.map(i => ({ shelf_id: i.shelf_id, sku: i.sku })),
         created_by: user?.email || 'staf',
         created_at: now.toISOString()
       };
 
-      const { error: histErr } = await supabase.from('print_history').insert([historySession]);
-      if (histErr) throw histErr;
+      try {
+        const { error: histErr } = await supabase.from('print_history').insert([historySession]);
+        if (histErr) {
+          console.warn('Gagal simpan ke riwayat print_history:', histErr);
+        } else {
+          fetchPrintHistory();
+        }
+      } catch (histCatch) {
+        console.warn('Catatan: print_history insert error:', histCatch);
+      }
 
       const { error: delErr } = await supabase.from('print_queue').delete().neq('id', '00000000-0000-0000-0000-000000000000');
       if (delErr) throw delErr;
@@ -2123,10 +2132,9 @@ export default function App() {
       setPrintQueue([]);
       setPrintPage(1);
       setShowResetConfirmModal(false);
-      addToast(`Antrean berhasil direset & ${printQueue.length} data tersimpan di Riwayat!`, 'success');
-      fetchPrintHistory();
+      addToast(`Seluruh antrean (${count} SKU) berhasil dihapus & direset!`, 'success');
     } catch (err: any) {
-      addToast('Gagal mereset antrean: ' + err.message, 'error');
+      addToast('Gagal mereset antrean: ' + (err.message || 'Terjadi kesalahan'), 'error');
     } finally {
       setIsResettingPrint(false);
     }
@@ -5160,7 +5168,7 @@ export default function App() {
                 <div>
                   <h4 className="font-bold text-base text-slate-900">Reset & Arsipkan Antrean Cetak?</h4>
                   <p className="text-xs text-slate-500 font-medium mt-1 leading-relaxed">
-                    Sebanyak <strong>{printQueue.length} SKU</strong> ({getPrintSourceLabel()}) saat ini akan otomatis disimpan ke menu <strong>Riwayat Cetak</strong> dengan waktu & tanggal lengkap.
+                    Sebanyak <strong>{printQueue.length} SKU</strong> saat ini akan otomatis disimpan ke menu <strong>Riwayat Cetak</strong> dengan waktu & tanggal lengkap.
                   </p>
                 </div>
               </div>
