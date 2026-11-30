@@ -164,9 +164,22 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
   const [logs, setLogs] = useState<any[]>([]);
   const [isLogsLoading, setIsLogsLoading] = useState(false);
   const [logSearch, setLogSearch] = useState('');
+  const [selectedLogDetail, setSelectedLogDetail] = useState<any | null>(null);
   const [sqlQuery, setSqlQuery] = useState('');
   const [sqlResult, setSqlResult] = useState<any>(null);
   const [isSqlLoading, setIsSqlLoading] = useState(false);
+
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (selectedLogDetail) setSelectedLogDetail(null);
+      else if (editingInvItem) setEditingInvItem(null);
+      else if (editingDupItem) setEditingDupItem(null);
+      else if (showGenModal) setShowGenModal(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedLogDetail, editingInvItem, editingDupItem, showGenModal]);
 
   // Master All State (sku_all_master_new)
   const [masterAllPage, setMasterAllPage] = useState(1);
@@ -1547,47 +1560,49 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
         {activeSubTab === 'sku_new' && (
           <section className="space-y-4">
             <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 shadow-sm">
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <Package className="w-5 h-5 text-blue-600" />
+                  <Package className="w-5 h-5 text-blue-600" aria-hidden="true" />
                   {showBulkSkuNew ? 'Input Massal SKU New' : 'Daftar SKU New'}
                 </h3>
                 <button 
                   type="button"
                   onClick={() => setShowBulkSkuNew(!showBulkSkuNew)}
-                  className="min-h-[38px] text-xs font-bold uppercase tracking-wider bg-slate-100 px-3 py-1.5 rounded-lg hover:bg-slate-200 transition-colors text-slate-700"
+                  className="min-h-[44px] text-xs font-bold bg-slate-100 px-3.5 py-2 rounded-xl hover:bg-slate-200 transition-colors text-slate-700"
                 >
                   {showBulkSkuNew ? 'Tutup Input Massal' : 'Input Massal (Excel)'}
                 </button>
               </div>
 
               {showBulkSkuNew && (
-                <div className="space-y-4 mb-8">
+                <div className="space-y-4 mb-6 p-4 bg-slate-50 border border-slate-200 rounded-xl">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] uppercase font-bold text-slate-400 tracking-widest pl-1">Paste Data Excel (Kolom A: ID, Kolom B: SKU)</label>
+                    <label className="text-xs font-bold text-slate-700 block">Paste Data Excel (Kolom A: ID, Kolom B: SKU)</label>
                     <textarea 
                       value={bulkSkuNewInput}
                       onChange={(e) => setBulkSkuNewInput(e.target.value)}
                       rows={6}
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-500/20 outline-none font-medium placeholder:text-slate-300 resize-none font-mono text-sm"
+                      className="w-full px-3.5 py-3 bg-white border border-slate-300 rounded-xl focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none font-medium placeholder:text-slate-400 resize-none font-mono text-sm"
                       placeholder="ID123&#9;SKU-001&#10;ID124&#9;SKU-002"
                     />
                   </div>
-                  <div className="flex justify-end gap-3">
+                  <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
                     <button 
+                      type="button"
                       onClick={() => { setBulkSkuNewInput(''); setShowBulkSkuNew(false); }}
-                      className="px-6 py-3 text-slate-400 font-bold uppercase text-[10px] tracking-widest"
+                      className="min-h-[44px] px-5 py-2.5 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-xl font-bold text-xs"
                     >
                       Batal
                     </button>
                     <button 
+                      type="button"
                       onClick={handleBulkSkuNewUpload}
                       disabled={isGenerating || !bulkSkuNewInput.trim()}
-                      className="bg-blue-600 text-white font-black px-8 py-3 rounded-xl shadow-lg shadow-blue-100 flex items-center gap-2 uppercase text-[11px] tracking-widest disabled:opacity-50"
+                      className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-xl flex items-center justify-center gap-2 text-xs disabled:opacity-50"
                     >
-                      {isGenerating ? 'Processing...' : (
+                      {isGenerating ? 'Memproses...' : (
                         <>
-                          <CheckCircle2 className="w-4 h-4" />
+                          <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                           Simpan Massal
                         </>
                       )}
@@ -1598,37 +1613,40 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
               <div className="space-y-4">
                 <div className="relative">
-                  <Search className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                   <input 
                     type="text" 
+                    aria-label="Cari ID atau SKU New"
                     placeholder="Cari ID atau SKU..." 
                     value={skuNewSearch}
                     onChange={(e) => setSkuNewSearch(e.target.value)}
-                    className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-500/20 outline-none font-medium"
+                    className="w-full min-h-[44px] pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-medium"
                   />
                 </div>
 
-                <div className="bg-slate-50 rounded-2xl border border-slate-100 overflow-hidden">
+                <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm text-left">
-                      <thead className="text-xs text-slate-500 bg-slate-100/50 uppercase">
+                      <thead className="text-xs text-slate-700 bg-slate-50 border-b border-slate-200 uppercase">
                         <tr>
-                          <th className="px-6 py-4 font-black tracking-widest">ID</th>
-                          <th className="px-6 py-4 font-black tracking-widest">SKU</th>
+                          <th className="px-4 py-3 font-bold">ID</th>
+                          <th className="px-4 py-3 font-bold">SKU</th>
                         </tr>
                       </thead>
-                      <tbody>
+                      <tbody className="divide-y divide-slate-100">
                         {filteredSkuNew.length === 0 ? (
                           <tr>
-                            <td colSpan={2} className="px-6 py-8 text-center text-slate-400 font-medium">
-                              Tidak ada data ditemukan.
+                            <td colSpan={2} className="px-4 py-8 text-center text-slate-600 font-medium text-xs">
+                              {skuNewSearch
+                                ? `Tidak ada data SKU New yang cocok dengan "${skuNewSearch}".`
+                                : 'Belum ada data SKU New. Klik "Input Massal (Excel)" di atas untuk menambahkan data.'}
                             </td>
                           </tr>
                         ) : (
                           filteredSkuNew.map((item, idx) => (
-                            <tr key={item.id + idx} className="border-b border-slate-100 hover:bg-white transition-colors">
-                              <td className="px-6 py-4 font-black text-slate-900">{item.id}</td>
-                              <td className="px-6 py-4 font-medium text-slate-600">{item.sku}</td>
+                            <tr key={item.id + idx} className="hover:bg-slate-50 transition-colors">
+                              <td className="px-4 py-3 font-mono font-bold text-slate-900 whitespace-nowrap">{item.id}</td>
+                              <td className="px-4 py-3 font-medium text-slate-700 break-words">{item.sku}</td>
                             </tr>
                           ))
                         )}
@@ -1652,36 +1670,39 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
             />
 
             <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 shadow-sm">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
                 <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <Package className="w-5 h-5 text-blue-600" />
+                  <Package className="w-5 h-5 text-blue-600" aria-hidden="true" />
                   {editingSku ? 'Edit Data Master SKU' : (showBulkSkuExcel ? 'Import Excel Master SKU' : showBulkSkuText ? 'Import Text Master SKU' : 'Tambah Master SKU Baru')}
                 </h3>
                 {!editingSku && (
                   <div className="flex items-center gap-2 flex-wrap">
                     <button 
+                      type="button"
                       onClick={() => skuFileInputRef.current?.click()}
-                      className="text-[10px] font-black uppercase tracking-widest bg-emerald-50 text-emerald-700 border border-emerald-200/60 px-3 py-2 rounded-xl hover:bg-emerald-100 transition-all flex items-center gap-1.5 shadow-sm"
+                      className="min-h-[44px] text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 px-3.5 py-2 rounded-xl hover:bg-emerald-100 transition-colors flex items-center gap-1.5"
                     >
-                      <FileSpreadsheet className="w-3.5 h-3.5" />
+                      <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
                       Upload File Excel
                     </button>
                     <button 
+                      type="button"
                       onClick={() => { setShowBulkSkuExcel(!showBulkSkuExcel); setShowBulkSkuText(false); }}
-                      className={`text-[10px] font-black uppercase tracking-widest px-3 py-2 rounded-xl transition-all flex items-center gap-1.5 ${
-                        showBulkSkuExcel ? 'bg-blue-600 text-white shadow-md' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      className={`min-h-[44px] text-xs font-bold px-3.5 py-2 rounded-xl transition-colors flex items-center gap-1.5 ${
+                        showBulkSkuExcel ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                       }`}
                     >
-                      <Upload className="w-3.5 h-3.5" />
+                      <Upload className="w-4 h-4" aria-hidden="true" />
                       {showBulkSkuExcel ? 'Input Tunggal' : 'Import Excel (Paste)'}
                     </button>
                     <button 
+                      type="button"
                       onClick={() => { setShowBulkSkuText(!showBulkSkuText); setShowBulkSkuExcel(false); }}
-                      className={`text-[10px] font-black uppercase tracking-widest px-3 py-2 rounded-xl transition-all flex items-center gap-1.5 ${
-                        showBulkSkuText ? 'bg-blue-600 text-white shadow-md' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      className={`min-h-[44px] text-xs font-bold px-3.5 py-2 rounded-xl transition-colors flex items-center gap-1.5 ${
+                        showBulkSkuText ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                       }`}
                     >
-                      <FileText className="w-3.5 h-3.5" />
+                      <FileText className="w-4 h-4" aria-hidden="true" />
                       {showBulkSkuText ? 'Input Tunggal' : 'Import Text'}
                     </button>
                   </div>
@@ -1691,32 +1712,34 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
               {showBulkSkuExcel && !editingSku ? (
                 <div className="space-y-4">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] uppercase font-bold text-slate-400 tracking-widest pl-1">
+                    <label className="text-xs font-bold text-slate-700 block">
                       Paste Data dari Excel (Format: Kolom 1 = Kode SKU, Kolom 2 = Deskripsi opsional)
                     </label>
                     <textarea 
                       value={bulkSkuInput}
                       onChange={(e) => setBulkSkuInput(e.target.value)}
                       rows={6}
-                      className="w-full px-4 py-3 bg-white border-2 border-slate-200 rounded-xl focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10 outline-none font-medium placeholder:text-slate-300 resize-none font-mono text-sm transition-all"
+                      className="w-full px-3.5 py-3 bg-white border border-slate-300 rounded-xl focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none font-medium placeholder:text-slate-400 resize-none font-mono text-sm transition-colors"
                       placeholder="SKU-001&#9;Nama Barang A&#10;SKU-002&#9;Nama Barang B"
                     />
                   </div>
-                  <div className="flex justify-end gap-3">
+                  <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
                     <button 
+                      type="button"
                       onClick={() => { setBulkSkuInput(''); setShowBulkSkuExcel(false); }}
-                      className="px-6 py-3 text-slate-400 font-bold uppercase text-[10px] tracking-widest"
+                      className="min-h-[44px] px-5 py-2.5 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-xl font-bold text-xs"
                     >
                       Batal
                     </button>
                     <button 
+                      type="button"
                       onClick={handleBulkAddSku}
                       disabled={isGenerating || !bulkSkuInput.trim()}
-                      className="bg-blue-600 text-white font-black px-8 py-3 rounded-xl shadow-lg shadow-blue-100 flex items-center gap-2 uppercase text-[11px] tracking-widest disabled:opacity-50"
+                      className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-xl flex items-center justify-center gap-2 text-xs disabled:opacity-50"
                     >
-                      {isGenerating ? 'Processing...' : (
+                      {isGenerating ? 'Memproses...' : (
                         <>
-                          <CheckCircle2 className="w-4 h-4" />
+                          <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                           Simpan Massal ({bulkSkuInput.split('\n').filter(l => l.trim()).length})
                         </>
                       )}
@@ -1726,32 +1749,34 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
               ) : showBulkSkuText && !editingSku ? (
                 <div className="space-y-4">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] uppercase font-bold text-slate-400 tracking-widest pl-1">
+                    <label className="text-xs font-bold text-slate-700 block">
                       Paste Daftar Kode SKU (Satu baris satu kode SKU)
                     </label>
                     <textarea 
                       value={bulkSkuInput}
                       onChange={(e) => setBulkSkuInput(e.target.value)}
                       rows={6}
-                      className="w-full px-4 py-3 bg-white border-2 border-slate-200 rounded-xl focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10 outline-none font-medium placeholder:text-slate-300 resize-none font-mono text-sm transition-all"
+                      className="w-full px-3.5 py-3 bg-white border border-slate-300 rounded-xl focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none font-medium placeholder:text-slate-400 resize-none font-mono text-sm transition-colors"
                       placeholder="SKU-100&#10;SKU-200&#10;SKU-300"
                     />
                   </div>
-                  <div className="flex justify-end gap-3">
+                  <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
                     <button 
+                      type="button"
                       onClick={() => { setBulkSkuInput(''); setShowBulkSkuText(false); }}
-                      className="px-6 py-3 text-slate-400 font-bold uppercase text-[10px] tracking-widest"
+                      className="min-h-[44px] px-5 py-2.5 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-xl font-bold text-xs"
                     >
                       Batal
                     </button>
                     <button 
+                      type="button"
                       onClick={handleBulkAddSku}
                       disabled={isGenerating || !bulkSkuInput.trim()}
-                      className="bg-blue-600 text-white font-black px-8 py-3 rounded-xl shadow-lg shadow-blue-100 flex items-center gap-2 uppercase text-[11px] tracking-widest disabled:opacity-50"
+                      className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-xl flex items-center justify-center gap-2 text-xs disabled:opacity-50"
                     >
-                      {isGenerating ? 'Processing...' : (
+                      {isGenerating ? 'Memproses...' : (
                         <>
-                          <CheckCircle2 className="w-4 h-4" />
+                          <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                           Simpan SKU Text ({bulkSkuInput.split('\n').filter(l => l.trim()).length})
                         </>
                       )}
@@ -1761,39 +1786,39 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
               ) : (
                 <form onSubmit={handleAddSku} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] uppercase font-bold text-slate-400 tracking-widest pl-1">Kode SKU</label>
+                    <label className="text-xs font-bold text-slate-700 block">Kode SKU</label>
                     <input 
                       disabled={!!editingSku}
                       type="text" 
                       value={skuForm.skuCode}
                       onChange={(e) => setSkuForm({...skuForm, skuCode: e.target.value.toUpperCase()})}
-                      className="w-full px-4 py-3 bg-white border-2 border-slate-200 rounded-xl focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10 outline-none font-bold placeholder:text-slate-300 disabled:opacity-50 disabled:bg-slate-100 transition-all"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none font-bold placeholder:text-slate-400 disabled:opacity-60 disabled:bg-slate-100 text-sm transition-colors"
                       placeholder="CONTOH: SKU-001"
                       required
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[10px] uppercase font-bold text-slate-400 tracking-widest pl-1">Deskripsi</label>
+                    <label className="text-xs font-bold text-slate-700 block">Deskripsi</label>
                     <input 
                       type="text" 
                       value={skuForm.description}
                       onChange={(e) => setSkuForm({...skuForm, description: e.target.value})}
-                      className="w-full px-4 py-3 bg-white border-2 border-slate-200 rounded-xl focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10 outline-none font-semibold placeholder:text-slate-300 transition-all"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none font-semibold placeholder:text-slate-400 text-sm transition-colors"
                       placeholder="Nama Barang / Keterangan"
                     />
                   </div>
-                  <div className="md:col-span-2 flex justify-end gap-3 mt-2">
+                  <div className="md:col-span-2 flex flex-col-reverse sm:flex-row justify-end gap-2 mt-1">
                     {editingSku && (
                       <button 
                         type="button"
                         onClick={() => { setEditingSku(null); setSkuForm({ skuCode: '', description: '' }); }}
-                        className="px-6 py-3 text-slate-400 font-bold uppercase text-[10px] tracking-widest"
+                        className="min-h-[44px] px-5 py-2.5 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-xl font-bold text-xs"
                       >
                         Batal
                       </button>
                     )}
-                    <button type="submit" className="bg-blue-600 text-white font-black px-8 py-3 rounded-xl shadow-lg shadow-blue-100 flex items-center gap-2 uppercase text-[11px] tracking-widest">
-                      <Plus className="w-4 h-4" />
+                    <button type="submit" className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-xl flex items-center justify-center gap-2 text-xs">
+                      <Plus className="w-4 h-4" aria-hidden="true" />
                       {editingSku ? 'Simpan Perubahan' : 'Simpan Master'}
                     </button>
                   </div>
@@ -1802,60 +1827,66 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
             </div>
 
             <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
-              <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div className="relative flex-1">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4 pointer-events-none" />
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4 pointer-events-none" aria-hidden="true" />
                   <input 
                     type="text" 
+                    aria-label="Cari SKU Master"
                     placeholder="Ketik untuk mencari SKU Master..."
                     value={skuSearch}
                     onChange={(e) => setSkuSearch(e.target.value)}
-                    className="w-full min-h-[44px] pl-10 pr-10 py-2 bg-white border border-slate-300 rounded-lg outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 text-sm font-medium transition-colors"
+                    className="w-full min-h-[44px] pl-10 pr-10 py-2 bg-white border border-slate-300 rounded-xl outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 text-sm font-medium transition-colors"
                   />
                   {skuSearch && (
                     <button 
                       type="button"
+                      aria-label="Bersihkan pencarian SKU"
                       onClick={() => setSkuSearch('')}
-                      className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-400 hover:text-slate-600"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500 hover:text-slate-800"
                     >
-                      <X className="w-4 h-4" />
+                      <X className="w-4 h-4" aria-hidden="true" />
                     </button>
                   )}
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-bold text-slate-400 mr-2">{filteredSkus.length} Items</span>
+                  <span className="text-xs font-bold text-slate-600 mr-1">{filteredSkus.length} Items</span>
                   
                   {/* Export Buttons - Always Available */}
                   {selectedSkus.size > 0 ? (
                     <>
                       <button 
+                        type="button"
                         onClick={() => handleExportSkus(true)}
-                        className="bg-blue-50 text-blue-700 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 border border-blue-200/60 hover:bg-blue-100 transition-all"
+                        className="min-h-[44px] bg-blue-50 text-blue-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border border-blue-200 hover:bg-blue-100 transition-colors"
                       >
-                        <Download className="w-4 h-4" />
+                        <Download className="w-4 h-4" aria-hidden="true" />
                         Export Terpilih ({selectedSkus.size})
                       </button>
                       <button 
+                        type="button"
                         onClick={() => handleExportSkus(false)}
-                        className="bg-slate-100 text-slate-700 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 hover:bg-slate-200 transition-all"
+                        className="min-h-[44px] bg-slate-100 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 hover:bg-slate-200 transition-colors"
                       >
-                        <Download className="w-4 h-4" />
+                        <Download className="w-4 h-4" aria-hidden="true" />
                         Export Semua ({filteredSkus.length})
                       </button>
                       <button 
+                        type="button"
                         onClick={() => deleteSkus(Array.from(selectedSkus))}
-                        className="bg-red-50 text-red-600 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 border border-red-100 hover:bg-red-100 transition-all"
+                        className="min-h-[44px] bg-red-50 text-red-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border border-red-200 hover:bg-red-100 transition-colors"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
                         Hapus ({selectedSkus.size})
                       </button>
                     </>
                   ) : (
                     <button 
+                      type="button"
                       onClick={() => handleExportSkus(false)}
-                      className="bg-blue-600 text-white px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 hover:bg-blue-700 shadow-md shadow-blue-200 transition-all"
+                      className="min-h-[44px] bg-blue-600 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 hover:bg-blue-700 transition-colors"
                     >
-                      <Download className="w-4 h-4" />
+                      <Download className="w-4 h-4" aria-hidden="true" />
                       Export Excel ({filteredSkus.length})
                     </button>
                   )}
@@ -1864,28 +1895,30 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left">
-                  <thead className="bg-slate-50/50">
+                  <thead className="bg-slate-50 border-b border-slate-200">
                     <tr>
-                      <th className="px-6 py-4">
+                      <th className="px-4 py-3.5 w-12">
                         <input 
                           type="checkbox" 
-                          className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                          aria-label="Pilih semua SKU di halaman ini"
+                          className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                           checked={paginatedSkus.length > 0 && paginatedSkus.every(s => selectedSkus.has(s.skuCode))}
                           onChange={(e) => toggleSelectAllPage('sku', e.target.checked)}
                         />
                       </th>
-                      <th className="px-6 py-4 text-[10px] font-black uppercase text-slate-400 tracking-widest">No / ID</th>
-                      <th className="px-6 py-4 text-[10px] font-black uppercase text-slate-400 tracking-widest">Kode SKU</th>
-                      <th className="px-6 py-4 text-[10px] font-black uppercase text-slate-400 tracking-widest text-right">Aksi</th>
+                      <th className="px-4 py-3.5 text-xs font-bold uppercase text-slate-600 tracking-wider">No / ID</th>
+                      <th className="px-4 py-3.5 text-xs font-bold uppercase text-slate-600 tracking-wider">Kode SKU</th>
+                      <th className="px-4 py-3.5 text-xs font-bold uppercase text-slate-600 tracking-wider text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {paginatedSkus.map(s => (
-                      <tr key={s.skuCode} className={`group transition-colors ${selectedSkus.has(s.skuCode) ? 'bg-blue-50/30' : 'hover:bg-slate-50/50'}`}>
-                        <td className="px-6 py-4">
+                      <tr key={s.skuCode} className={`transition-colors ${selectedSkus.has(s.skuCode) ? 'bg-blue-50/40' : 'hover:bg-slate-50'}`}>
+                        <td className="px-4 py-3">
                           <input 
                             type="checkbox" 
-                            className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                            aria-label={`Pilih SKU ${s.skuCode}`}
+                            className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                             checked={selectedSkus.has(s.skuCode)}
                             onChange={(e) => {
                               const newSet = new Set(selectedSkus);
@@ -1895,36 +1928,44 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                             }}
                           />
                         </td>
-                        <td className="px-6 py-4"><span className="text-xs font-bold text-slate-400">{s.skuCode}</span></td>
-                        <td className="px-6 py-4 text-sm font-black text-slate-800">{s.description || s.skuCode}</td>
-                        <td className="px-6 py-4 text-right">
-                          <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100">
-                            <button onClick={() => { setEditingSku(s.skuCode); setSkuForm(s); }} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-white rounded-lg transition-all shadow-sm" title="Edit SKU"><Edit3 className="w-4 h-4" /></button>
-                            <button onClick={() => deleteSkus([s.skuCode])} className="p-2 text-slate-400 hover:text-red-500 hover:bg-white rounded-lg transition-all shadow-sm" title="Hapus SKU"><Trash2 className="w-4 h-4" /></button>
+                        <td className="px-4 py-3"><span className="text-xs font-mono font-bold text-slate-600">{s.skuCode}</span></td>
+                        <td className="px-4 py-3 text-sm font-bold text-slate-900 break-words">{s.description || s.skuCode}</td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <button type="button" onClick={() => { setEditingSku(s.skuCode); setSkuForm(s); }} className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors" title="Edit SKU" aria-label={`Edit SKU ${s.skuCode}`}><Edit3 className="w-4 h-4" aria-hidden="true" /></button>
+                            <button type="button" onClick={() => deleteSkus([s.skuCode])} className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors" title="Hapus SKU" aria-label={`Hapus SKU ${s.skuCode}`}><Trash2 className="w-4 h-4" aria-hidden="true" /></button>
                           </div>
                         </td>
                       </tr>
                     ))}
+                    {paginatedSkus.length === 0 && (
+                      <tr>
+                        <td colSpan={4} className="px-4 py-10 text-center text-slate-600 text-xs font-medium">
+                          {skuSearch ? `Tidak ada SKU Master yang cocok dengan "${skuSearch}".` : 'Belum ada data SKU Master. Tambahkan manual atau import dari Excel di formulir.'}
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
 
               {/* Pagination SKU */}
-              <div className="p-4 bg-slate-50/50 border-t border-slate-100 flex items-center justify-between">
+              <div className="p-3.5 sm:p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                    <button 
+                    type="button"
                     onClick={() => toggleSelectAllTotal('sku')}
-                    className="text-[10px] font-black uppercase tracking-widest text-blue-600 hover:text-blue-700"
+                    className="min-h-[40px] text-xs font-bold text-blue-700 hover:text-blue-800 hover:underline"
                   >
                     {filteredSkus.every(s => selectedSkus.has(s.skuCode)) ? 'Batal Pilih Semua' : 'Pilih Semua Data Master'}
                   </button>
                 </div>
                 <div className="flex items-center gap-1">
-                  <button disabled={skuPage === 1} onClick={() => setSkuPage(1)} className="p-2 hover:bg-white rounded-lg disabled:opacity-30"><ChevronFirst className="w-4 h-4" /></button>
-                  <button disabled={skuPage === 1} onClick={() => setSkuPage(p => p - 1)} className="p-2 hover:bg-white rounded-lg disabled:opacity-30"><ChevronLeft className="w-4 h-4" /></button>
-                  <span className="px-4 text-xs font-bold text-slate-600">Hal {skuPage} dari {totalSkuPages || 1}</span>
-                  <button disabled={skuPage >= totalSkuPages} onClick={() => setSkuPage(p => p + 1)} className="p-2 hover:bg-white rounded-lg disabled:opacity-30"><ChevronRight className="w-4 h-4" /></button>
-                  <button disabled={skuPage >= totalSkuPages} onClick={() => setSkuPage(totalSkuPages)} className="p-2 hover:bg-white rounded-lg disabled:opacity-30"><ChevronLast className="w-4 h-4" /></button>
+                  <button type="button" disabled={skuPage === 1} onClick={() => setSkuPage(1)} aria-label="Halaman pertama" className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-white rounded-lg disabled:opacity-30"><ChevronFirst className="w-4 h-4" aria-hidden="true" /></button>
+                  <button type="button" disabled={skuPage === 1} onClick={() => setSkuPage(p => p - 1)} aria-label="Halaman sebelumnya" className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-white rounded-lg disabled:opacity-30"><ChevronLeft className="w-4 h-4" aria-hidden="true" /></button>
+                  <span className="px-3 text-xs font-bold text-slate-700">Hal {skuPage} dari {totalSkuPages || 1}</span>
+                  <button type="button" disabled={skuPage >= totalSkuPages} onClick={() => setSkuPage(p => p + 1)} aria-label="Halaman selanjutnya" className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-white rounded-lg disabled:opacity-30"><ChevronRight className="w-4 h-4" aria-hidden="true" /></button>
+                  <button type="button" disabled={skuPage >= totalSkuPages} onClick={() => setSkuPage(totalSkuPages)} aria-label="Halaman terakhir" className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-white rounded-lg disabled:opacity-30"><ChevronLast className="w-4 h-4" aria-hidden="true" /></button>
                 </div>
               </div>
             </div>
@@ -1957,39 +1998,44 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
               {/* Generate Modal / Dialog */}
               {showGenModal && (
-                <div className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-                  <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-slate-100 space-y-5">
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Auto Generate Master Rak"
+                  className="fixed inset-0 z-[100] bg-slate-900/60 flex items-center justify-center p-4"
+                >
+                  <div className="bg-white rounded-2xl p-5 sm:p-6 max-w-md w-full shadow-xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
                     <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center">
-                          <Layers className="w-5 h-5" />
+                        <div className="w-9 h-9 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center shrink-0">
+                          <Layers className="w-5 h-5" aria-hidden="true" />
                         </div>
-                        <h4 className="text-base font-black text-slate-900">Auto Generate Master Rak</h4>
+                        <h4 className="text-base font-bold text-slate-900">Auto Generate Master Rak</h4>
                       </div>
-                      <button onClick={() => setShowGenModal(false)} className="p-1.5 hover:bg-slate-100 rounded-full text-slate-400">
-                        <X className="w-5 h-5" />
+                      <button type="button" aria-label="Tutup modal generate rak" onClick={() => setShowGenModal(false)} className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-slate-100 rounded-xl text-slate-500 hover:text-slate-800">
+                        <X className="w-5 h-5" aria-hidden="true" />
                       </button>
                     </div>
 
                     <div className="space-y-4">
                       {/* Pilihan Kolom ID */}
                       <div className="space-y-1.5">
-                        <label className="text-[10px] uppercase font-bold text-slate-400 tracking-widest">Pilihan Kolom ID</label>
+                        <label className="text-xs font-bold text-slate-700 block">Pilihan Kolom ID</label>
                         <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                           <button
                             type="button"
                             onClick={() => setGenIdType('ALL')}
-                            className={`py-2 px-2.5 rounded-xl font-bold text-xs border transition-all text-center truncate ${
-                              genIdType === 'ALL' ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                            className={`min-h-[44px] py-2 px-2.5 rounded-xl font-bold text-xs border transition-colors text-center truncate ${
+                              genIdType === 'ALL' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                             }`}
                           >
-                            Semua (A s/d E)
+                            Semua (A-E)
                           </button>
                           <button
                             type="button"
                             onClick={() => setGenIdType('AB')}
-                            className={`py-2 px-2.5 rounded-xl font-bold text-xs border transition-all text-center truncate ${
-                              genIdType === 'AB' ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                            className={`min-h-[44px] py-2 px-2.5 rounded-xl font-bold text-xs border transition-colors text-center truncate ${
+                              genIdType === 'AB' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                             }`}
                           >
                             A & B
@@ -1997,8 +2043,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                           <button
                             type="button"
                             onClick={() => setGenIdType('A')}
-                            className={`py-2 px-2.5 rounded-xl font-bold text-xs border transition-all text-center truncate ${
-                              genIdType === 'A' ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                            className={`min-h-[44px] py-2 px-2.5 rounded-xl font-bold text-xs border transition-colors text-center truncate ${
+                              genIdType === 'A' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                             }`}
                           >
                             Hanya A
@@ -2006,8 +2052,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                           <button
                             type="button"
                             onClick={() => setGenIdType('B')}
-                            className={`py-2 px-2.5 rounded-xl font-bold text-xs border transition-all text-center truncate ${
-                              genIdType === 'B' ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                            className={`min-h-[44px] py-2 px-2.5 rounded-xl font-bold text-xs border transition-colors text-center truncate ${
+                              genIdType === 'B' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                             }`}
                           >
                             Hanya B
@@ -2015,8 +2061,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                           <button
                             type="button"
                             onClick={() => setGenIdType('C')}
-                            className={`py-2 px-2.5 rounded-xl font-bold text-xs border transition-all text-center truncate ${
-                              genIdType === 'C' ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                            className={`min-h-[44px] py-2 px-2.5 rounded-xl font-bold text-xs border transition-colors text-center truncate ${
+                              genIdType === 'C' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                             }`}
                           >
                             Hanya C
@@ -2024,8 +2070,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                           <button
                             type="button"
                             onClick={() => setGenIdType('D')}
-                            className={`py-2 px-2.5 rounded-xl font-bold text-xs border transition-all text-center truncate ${
-                              genIdType === 'D' ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                            className={`min-h-[44px] py-2 px-2.5 rounded-xl font-bold text-xs border transition-colors text-center truncate ${
+                              genIdType === 'D' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                             }`}
                           >
                             Hanya D
@@ -2033,8 +2079,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                           <button
                             type="button"
                             onClick={() => setGenIdType('E')}
-                            className={`py-2 px-2.5 rounded-xl font-bold text-xs border transition-all text-center truncate ${
-                              genIdType === 'E' ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                            className={`min-h-[44px] py-2 px-2.5 rounded-xl font-bold text-xs border transition-colors text-center truncate ${
+                              genIdType === 'E' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                             }`}
                           >
                             Hanya E
@@ -2044,75 +2090,75 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
                       {/* Batas ID Max */}
                       <div className="space-y-1.5">
-                        <label className="text-[10px] uppercase font-bold text-slate-400 tracking-widest">Jumlah ID per Huruf (1 s/d N, max 2000)</label>
+                        <label className="text-xs font-bold text-slate-700 block">Jumlah ID per Huruf (1 s/d N, max 2000)</label>
                         <input 
                           type="number"
                           value={genIdMax}
                           min={1}
                           max={2000}
                           onChange={(e) => setGenIdMax(Math.max(1, parseInt(e.target.value) || 1))}
-                          className="w-full px-4 py-2.5 bg-white border-2 border-slate-200 rounded-xl font-bold text-slate-800 outline-none focus:border-blue-500 text-sm"
+                          className="w-full min-h-[44px] px-3.5 py-2 bg-white border border-slate-300 rounded-xl font-bold text-slate-800 outline-none focus:border-blue-600 text-sm"
                         />
                       </div>
 
                       {/* Rentang Rak */}
                       <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-1.5">
-                          <label className="text-[10px] uppercase font-bold text-slate-400 tracking-widest">Rak Mulai Dari</label>
+                          <label className="text-xs font-bold text-slate-700 block">Rak Mulai Dari</label>
                           <input 
                             type="number"
                             value={genRakStart}
                             min={1}
                             onChange={(e) => setGenRakStart(Math.max(1, parseInt(e.target.value) || 1))}
-                            className="w-full px-4 py-2.5 bg-white border-2 border-slate-200 rounded-xl font-bold text-slate-800 outline-none focus:border-blue-500 text-sm"
+                            className="w-full min-h-[44px] px-3.5 py-2 bg-white border border-slate-300 rounded-xl font-bold text-slate-800 outline-none focus:border-blue-600 text-sm"
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <label className="text-[10px] uppercase font-bold text-slate-400 tracking-widest">Rak Sampai Dengan</label>
+                          <label className="text-xs font-bold text-slate-700 block">Rak Sampai Dengan</label>
                           <input 
                             type="number"
                             value={genRakEnd}
                             min={genRakStart}
                             onChange={(e) => setGenRakEnd(Math.max(1, parseInt(e.target.value) || 1))}
-                            className="w-full px-4 py-2.5 bg-white border-2 border-slate-200 rounded-xl font-bold text-slate-800 outline-none focus:border-blue-500 text-sm"
+                            className="w-full min-h-[44px] px-3.5 py-2 bg-white border border-slate-300 rounded-xl font-bold text-slate-800 outline-none focus:border-blue-600 text-sm"
                           />
                         </div>
                       </div>
 
                       {/* Summary Box */}
-                      <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-1 text-xs">
-                        <div className="flex justify-between text-slate-600">
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5 text-xs">
+                        <div className="flex justify-between text-slate-700">
                           <span>Total Kolom ID:</span>
                           <span className="font-bold text-slate-900">{genIdMax * (genIdType === 'ALL' ? 5 : genIdType === 'AB' ? 2 : 1)} ID</span>
                         </div>
-                        <div className="flex justify-between text-slate-600">
+                        <div className="flex justify-between text-slate-700">
                           <span>Total Kolom Rak:</span>
                           <span className="font-bold text-slate-900">{Math.max(0, genRakEnd - genRakStart + 1).toLocaleString('id-ID')} Rak ({genRakStart < 10 ? `0${genRakStart}` : genRakStart} s/d {genRakEnd})</span>
                         </div>
-                        <div className="pt-2 border-t border-slate-200 flex justify-between text-sm font-extrabold text-blue-700">
+                        <div className="pt-2 border-t border-slate-200 flex justify-between text-sm font-bold text-blue-700">
                           <span>Total Kombinasi:</span>
                           <span>{((genIdMax * (genIdType === 'ALL' ? 5 : genIdType === 'AB' ? 2 : 1)) * Math.max(0, genRakEnd - genRakStart + 1)).toLocaleString('id-ID')} Baris</span>
                         </div>
                       </div>
-                      <p className="text-[11px] text-slate-400 leading-relaxed">
+                      <p className="text-xs text-slate-600 leading-relaxed">
                         *Proses dijalankan secara batching (500 data/pengiriman) dengan auto-retry untuk menjamin kelancaran koneksi database.
                       </p>
                     </div>
 
-                    <div className="flex justify-end gap-3 pt-2">
+                    <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2">
                       <button
                         type="button"
                         onClick={() => setShowGenModal(false)}
-                        className="px-5 py-3 text-slate-400 font-bold uppercase text-[10px] tracking-widest hover:bg-slate-50 rounded-xl"
+                        className="min-h-[44px] px-5 py-2.5 border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50 rounded-xl"
                       >
                         Batal
                       </button>
                       <button
                         type="button"
                         onClick={executeGenerateRacks}
-                        className="bg-blue-600 hover:bg-blue-700 text-white font-black px-6 py-3 rounded-xl shadow-lg shadow-blue-200 uppercase text-[11px] tracking-widest flex items-center gap-2"
+                        className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 py-2.5 rounded-xl text-xs flex items-center justify-center gap-2"
                       >
-                        <CheckCircle2 className="w-4 h-4" />
+                        <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                         Mulai Generate
                       </button>
                     </div>
@@ -2120,36 +2166,39 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                 </div>
               )}
               
-              <div className="flex items-center justify-between mb-6">
-                <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
-                  <MapPin className="w-5 h-5 text-blue-500" />
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <MapPin className="w-5 h-5 text-blue-600" aria-hidden="true" />
                   {editingRack ? 'Edit Data Master Rak' : (showBulkRack ? 'Input Massal Rak' : 'Tambah Master Rak Baru')}
                 </h3>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   {!editingRack && (
                     <>
                       <button 
+                        type="button"
                         onClick={handleClearAllRacks}
-                        className="bg-red-50 text-red-600 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5 hover:bg-red-100 transition-all border border-red-200/60"
+                        className="min-h-[44px] bg-red-50 text-red-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 hover:bg-red-100 transition-colors border border-red-200"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
                         Kosongkan Rak
                       </button>
                       <button 
+                        type="button"
                         onClick={() => setShowBulkRack(!showBulkRack)}
-                        className="bg-slate-100 text-slate-600 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5 hover:bg-slate-200 transition-all"
+                        className="min-h-[44px] bg-slate-100 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 hover:bg-slate-200 transition-colors"
                       >
-                        <Upload className="w-3.5 h-3.5" />
+                        <Upload className="w-4 h-4" aria-hidden="true" />
                         {showBulkRack ? 'Input Tunggal' : 'Input Massal (Excel)'}
                       </button>
                     </>
                   )}
                   <button 
+                    type="button"
                     onClick={() => setShowGenModal(true)}
-                    className="bg-blue-600 text-white px-3.5 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5 hover:bg-blue-700 shadow-md shadow-blue-200 transition-all"
+                    className="min-h-[44px] bg-blue-600 text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 hover:bg-blue-700 transition-colors"
                   >
-                    <Layers className="w-3.5 h-3.5" />
-                    Auto Generate (A1-100, B1-100, Rak 01-6000)
+                    <Layers className="w-4 h-4" aria-hidden="true" />
+                    Auto Generate Rak
                   </button>
                 </div>
               </div>
@@ -2157,30 +2206,32 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
               {showBulkRack && !editingRack ? (
                 <div className="space-y-4">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] uppercase font-bold text-slate-400 tracking-widest pl-1">Paste Data Rak (Format: ID [TAB] Rak atau ID-Rak per baris, contoh: A1&#9;01 atau A1-01)</label>
+                    <label className="text-xs font-bold text-slate-700 block">Paste Data Rak (Format: ID [TAB] Rak atau ID-Rak per baris, contoh: A1&#9;01 atau A1-01)</label>
                     <textarea 
                       value={bulkRackInput}
                       onChange={(e) => setBulkRackInput(e.target.value)}
                       rows={6}
-                      className="w-full px-4 py-3 bg-white border-2 border-slate-200 rounded-xl focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10 outline-none font-medium placeholder:text-slate-300 resize-none font-mono text-sm transition-all"
+                      className="w-full px-3.5 py-3 bg-white border border-slate-300 rounded-xl focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none font-medium placeholder:text-slate-400 resize-none font-mono text-sm transition-colors"
                       placeholder="A1&#9;01&#10;A1&#9;02&#10;B1&#9;01&#10;B1-02"
                     />
                   </div>
-                  <div className="flex justify-end gap-3">
+                  <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
                     <button 
+                      type="button"
                       onClick={() => { setBulkRackInput(''); setShowBulkRack(false); }}
-                      className="px-6 py-3 text-slate-400 font-bold uppercase text-[10px] tracking-widest"
+                      className="min-h-[44px] px-5 py-2.5 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-xl font-bold text-xs"
                     >
                       Batal
                     </button>
                     <button 
+                      type="button"
                       onClick={handleBulkAddRacks}
                       disabled={isGenerating || !bulkRackInput.trim()}
-                      className="bg-blue-600 text-white font-black px-8 py-3 rounded-xl shadow-lg shadow-blue-100 flex items-center gap-2 uppercase text-[11px] tracking-widest disabled:opacity-50"
+                      className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-xl flex items-center justify-center gap-2 text-xs disabled:opacity-50"
                     >
-                      {isGenerating ? 'Processing...' : (
+                      {isGenerating ? 'Memproses...' : (
                         <>
-                          <CheckCircle2 className="w-4 h-4" />
+                          <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                           Simpan Massal ({bulkRackInput.split('\n').filter(l => l.trim()).length})
                         </>
                       )}
@@ -2190,45 +2241,45 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
               ) : (
                 <form onSubmit={handleAddRack} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] uppercase font-bold text-slate-400 tracking-widest pl-1">Kolom ID (Contoh: A1, A2, B1, DZ)</label>
+                    <label className="text-xs font-bold text-slate-700 block">Kolom ID (Contoh: A1, A2, B1, DZ)</label>
                     <input 
                       type="text" 
                       value={rackForm.id} 
                       onChange={(e) => setRackForm({...rackForm, id: e.target.value.toUpperCase()})} 
-                      className="w-full px-4 py-3 bg-white border-2 border-slate-200 rounded-xl focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10 outline-none font-bold uppercase transition-all" 
+                      className="w-full min-h-[44px] px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none font-bold uppercase text-sm transition-colors" 
                       placeholder="Contoh: A1" 
                       required 
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[10px] uppercase font-bold text-slate-400 tracking-widest pl-1">Kolom Rak (Contoh: 01, 02, 03...)</label>
+                    <label className="text-xs font-bold text-slate-700 block">Kolom Rak (Contoh: 01, 02, 03...)</label>
                     <input 
                       type="text" 
                       value={rackForm.rak} 
                       onChange={(e) => setRackForm({...rackForm, rak: e.target.value})} 
-                      className="w-full px-4 py-3 bg-white border-2 border-slate-200 rounded-xl focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10 outline-none font-bold transition-all" 
+                      className="w-full min-h-[44px] px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none font-bold text-sm transition-colors" 
                       placeholder="Contoh: 01" 
                       required 
                     />
                   </div>
                   {rackForm.id && rackForm.rak && (
-                    <div className="col-span-full bg-blue-50/70 border border-blue-100 rounded-xl p-3 flex items-center justify-between text-xs">
-                      <span className="font-medium text-slate-600">Preview ID Rak Lengkap:</span>
-                      <span className="font-extrabold text-blue-700 bg-white px-3 py-1 rounded-lg border border-blue-200 shadow-sm">{`${rackForm.id}-${rackForm.rak}`.toUpperCase()}</span>
+                    <div className="col-span-full bg-blue-50 border border-blue-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-slate-700">Preview ID Rak Lengkap:</span>
+                      <span className="font-mono font-bold text-blue-800 bg-white px-3 py-1 rounded-lg border border-blue-200">{`${rackForm.id}-${rackForm.rak}`.toUpperCase()}</span>
                     </div>
                   )}
-                  <div className="col-span-full flex justify-end gap-3 mt-2">
+                  <div className="col-span-full flex flex-col-reverse sm:flex-row justify-end gap-2 mt-1">
                     {editingRack && (
                       <button 
                         type="button"
                         onClick={() => { setEditingRack(null); setRackForm({ rackCode: '', id: '', rak: '' }); }}
-                        className="px-6 py-3 text-slate-400 font-bold uppercase text-[10px] tracking-widest"
+                        className="min-h-[44px] px-5 py-2.5 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-xl font-bold text-xs"
                       >
                         Batal
                       </button>
                     )}
-                    <button type="submit" className="bg-blue-600 text-white font-black px-8 py-3 rounded-xl shadow-lg shadow-blue-100 flex items-center gap-2 uppercase text-[11px] tracking-widest">
-                      <Plus className="w-4 h-4" />
+                    <button type="submit" className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-xl flex items-center justify-center gap-2 text-xs">
+                      <Plus className="w-4 h-4" aria-hidden="true" />
                       {editingRack ? 'Simpan Perubahan' : 'Simpan Master Rak'}
                     </button>
                   </div>
@@ -2237,34 +2288,37 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
             </div>
 
             <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
-              <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div className="relative flex-1">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4 pointer-events-none" />
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4 pointer-events-none" aria-hidden="true" />
                   <input 
                     type="text" 
+                    aria-label="Cari Rak Master"
                     placeholder="Ketik untuk mencari Rak Master (ID atau Rak)..."
                     value={rackSearch}
                     onChange={(e) => setRackSearch(e.target.value)}
-                    className="w-full min-h-[44px] pl-10 pr-10 py-2 bg-white border border-slate-300 rounded-lg outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 text-sm font-medium transition-colors"
+                    className="w-full min-h-[44px] pl-10 pr-10 py-2 bg-white border border-slate-300 rounded-xl outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 text-sm font-medium transition-colors"
                   />
                   {rackSearch && (
                     <button 
                       type="button"
+                      aria-label="Bersihkan pencarian rak"
                       onClick={() => setRackSearch('')}
-                      className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-400 hover:text-slate-600"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500 hover:text-slate-800"
                     >
-                      <X className="w-4 h-4" />
+                      <X className="w-4 h-4" aria-hidden="true" />
                     </button>
                   )}
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-slate-400 mr-2">{filteredRacks.length} Master</span>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-bold text-slate-600 mr-1">{filteredRacks.length} Master</span>
                   {selectedRacks.size > 0 && (
                     <button 
+                      type="button"
                       onClick={() => deleteRacks(Array.from(selectedRacks))}
-                      className="bg-red-50 text-red-600 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 border border-red-100"
+                      className="min-h-[44px] bg-red-50 text-red-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border border-red-200 hover:bg-red-100"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-4 h-4" aria-hidden="true" />
                       Hapus ({selectedRacks.size})
                     </button>
                   )}
@@ -2273,29 +2327,31 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left">
-                  <thead className="bg-slate-50/50">
+                  <thead className="bg-slate-50 border-b border-slate-200">
                     <tr>
-                      <th className="px-6 py-4 w-10">
+                      <th className="px-4 py-3.5 w-12">
                         <input 
                           type="checkbox" 
-                          className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                          aria-label="Pilih semua rak di halaman ini"
+                          className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                           checked={paginatedRacks.length > 0 && paginatedRacks.every(r => selectedRacks.has(r.rackCode))}
                           onChange={(e) => toggleSelectAllPage('rack', e.target.checked)}
                         />
                       </th>
-                      <th className="px-6 py-4 text-[10px] font-black uppercase text-slate-400 tracking-widest">ID Rak Lengkap</th>
-                      <th className="px-6 py-4 text-[10px] font-black uppercase text-slate-400 tracking-widest">Kolom ID</th>
-                      <th className="px-6 py-4 text-[10px] font-black uppercase text-slate-400 tracking-widest">Kolom Rak</th>
-                      <th className="px-6 py-4 text-[10px] font-black uppercase text-slate-400 tracking-widest text-right">Aksi</th>
+                      <th className="px-4 py-3.5 text-xs font-bold uppercase text-slate-600 tracking-wider">ID Rak Lengkap</th>
+                      <th className="px-4 py-3.5 text-xs font-bold uppercase text-slate-600 tracking-wider">Kolom ID</th>
+                      <th className="px-4 py-3.5 text-xs font-bold uppercase text-slate-600 tracking-wider">Kolom Rak</th>
+                      <th className="px-4 py-3.5 text-xs font-bold uppercase text-slate-600 tracking-wider text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {paginatedRacks.map(r => (
-                      <tr key={r.rackCode} className={`group transition-colors ${selectedRacks.has(r.rackCode) ? 'bg-blue-50/30' : 'hover:bg-slate-50/50'}`}>
-                        <td className="px-6 py-4">
+                      <tr key={r.rackCode} className={`transition-colors ${selectedRacks.has(r.rackCode) ? 'bg-blue-50/40' : 'hover:bg-slate-50'}`}>
+                        <td className="px-4 py-3">
                           <input 
                             type="checkbox" 
-                            className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                            aria-label={`Pilih rak ${r.rackCode}`}
+                            className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                             checked={selectedRacks.has(r.rackCode)}
                             onChange={(e) => {
                               const newSet = new Set(selectedRacks);
@@ -2305,37 +2361,45 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                             }}
                           />
                         </td>
-                        <td className="px-6 py-4"><span className="font-extrabold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg text-sm">{r.rackCode}</span></td>
-                        <td className="px-6 py-4"><span className="font-bold text-slate-800">{r.id || '-'}</span></td>
-                        <td className="px-6 py-4"><span className="font-bold text-slate-800">{r.rak || '-'}</span></td>
-                        <td className="px-6 py-4 text-right">
-                          <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100">
-                            <button onClick={() => { setEditingRack(r.rackCode); setRackForm(r); setShowBulkRack(false); }} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-white rounded-lg transition-all shadow-sm"><Edit3 className="w-4 h-4" /></button>
-                            <button onClick={() => deleteRacks([r.rackCode])} className="p-2 text-slate-400 hover:text-red-500 hover:bg-white rounded-lg transition-all shadow-sm"><Trash2 className="w-4 h-4" /></button>
+                        <td className="px-4 py-3"><span className="font-mono font-bold text-blue-800 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-md text-xs whitespace-nowrap">{r.rackCode}</span></td>
+                        <td className="px-4 py-3"><span className="font-bold text-slate-800 text-sm">{r.id || '-'}</span></td>
+                        <td className="px-4 py-3"><span className="font-bold text-slate-800 text-sm">{r.rak || '-'}</span></td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <button type="button" onClick={() => { setEditingRack(r.rackCode); setRackForm(r); setShowBulkRack(false); }} aria-label={`Edit rak ${r.rackCode}`} title="Edit Rak" className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors"><Edit3 className="w-4 h-4" aria-hidden="true" /></button>
+                            <button type="button" onClick={() => deleteRacks([r.rackCode])} aria-label={`Hapus rak ${r.rackCode}`} title="Hapus Rak" className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"><Trash2 className="w-4 h-4" aria-hidden="true" /></button>
                           </div>
                         </td>
                       </tr>
                     ))}
+                    {paginatedRacks.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-10 text-center text-slate-600 text-xs font-medium">
+                          {rackSearch ? `Tidak ada Rak Master yang cocok dengan "${rackSearch}".` : 'Belum ada data Rak Master. Tambahkan manual atau gunakan Auto Generate Rak.'}
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
 
               {/* Pagination Rack */}
-              <div className="p-4 bg-slate-50/50 border-t border-slate-100 flex items-center justify-between">
+              <div className="p-3.5 sm:p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                    <button 
+                    type="button"
                     onClick={() => toggleSelectAllTotal('rack')}
-                    className="text-[10px] font-black uppercase tracking-widest text-blue-600 hover:text-blue-700"
+                    className="min-h-[40px] text-xs font-bold text-blue-700 hover:text-blue-800 hover:underline"
                   >
                     {filteredRacks.every(r => selectedRacks.has(r.rackCode)) ? 'Batal Pilih Semua' : 'Pilih Semua Data Rak'}
                   </button>
                 </div>
                 <div className="flex items-center gap-1">
-                  <button disabled={rackPage === 1} onClick={() => setRackPage(1)} className="p-2 hover:bg-white rounded-lg disabled:opacity-30"><ChevronFirst className="w-4 h-4" /></button>
-                  <button disabled={rackPage === 1} onClick={() => setRackPage(p => p - 1)} className="p-2 hover:bg-white rounded-lg disabled:opacity-30"><ChevronLeft className="w-4 h-4" /></button>
-                  <span className="px-4 text-xs font-bold text-slate-600">Hal {rackPage} dari {totalRackPages || 1}</span>
-                  <button disabled={rackPage >= totalRackPages} onClick={() => setRackPage(p => p + 1)} className="p-2 hover:bg-white rounded-lg disabled:opacity-30"><ChevronRight className="w-4 h-4" /></button>
-                  <button disabled={rackPage >= totalRackPages} onClick={() => setRackPage(totalRackPages)} className="p-2 hover:bg-white rounded-lg disabled:opacity-30"><ChevronLast className="w-4 h-4" /></button>
+                  <button type="button" disabled={rackPage === 1} onClick={() => setRackPage(1)} aria-label="Halaman pertama" className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-white rounded-lg disabled:opacity-30"><ChevronFirst className="w-4 h-4" aria-hidden="true" /></button>
+                  <button type="button" disabled={rackPage === 1} onClick={() => setRackPage(p => p - 1)} aria-label="Halaman sebelumnya" className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-white rounded-lg disabled:opacity-30"><ChevronLeft className="w-4 h-4" aria-hidden="true" /></button>
+                  <span className="px-3 text-xs font-bold text-slate-700">Hal {rackPage} dari {totalRackPages || 1}</span>
+                  <button type="button" disabled={rackPage >= totalRackPages} onClick={() => setRackPage(p => p + 1)} aria-label="Halaman selanjutnya" className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-white rounded-lg disabled:opacity-30"><ChevronRight className="w-4 h-4" aria-hidden="true" /></button>
+                  <button type="button" disabled={rackPage >= totalRackPages} onClick={() => setRackPage(totalRackPages)} aria-label="Halaman terakhir" className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-white rounded-lg disabled:opacity-30"><ChevronLast className="w-4 h-4" aria-hidden="true" /></button>
                 </div>
               </div>
             </div>
@@ -2429,40 +2493,43 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
                   {/* Filter Tanggal (Tunggal & Rentang) */}
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1 min-h-[44px]">
-                      <Calendar className="w-4 h-4 text-slate-500 shrink-0" />
-                      <div className="flex items-center gap-1 text-xs">
-                        <span className="text-slate-500 font-semibold">Tgl:</span>
+                    <div className="flex flex-wrap items-center gap-1.5 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 min-h-[44px] w-full sm:w-auto">
+                      <Calendar className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs flex-1">
+                        <span className="text-slate-600 font-semibold">Tgl:</span>
                         <input 
                           type="date"
+                          aria-label="Tanggal mulai"
                           value={invStartDate}
                           onChange={(e) => { setInvStartDate(e.target.value); setInvPage(1); }}
-                          className="bg-transparent text-slate-800 font-mono font-medium outline-none text-xs cursor-pointer"
+                          className="bg-transparent text-slate-800 font-mono font-medium outline-none text-xs cursor-pointer min-h-[32px]"
                           title="Tanggal Mulai atau Tanggal Tunggal"
                         />
-                        <span className="text-slate-400 font-bold">-</span>
+                        <span className="text-slate-500 font-bold">-</span>
                         <input 
                           type="date"
+                          aria-label="Tanggal akhir"
                           value={invEndDate}
                           onChange={(e) => { setInvEndDate(e.target.value); setInvPage(1); }}
-                          className="bg-transparent text-slate-800 font-mono font-medium outline-none text-xs cursor-pointer"
+                          className="bg-transparent text-slate-800 font-mono font-medium outline-none text-xs cursor-pointer min-h-[32px]"
                           title="Tanggal Akhir (Opsional untuk Rentang Tanggal)"
                         />
                       </div>
                       {(invStartDate || invEndDate) && (
                         <button
                           type="button"
+                          aria-label="Reset filter tanggal"
                           onClick={() => { setInvStartDate(''); setInvEndDate(''); setInvPage(1); }}
-                          className="min-h-[28px] min-w-[28px] flex items-center justify-center text-slate-400 hover:text-red-600"
+                          className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 hover:text-red-600 rounded-lg"
                           title="Reset filter tanggal"
                         >
-                          <X className="w-3.5 h-3.5" />
+                          <X className="w-4 h-4" aria-hidden="true" />
                         </button>
                       )}
                     </div>
 
                     {/* Tombol Cepat Tanggal */}
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => {
@@ -2471,7 +2538,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                           setInvEndDate('');
                           setInvPage(1);
                         }}
-                        className={`min-h-[44px] px-3 py-1 text-xs font-bold rounded-lg border transition-colors ${
+                        className={`min-h-[44px] px-3 py-1 text-xs font-bold rounded-xl border transition-colors ${
                           invStartDate === formatLocalDate(new Date()) && !invEndDate
                             ? 'bg-blue-50 text-blue-700 border-blue-300'
                             : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-300'
@@ -2488,7 +2555,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                           setInvEndDate(formatLocalDate(new Date()));
                           setInvPage(1);
                         }}
-                        className="min-h-[44px] px-3 py-1 text-xs font-bold rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition-colors"
+                        className="min-h-[44px] px-3 py-1 text-xs font-bold rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition-colors"
                       >
                         7 Hari
                       </button>
@@ -2672,104 +2739,110 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
             {/* Modal Edit Pemetaan Inventaris */}
             {editingInvItem && (
-              <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-                <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4">
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Edit Pemetaan Inventaris"
+                className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/55"
+              >
+                <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                        <Edit3 className="w-4 h-4" />
+                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                        <Edit3 className="w-4 h-4" aria-hidden="true" />
                       </div>
                       <div>
                         <h4 className="font-bold text-sm text-slate-900">Edit Pemetaan Inventaris</h4>
-                        <span className="text-[11px] text-slate-500 font-medium">
+                        <span className="text-xs text-slate-600 font-medium">
                           Tahap Target: {exportTarget === 'inventory' ? 'Tahap 1' : exportTarget === 'inventory2' ? 'Tahap 2' : exportTarget === 'inventory3' ? 'Tahap 3' : exportTarget === 'inventory4' ? 'Tahap 4' : 'Tahap 5'}
                         </span>
                       </div>
                     </div>
                     <button
                       type="button"
+                      aria-label="Tutup modal edit inventaris"
                       onClick={() => setEditingInvItem(null)}
-                      className="text-slate-400 hover:text-slate-600 p-1"
+                      className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl"
                     >
-                      <X className="w-5 h-5" />
+                      <X className="w-5 h-5" aria-hidden="true" />
                     </button>
                   </div>
 
                   <form onSubmit={handleSaveInvEdit} className="space-y-3">
                     <div className="grid grid-cols-3 gap-2">
                       <div>
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1">1. Kolom ID</label>
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block mb-1">1. Kolom ID</label>
                         <input
                           type="text"
                           required
                           value={editInvForm.idPart}
                           onChange={(e) => setEditInvForm(p => ({ ...p, idPart: e.target.value.toUpperCase() }))}
                           placeholder="A1, B2..."
-                          className="w-full h-11 px-3 border border-slate-300 rounded-lg font-mono font-bold text-sm uppercase"
+                          className="w-full min-h-[44px] px-3 border border-slate-300 rounded-xl font-mono font-bold text-sm uppercase"
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1">2. Rak</label>
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block mb-1">2. Rak</label>
                         <input
                           type="text"
                           required
                           value={editInvForm.rakPart}
                           onChange={(e) => setEditInvForm(p => ({ ...p, rakPart: e.target.value }))}
                           placeholder="01, 02..."
-                          className="w-full h-11 px-3 border border-slate-300 rounded-lg font-mono font-bold text-sm"
+                          className="w-full min-h-[44px] px-3 border border-slate-300 rounded-xl font-mono font-bold text-sm"
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1">3. Kemasan</label>
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block mb-1">3. Kemasan</label>
                         <input
                           type="text"
                           value={editInvForm.kemasanPart}
                           onChange={(e) => setEditInvForm(p => ({ ...p, kemasanPart: e.target.value.toUpperCase() }))}
                           placeholder="BOX, PCS..."
-                          className="w-full h-11 px-3 border border-slate-300 rounded-lg font-mono font-bold text-sm uppercase"
+                          className="w-full min-h-[44px] px-3 border border-slate-300 rounded-xl font-mono font-bold text-sm uppercase"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1">4. SKU Terisi</label>
+                      <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block mb-1">4. SKU Terisi</label>
                       <input
                         type="text"
                         required
                         value={editInvForm.sku}
                         onChange={(e) => setEditInvForm(p => ({ ...p, sku: e.target.value }))}
-                        className="w-full h-11 px-3 border border-slate-300 rounded-lg font-bold text-sm"
+                        className="w-full min-h-[44px] px-3 border border-slate-300 rounded-xl font-bold text-sm"
                       />
                     </div>
 
-                    <div className="bg-blue-50/70 border border-blue-200/80 rounded-xl p-3 text-xs space-y-1">
-                      <div className="flex items-center justify-between text-blue-900 font-medium">
+                    <div className="bg-blue-50/70 border border-blue-200 rounded-xl p-3 text-xs space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-blue-900 font-medium">
                         <span>Penginput Semula:</span>
-                        <span className="font-mono font-bold">{editingInvItem.userEmail}</span>
+                        <span className="font-mono font-bold break-all">{editingInvItem.userEmail}</span>
                       </div>
-                      <div className="flex items-center justify-between text-blue-900 font-medium">
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-blue-900 font-medium">
                         <span>Penginput Pembaruan:</span>
-                        <span className="font-mono font-bold text-blue-700">{user?.email || 'admin'} (Anda)</span>
+                        <span className="font-mono font-bold text-blue-800 break-all">{user?.email || 'admin'} (Anda)</span>
                       </div>
-                      <p className="text-[11px] text-blue-700/80 pt-1 border-t border-blue-200/60">
+                      <p className="text-[11px] text-blue-800 pt-1 border-t border-blue-200">
                         *Kolom penginput otomatis diperbarui ke email Anda dan jejak penginput sebelumnya tersimpan di riwayat revisi.
                       </p>
                     </div>
 
-                    <div className="pt-2 flex items-center justify-end gap-2">
+                    <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2">
                       <button
                         type="button"
                         onClick={() => setEditingInvItem(null)}
-                        className="min-h-[42px] px-4 py-2 border border-slate-300 text-slate-700 rounded-lg font-bold text-xs hover:bg-slate-50"
+                        className="min-h-[44px] px-4 py-2 border border-slate-300 text-slate-700 rounded-xl font-bold text-xs hover:bg-slate-50"
                       >
                         Batal
                       </button>
                       <button
                         type="submit"
                         disabled={isSavingInvEdit}
-                        className="min-h-[42px] px-5 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-lg font-bold text-xs shadow-sm flex items-center gap-1.5 disabled:opacity-50"
+                        className="min-h-[44px] px-5 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
                       >
-                        <Save className="w-4 h-4" />
+                        <Save className="w-4 h-4" aria-hidden="true" />
                         <span>{isSavingInvEdit ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
                       </button>
                     </div>
@@ -2781,7 +2854,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
         )}
 
         {activeSubTab === 'master_all' && (
-          <div className="space-y-6">
+          <div className="space-y-4">
             <input 
               type="file" 
               ref={masterFileInputRef} 
@@ -2792,59 +2865,64 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
             {/* Progress Text if generating or deleting */}
             {isGenerating && genStatusText && (
-              <div className="bg-blue-600 text-white p-4 rounded-2xl flex items-center gap-3 animate-pulse shadow-lg shadow-blue-200">
-                <Clock className="w-5 h-5 animate-spin" />
+              <div className="bg-blue-600 text-white p-4 rounded-xl flex items-center gap-3 shadow-sm">
+                <Clock className="w-5 h-5 animate-spin shrink-0" aria-hidden="true" />
                 <span className="font-bold text-sm">{genStatusText}</span>
               </div>
             )}
 
-            <div className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-sm">
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-8">
+            <div className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-sm space-y-5">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div>
-                  <h3 className="text-xl font-black text-slate-900 flex items-center gap-3">
-                    <Database className="w-6 h-6 text-blue-600" />
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2.5">
+                    <Database className="w-5 h-5 text-blue-600 shrink-0" aria-hidden="true" />
                     Manajemen Master SKU All
                   </h3>
-                  <p className="text-sm text-slate-500 mt-1">Kelola data master seluruh barang (Rak & ID + SKU)</p>
+                  <p className="text-xs sm:text-sm text-slate-600 mt-0.5">Kelola data master seluruh barang (Rak & ID + SKU)</p>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <button 
+                    type="button"
                     onClick={handleClearAllMaster}
                     disabled={isGenerating}
-                    className="bg-red-50 text-red-600 border border-red-200/60 px-4 py-3 rounded-2xl font-black text-[11px] uppercase tracking-widest flex items-center gap-2 hover:bg-red-100 transition-all disabled:opacity-50"
+                    className="min-h-[44px] bg-red-50 text-red-700 border border-red-200 px-3.5 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 hover:bg-red-100 transition-colors disabled:opacity-50"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-4 h-4" aria-hidden="true" />
                     Hapus Semua Data
                   </button>
                   <button 
+                    type="button"
                     onClick={() => masterFileInputRef.current?.click()}
                     disabled={isGenerating}
-                    className="bg-emerald-50 text-emerald-700 border border-emerald-200/60 px-4 py-3 rounded-2xl font-black text-[11px] uppercase tracking-widest flex items-center gap-2 hover:bg-emerald-100 transition-all disabled:opacity-50"
+                    className="min-h-[44px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-3.5 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 hover:bg-emerald-100 transition-colors disabled:opacity-50"
                   >
-                    <FileSpreadsheet className="w-4 h-4" />
+                    <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
                     Upload Excel
                   </button>
                   <button 
+                    type="button"
                     onClick={() => { setShowBulkMasterExcel(!showBulkMasterExcel); setShowBulkMasterText(false); }}
-                    className={`px-4 py-3 rounded-2xl font-black text-[11px] uppercase tracking-widest flex items-center gap-2 transition-all ${
-                      showBulkMasterExcel ? 'bg-blue-600 text-white shadow-md' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    className={`min-h-[44px] px-3.5 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-colors ${
+                      showBulkMasterExcel ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                     }`}
                   >
-                    <Upload className="w-4 h-4" />
+                    <Upload className="w-4 h-4" aria-hidden="true" />
                     {showBulkMasterExcel ? 'Input Tunggal' : 'Import Excel (Paste)'}
                   </button>
                   <button 
+                    type="button"
                     onClick={() => { setShowBulkMasterText(!showBulkMasterText); setShowBulkMasterExcel(false); }}
-                    className={`px-4 py-3 rounded-2xl font-black text-[11px] uppercase tracking-widest flex items-center gap-2 transition-all ${
-                      showBulkMasterText ? 'bg-blue-600 text-white shadow-md' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    className={`min-h-[44px] px-3.5 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-colors ${
+                      showBulkMasterText ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                     }`}
                   >
-                    <FileText className="w-4 h-4" />
+                    <FileText className="w-4 h-4" aria-hidden="true" />
                     {showBulkMasterText ? 'Input Tunggal' : 'Import Text'}
                   </button>
                   <button 
+                    type="button"
                     onClick={() => onRefresh()}
-                    className="bg-slate-100 text-slate-600 px-4 py-3 rounded-2xl font-black text-[11px] uppercase tracking-widest flex items-center gap-2 hover:bg-slate-200 transition-all"
+                    className="min-h-[44px] bg-slate-100 text-slate-700 px-3.5 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 hover:bg-slate-200 transition-colors"
                   >
                     Refresh
                   </button>
@@ -2853,29 +2931,31 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
               {/* Paste Excel Mode */}
               {showBulkMasterExcel && (
-                <div className="bg-blue-50/50 p-6 rounded-3xl border border-blue-100 mb-8 animate-in zoom-in-95 duration-300">
-                  <h4 className="font-bold text-blue-900 mb-2">Import Masal dari Excel (Paste)</h4>
-                  <p className="text-xs text-blue-700/70 mb-4 font-medium">
+                <div className="bg-blue-50/60 p-4 sm:p-5 rounded-xl border border-blue-200 space-y-3">
+                  <h4 className="font-bold text-sm text-blue-950">Import Masal dari Excel (Paste)</h4>
+                  <p className="text-xs text-blue-900 font-medium">
                     Salin & Tempel tabel Excel. Format: Kolom 1 = Rak & ID, Kolom 2 = Kode SKU.
                   </p>
                   <textarea 
                     value={bulkMasterInput}
                     onChange={(e) => setBulkMasterInput(e.target.value)}
                     rows={8}
-                    className="w-full p-4 rounded-2xl border-none outline-none focus:ring-4 focus:ring-blue-500/10 font-mono text-xs bg-white mb-4 shadow-inner"
+                    className="w-full p-3.5 rounded-xl border border-blue-200 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 font-mono text-xs bg-white"
                     placeholder="A-01-01	SKU-100&#10;A-01-02	SKU-200"
                   />
-                  <div className="flex justify-end gap-3">
+                  <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
                     <button 
+                      type="button"
                       onClick={() => { setBulkMasterInput(''); setShowBulkMasterExcel(false); }}
-                      className="px-6 py-3 text-slate-400 font-bold uppercase text-[10px] tracking-widest"
+                      className="min-h-[44px] px-5 py-2 border border-slate-300 bg-white text-slate-700 rounded-xl font-bold text-xs hover:bg-slate-50"
                     >
                       Batal
                     </button>
                     <button 
+                      type="button"
                       onClick={handleBulkMasterUpload}
                       disabled={isGenerating || !bulkMasterInput.trim()}
-                      className="bg-blue-600 text-white px-8 py-3.5 rounded-2xl font-black text-xs uppercase tracking-widest shadow-lg shadow-blue-200 disabled:opacity-50"
+                      className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-xl font-bold text-xs disabled:opacity-50"
                     >
                       {isGenerating ? 'Memproses...' : `Simpan (${bulkMasterInput.split('\n').filter(l => l.trim()).length} Data)`}
                     </button>
@@ -2885,29 +2965,31 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
               {/* Paste Text Mode */}
               {showBulkMasterText && (
-                <div className="bg-blue-50/50 p-6 rounded-3xl border border-blue-100 mb-8 animate-in zoom-in-95 duration-300">
-                  <h4 className="font-bold text-blue-900 mb-2">Import Text (Format Bebas)</h4>
-                  <p className="text-xs text-blue-700/70 mb-4 font-medium">
+                <div className="bg-blue-50/60 p-4 sm:p-5 rounded-xl border border-blue-200 space-y-3">
+                  <h4 className="font-bold text-sm text-blue-950">Import Text (Format Bebas)</h4>
+                  <p className="text-xs text-blue-900 font-medium">
                     Paste daftar per baris. Format: <code className="bg-white px-1.5 py-0.5 rounded border border-blue-200">[RAK_ID] [SPASI/KOMA/TAB] [KODE_SKU]</code>
                   </p>
                   <textarea 
                     value={bulkMasterInput}
                     onChange={(e) => setBulkMasterInput(e.target.value)}
                     rows={8}
-                    className="w-full p-4 rounded-2xl border-none outline-none focus:ring-4 focus:ring-blue-500/10 font-mono text-xs bg-white mb-4 shadow-inner"
+                    className="w-full p-3.5 rounded-xl border border-blue-200 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 font-mono text-xs bg-white"
                     placeholder="A1-01 SKU-100&#10;A1-02 SKU-200"
                   />
-                  <div className="flex justify-end gap-3">
+                  <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
                     <button 
+                      type="button"
                       onClick={() => { setBulkMasterInput(''); setShowBulkMasterText(false); }}
-                      className="px-6 py-3 text-slate-400 font-bold uppercase text-[10px] tracking-widest"
+                      className="min-h-[44px] px-5 py-2 border border-slate-300 bg-white text-slate-700 rounded-xl font-bold text-xs hover:bg-slate-50"
                     >
                       Batal
                     </button>
                     <button 
+                      type="button"
                       onClick={handleBulkMasterUpload}
                       disabled={isGenerating || !bulkMasterInput.trim()}
-                      className="bg-blue-600 text-white px-8 py-3.5 rounded-2xl font-black text-xs uppercase tracking-widest shadow-lg shadow-blue-200 disabled:opacity-50"
+                      className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-xl font-bold text-xs disabled:opacity-50"
                     >
                       {isGenerating ? 'Memproses...' : `Simpan (${bulkMasterInput.split('\n').filter(l => l.trim()).length} Data)`}
                     </button>
@@ -2917,47 +2999,47 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
               {/* Single Add / Edit Form */}
               {!showBulkMasterExcel && !showBulkMasterText && (
-                <form onSubmit={handleSaveSingleMaster} className="bg-slate-50/70 p-6 rounded-3xl border border-slate-200/80 mb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+                <form onSubmit={handleSaveSingleMaster} className="bg-slate-50 p-4 sm:p-5 rounded-xl border border-slate-200 grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="md:col-span-2 flex items-center justify-between">
-                    <span className="text-xs font-black uppercase tracking-widest text-slate-500 flex items-center gap-2">
-                      <Plus className="w-4 h-4 text-blue-500" />
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                      <Plus className="w-4 h-4 text-blue-600" aria-hidden="true" />
                       {editingMasterItem ? 'Edit Data Master SKU All' : 'Tambah Master SKU All Baru'}
                     </span>
                     {editingMasterItem && (
                       <button 
                         type="button" 
                         onClick={() => { setEditingMasterItem(null); setMasterForm({ shelfId: '', sku: '' }); }}
-                        className="text-xs font-bold text-slate-400 hover:text-slate-600"
+                        className="min-h-[36px] px-2.5 text-xs font-bold text-slate-600 hover:text-slate-900"
                       >
                         Batal Edit
                       </button>
                     )}
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[10px] uppercase font-bold text-slate-400 tracking-widest pl-1">Rak & ID (Shelf ID)</label>
+                    <label className="text-xs font-bold text-slate-700 block">Rak & ID (Shelf ID)</label>
                     <input 
                       type="text" 
                       value={masterForm.shelfId}
                       onChange={(e) => setMasterForm({...masterForm, shelfId: e.target.value.toUpperCase()})}
-                      className="w-full px-4 py-3 bg-white border-2 border-slate-200 rounded-xl focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10 outline-none font-bold uppercase transition-all"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none font-bold uppercase text-sm transition-colors"
                       placeholder="CONTOH: A1-01"
                       required
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[10px] uppercase font-bold text-slate-400 tracking-widest pl-1">Kode SKU</label>
+                    <label className="text-xs font-bold text-slate-700 block">Kode SKU</label>
                     <input 
                       type="text" 
                       value={masterForm.sku}
                       onChange={(e) => setMasterForm({...masterForm, sku: e.target.value.toUpperCase()})}
-                      className="w-full px-4 py-3 bg-white border-2 border-slate-200 rounded-xl focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10 outline-none font-bold uppercase transition-all"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none font-bold uppercase text-sm transition-colors"
                       placeholder="CONTOH: SKU-001"
                       required
                     />
                   </div>
                   <div className="md:col-span-2 flex justify-end">
-                    <button type="submit" className="bg-blue-600 text-white font-black px-8 py-3 rounded-xl shadow-lg shadow-blue-100 flex items-center gap-2 uppercase text-[11px] tracking-widest hover:bg-blue-700 transition-all">
-                      <Plus className="w-4 h-4" />
+                    <button type="submit" className="min-h-[44px] w-full sm:w-auto bg-blue-600 text-white font-bold px-6 py-2.5 rounded-xl flex items-center justify-center gap-2 text-xs hover:bg-blue-700 transition-colors">
+                      <Plus className="w-4 h-4" aria-hidden="true" />
                       {editingMasterItem ? 'Simpan Perubahan' : 'Tambah ke Master All'}
                     </button>
                   </div>
@@ -2965,92 +3047,166 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
               )}
 
               {/* Search & Export Action Bar */}
-              <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-6">
+              <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
                 <div className="relative flex-1 w-full">
-                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-blue-500 w-5 h-5" />
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" aria-hidden="true" />
                   <input 
                     type="text" 
+                    aria-label="Cari Master Data SKU All"
                     placeholder="Cari Master Data (Rak & ID atau SKU)..."
                     value={masterAllSearch}
                     onChange={(e) => { setMasterAllSearch(e.target.value); setMasterAllPage(1); }}
-                    className="w-full pl-12 pr-12 py-3.5 bg-blue-50/50 border-2 border-transparent rounded-[1.25rem] outline-none focus:bg-white focus:border-blue-500/20 focus:ring-4 focus:ring-blue-500/5 text-sm font-bold placeholder:text-slate-400 transition-all shadow-inner"
+                    className="w-full min-h-[44px] pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 text-sm font-medium placeholder:text-slate-500 transition-colors"
                   />
                   {masterAllSearch && (
                     <button 
+                      type="button"
+                      aria-label="Bersihkan pencarian Master All"
                       onClick={() => setMasterAllSearch('')}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 p-1.5 hover:bg-slate-200 rounded-full text-slate-400 transition-colors"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center hover:bg-slate-200 rounded-lg text-slate-500 transition-colors"
                     >
-                      <X className="w-4 h-4" />
+                      <X className="w-4 h-4" aria-hidden="true" />
                     </button>
                   )}
                 </div>
-                <div className="flex items-center gap-2 flex-wrap w-full md:w-auto justify-end">
-                  <span className="text-xs font-bold text-slate-400 mr-2">{filteredMasterAll.length} Items</span>
+                <div className="flex items-center gap-2 flex-wrap w-full md:w-auto justify-between md:justify-end">
+                  <span className="text-xs font-bold text-slate-600 mr-1">{filteredMasterAll.length} Items</span>
                   
                   {/* Export Buttons - Always Available */}
                   {selectedMasterAll.size > 0 ? (
                     <>
                       <button 
+                        type="button"
                         onClick={() => handleExportMasterAll(true)}
-                        className="bg-blue-50 text-blue-700 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 border border-blue-200/60 hover:bg-blue-100 transition-all"
+                        className="min-h-[44px] bg-blue-50 text-blue-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border border-blue-200 hover:bg-blue-100 transition-colors"
                       >
-                        <Download className="w-4 h-4" />
+                        <Download className="w-4 h-4" aria-hidden="true" />
                         Export Terpilih ({selectedMasterAll.size})
                       </button>
                       <button 
+                        type="button"
                         onClick={() => handleExportMasterAll(false)}
-                        className="bg-slate-100 text-slate-700 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 hover:bg-slate-200 transition-all"
+                        className="min-h-[44px] bg-slate-100 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 hover:bg-slate-200 transition-colors"
                       >
-                        <Download className="w-4 h-4" />
+                        <Download className="w-4 h-4" aria-hidden="true" />
                         Export Semua ({filteredMasterAll.length})
                       </button>
                       <button 
+                        type="button"
                         onClick={() => handleDeleteSelectedMaster(Array.from(selectedMasterAll))}
-                        className="bg-red-50 text-red-600 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 border border-red-100 hover:bg-red-100 transition-all"
+                        className="min-h-[44px] bg-red-50 text-red-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border border-red-200 hover:bg-red-100 transition-colors"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
                         Hapus ({selectedMasterAll.size})
                       </button>
                     </>
                   ) : (
                     <button 
+                      type="button"
                       onClick={() => handleExportMasterAll(false)}
-                      className="bg-blue-600 text-white px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 hover:bg-blue-700 shadow-md shadow-blue-200 transition-all"
+                      className="min-h-[44px] bg-blue-600 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 hover:bg-blue-700 transition-colors"
                     >
-                      <Download className="w-4 h-4" />
+                      <Download className="w-4 h-4" aria-hidden="true" />
                       Export Excel ({filteredMasterAll.length})
                     </button>
                   )}
                 </div>
               </div>
 
-              {/* Master All Table */}
-              <div className="bg-white rounded-3xl border border-slate-100 overflow-hidden shadow-sm">
+              {/* Mobile Cards View for Master All */}
+              <div className="md:hidden space-y-2.5">
+                {paginatedMasterAll.map((m, i) => {
+                  const key = `${m.shelfId}__${m.sku}`;
+                  const isChecked = selectedMasterAll.has(key);
+                  return (
+                    <div
+                      key={i}
+                      className={`p-3.5 rounded-xl border transition-colors ${isChecked ? 'bg-blue-50/50 border-blue-300' : 'bg-white border-slate-200'}`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-2 min-w-0 flex-1">
+                          <label className="min-w-[44px] min-h-[44px] -ml-2 -mt-2 flex items-center justify-center shrink-0 cursor-pointer">
+                            <input 
+                              type="checkbox" 
+                              aria-label={`Pilih ${m.shelfId} ${m.sku}`}
+                              className="w-5 h-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                              checked={isChecked}
+                              onChange={(e) => {
+                                const newSet = new Set(selectedMasterAll);
+                                if (e.target.checked) newSet.add(key);
+                                else newSet.delete(key);
+                                setSelectedMasterAll(newSet);
+                              }}
+                            />
+                          </label>
+                          <div className="min-w-0 flex-1">
+                            <span className="inline-block font-mono bg-blue-50 text-blue-800 font-bold text-xs px-2.5 py-0.5 rounded-md border border-blue-200 mb-1">
+                              {m.shelfId}
+                            </span>
+                            <p className="text-sm font-bold text-slate-900 break-words">{m.sku}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button 
+                            type="button"
+                            onClick={() => {
+                              setEditingMasterItem({ id: m.id, shelfId: m.shelfId, sku: m.sku, oldShelfId: m.shelfId, oldSku: m.sku });
+                              setMasterForm({ shelfId: m.shelfId, sku: m.sku });
+                            }} 
+                            aria-label={`Edit master ${m.shelfId}`}
+                            className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg"
+                          >
+                            <Edit3 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                          <button 
+                            type="button"
+                            onClick={() => handleDeleteSingleMaster(m)} 
+                            aria-label={`Hapus master ${m.shelfId}`}
+                            className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg"
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                {filteredMasterAll.length === 0 && (
+                  <div className="p-8 text-center text-slate-600 font-medium text-xs border border-dashed border-slate-300 rounded-xl">
+                    {masterAllSearch ? `Tidak ada data Master All yang cocok dengan "${masterAllSearch}".` : 'Belum ada data Master All. Tambahkan data di formulir atau import dari Excel.'}
+                  </div>
+                )}
+              </div>
+
+              {/* Desktop Master All Table */}
+              <div className="hidden md:block bg-white rounded-xl border border-slate-200 overflow-x-auto">
                 <table className="w-full text-left">
-                  <thead className="bg-slate-50/80">
+                  <thead className="bg-slate-50 border-b border-slate-200">
                     <tr>
-                      <th className="px-6 py-4 w-12">
+                      <th className="px-4 py-3.5 w-12">
                         <input 
                           type="checkbox" 
-                          className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                          aria-label="Pilih semua data Master All di halaman ini"
+                          className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                           checked={paginatedMasterAll.length > 0 && paginatedMasterAll.every(m => selectedMasterAll.has(`${m.shelfId}__${m.sku}`))}
                           onChange={(e) => toggleSelectAllPageMaster(e.target.checked)}
                         />
                       </th>
-                      <th className="px-6 py-4 text-[10px] font-black uppercase text-slate-400 tracking-widest">Rak & ID</th>
-                      <th className="px-6 py-4 text-[10px] font-black uppercase text-slate-400 tracking-widest">Kode SKU</th>
-                      <th className="px-6 py-4 text-[10px] font-black uppercase text-slate-400 tracking-widest text-right">Aksi</th>
+                      <th className="px-4 py-3.5 text-xs font-bold uppercase text-slate-600 tracking-wider">Rak & ID</th>
+                      <th className="px-4 py-3.5 text-xs font-bold uppercase text-slate-600 tracking-wider">Kode SKU</th>
+                      <th className="px-4 py-3.5 text-xs font-bold uppercase text-slate-600 tracking-wider text-right">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-50">
+                  <tbody className="divide-y divide-slate-100">
                     {paginatedMasterAll.map((m, i) => {
                       const key = `${m.shelfId}__${m.sku}`;
                       return (
-                        <tr key={i} className={`group transition-colors ${selectedMasterAll.has(key) ? 'bg-blue-50/30' : 'hover:bg-slate-50/50'}`}>
-                          <td className="px-6 py-4">
+                        <tr key={i} className={`transition-colors ${selectedMasterAll.has(key) ? 'bg-blue-50/40' : 'hover:bg-slate-50'}`}>
+                          <td className="px-4 py-3">
                             <input 
                               type="checkbox" 
-                              className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                              aria-label={`Pilih ${m.shelfId} ${m.sku}`}
+                              className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                               checked={selectedMasterAll.has(key)}
                               onChange={(e) => {
                                 const newSet = new Set(selectedMasterAll);
@@ -3060,30 +3216,34 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                               }}
                             />
                           </td>
-                          <td className="px-6 py-4">
-                            <span className="bg-blue-50 text-blue-600 font-extrabold text-[11px] px-3 py-1.5 rounded-lg border border-blue-200/60 shadow-xs">
+                          <td className="px-4 py-3">
+                            <span className="font-mono bg-blue-50 text-blue-800 font-bold text-xs px-2.5 py-1 rounded-md border border-blue-200 whitespace-nowrap">
                               {m.shelfId}
                             </span>
                           </td>
-                          <td className="px-6 py-4 text-sm font-bold text-slate-800">{m.sku}</td>
-                          <td className="px-6 py-4 text-right">
-                            <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <td className="px-4 py-3 text-sm font-bold text-slate-800 break-words">{m.sku}</td>
+                          <td className="px-4 py-3 text-right">
+                            <div className="flex items-center justify-end gap-1">
                               <button 
+                                type="button"
                                 onClick={() => {
                                   setEditingMasterItem({ id: m.id, shelfId: m.shelfId, sku: m.sku, oldShelfId: m.shelfId, oldSku: m.sku });
                                   setMasterForm({ shelfId: m.shelfId, sku: m.sku });
                                 }} 
-                                className="p-2 text-slate-400 hover:text-blue-600 hover:bg-slate-100 rounded-lg transition-all shadow-xs" 
+                                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors" 
                                 title="Edit Master Row"
+                                aria-label={`Edit master ${m.shelfId}`}
                               >
-                                <Edit3 className="w-4 h-4" />
+                                <Edit3 className="w-4 h-4" aria-hidden="true" />
                               </button>
                               <button 
+                                type="button"
                                 onClick={() => handleDeleteSingleMaster(m)} 
-                                className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all shadow-xs" 
+                                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors" 
                                 title="Hapus Master Row"
+                                aria-label={`Hapus master ${m.shelfId}`}
                               >
-                                <Trash2 className="w-4 h-4" />
+                                <Trash2 className="w-4 h-4" aria-hidden="true" />
                               </button>
                             </div>
                           </td>
@@ -3093,28 +3253,29 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                   </tbody>
                 </table>
                 {filteredMasterAll.length === 0 && (
-                  <div className="p-12 text-center text-slate-300 font-bold uppercase tracking-widest text-[10px]">
-                    Data Kosong / Tidak Ditemukan
+                  <div className="p-10 text-center text-slate-600 font-medium text-xs">
+                    {masterAllSearch ? `Tidak ada data Master All yang cocok dengan "${masterAllSearch}".` : 'Belum ada data Master All. Tambahkan data di formulir atau import dari Excel.'}
                   </div>
                 )}
               </div>
 
               {/* Pagination & Select All Footer */}
-              <div className="p-4 bg-slate-50/50 border-t border-slate-100 rounded-2xl mt-4 flex items-center justify-between flex-wrap gap-4">
+              <div className="p-3.5 sm:p-4 bg-slate-50 border-t border-slate-200 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <button 
+                    type="button"
                     onClick={toggleSelectAllTotalMaster}
-                    className="text-[10px] font-black uppercase tracking-widest text-blue-600 hover:text-blue-700"
+                    className="min-h-[40px] text-xs font-bold text-blue-700 hover:text-blue-800 hover:underline"
                   >
                     {filteredMasterAll.length > 0 && filteredMasterAll.every(m => selectedMasterAll.has(`${m.shelfId}__${m.sku}`)) ? 'Batal Pilih Semua' : 'Pilih Semua Data Master'}
                   </button>
                 </div>
                 <div className="flex items-center gap-1">
-                  <button disabled={masterAllPage === 1} onClick={() => setMasterAllPage(1)} className="p-2 hover:bg-white rounded-lg disabled:opacity-30"><ChevronFirst className="w-4 h-4" /></button>
-                  <button disabled={masterAllPage === 1} onClick={() => setMasterAllPage(p => p - 1)} className="p-2 hover:bg-white rounded-lg disabled:opacity-30"><ChevronLeft className="w-4 h-4" /></button>
-                  <span className="px-4 text-xs font-bold text-slate-600">Hal {masterAllPage} dari {totalMasterAllPages || 1}</span>
-                  <button disabled={masterAllPage >= totalMasterAllPages} onClick={() => setMasterAllPage(p => p + 1)} className="p-2 hover:bg-white rounded-lg disabled:opacity-30"><ChevronRight className="w-4 h-4" /></button>
-                  <button disabled={masterAllPage >= totalMasterAllPages} onClick={() => setMasterAllPage(totalMasterAllPages)} className="p-2 hover:bg-white rounded-lg disabled:opacity-30"><ChevronLast className="w-4 h-4" /></button>
+                  <button type="button" disabled={masterAllPage === 1} onClick={() => setMasterAllPage(1)} aria-label="Halaman pertama" className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-white rounded-lg disabled:opacity-30"><ChevronFirst className="w-4 h-4" aria-hidden="true" /></button>
+                  <button type="button" disabled={masterAllPage === 1} onClick={() => setMasterAllPage(p => p - 1)} aria-label="Halaman sebelumnya" className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-white rounded-lg disabled:opacity-30"><ChevronLeft className="w-4 h-4" aria-hidden="true" /></button>
+                  <span className="px-3 text-xs font-bold text-slate-700">Hal {masterAllPage} dari {totalMasterAllPages || 1}</span>
+                  <button type="button" disabled={masterAllPage >= totalMasterAllPages} onClick={() => setMasterAllPage(p => p + 1)} aria-label="Halaman selanjutnya" className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-white rounded-lg disabled:opacity-30"><ChevronRight className="w-4 h-4" aria-hidden="true" /></button>
+                  <button type="button" disabled={masterAllPage >= totalMasterAllPages} onClick={() => setMasterAllPage(totalMasterAllPages)} aria-label="Halaman terakhir" className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-white rounded-lg disabled:opacity-30"><ChevronLast className="w-4 h-4" aria-hidden="true" /></button>
                 </div>
               </div>
             </div>
@@ -3163,128 +3324,201 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
         )}
 
         {activeSubTab === 'logs' && (
-          <section className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 bg-slate-900 text-white rounded-2xl flex items-center justify-center">
-                  <Clock className="w-6 h-6" />
+          <section className="space-y-4">
+            <div className="flex items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 bg-slate-900 text-white rounded-xl flex items-center justify-center shrink-0">
+                  <Clock className="w-5 h-5" aria-hidden="true" />
                 </div>
-                <div>
-                  <h2 className="text-xl font-bold text-slate-800 tracking-tight">Riwayat Aktivitas</h2>
-                  <p className="text-sm text-slate-500">Log perubahan master data (Real-time)</p>
+                <div className="min-w-0">
+                  <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate">Riwayat Aktivitas</h2>
+                  <p className="text-xs sm:text-sm text-slate-600">Log perubahan master data (Real-time)</p>
                 </div>
               </div>
-              <button onClick={fetchLogs} className="p-2 hover:bg-slate-100 rounded-xl transition-colors">
-                <Upload className="w-5 h-5 text-slate-400 rotate-180" />
+              <button
+                type="button"
+                onClick={fetchLogs}
+                aria-label="Muat ulang riwayat aktivitas"
+                title="Muat Ulang Log"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-slate-100 rounded-xl border border-slate-200 text-slate-600 hover:text-slate-900 transition-colors shrink-0"
+              >
+                <Upload className="w-4 h-4 rotate-180" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="bg-white border flex flex-col border-slate-200 rounded-3xl shadow-sm overflow-hidden">
-              <div className="p-5 border-b border-slate-100 bg-white">
+            <div className="bg-white border flex flex-col border-slate-200 rounded-xl shadow-sm overflow-hidden">
+              <div className="p-3.5 sm:p-4 border-b border-slate-200 bg-white">
                 <div className="relative w-full">
-                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-blue-500" />
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
                   <input 
                     type="text" 
+                    aria-label="Cari Riwayat Aktivitas"
                     value={logSearch} 
                     onChange={e => setLogSearch(e.target.value)} 
                     placeholder="Cari Riwayat: Email, Tabel, atau Kode..." 
-                    className="w-full pl-12 pr-12 py-4 bg-slate-50 border-2 border-transparent rounded-2xl text-sm font-bold focus:bg-white focus:border-blue-500/20 focus:ring-4 focus:ring-blue-500/5 outline-none transition-all shadow-inner" 
+                    className="w-full min-h-[44px] pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none transition-colors" 
                   />
                   {logSearch && (
-                    <button onClick={() => setLogSearch('')} className="absolute right-4 top-1/2 -translate-y-1/2 p-1.5 hover:bg-slate-200 rounded-full text-slate-400 transition-colors">
-                      <X className="w-4 h-4" />
+                    <button
+                      type="button"
+                      aria-label="Bersihkan pencarian log"
+                      onClick={() => setLogSearch('')}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center hover:bg-slate-200 rounded-lg text-slate-500 transition-colors"
+                    >
+                      <X className="w-4 h-4" aria-hidden="true" />
                     </button>
                   )}
                 </div>
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[800px]">
+                <table className="w-full min-w-[720px]">
                    <thead className="bg-slate-50 text-left border-b border-slate-200">
                     <tr>
-                      <th className="px-6 py-4 text-xs font-black text-slate-400 uppercase tracking-widest">Waktu</th>
-                      <th className="px-6 py-4 text-xs font-black text-slate-400 uppercase tracking-widest">User</th>
-                      <th className="px-6 py-4 text-xs font-black text-slate-400 uppercase tracking-widest">Aksi</th>
-                      <th className="px-6 py-4 text-xs font-black text-slate-400 uppercase tracking-widest">Tabel</th>
-                      <th className="px-6 py-4 text-xs font-black text-slate-400 uppercase tracking-widest">Record</th>
-                      <th className="px-6 py-4 text-xs font-black text-slate-400 uppercase tracking-widest">Detail</th>
+                      <th className="px-4 py-3 text-xs font-bold text-slate-600 uppercase tracking-wider">Waktu</th>
+                      <th className="px-4 py-3 text-xs font-bold text-slate-600 uppercase tracking-wider">User</th>
+                      <th className="px-4 py-3 text-xs font-bold text-slate-600 uppercase tracking-wider">Aksi</th>
+                      <th className="px-4 py-3 text-xs font-bold text-slate-600 uppercase tracking-wider">Tabel</th>
+                      <th className="px-4 py-3 text-xs font-bold text-slate-600 uppercase tracking-wider">Record</th>
+                      <th className="px-4 py-3 text-xs font-bold text-slate-600 uppercase tracking-wider">Detail</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-sm">
                     {filteredLogs.map(l => (
-                      <tr key={l.id} className="hover:bg-slate-50/50 transition-colors animate-in fade-in duration-500">
-                        <td className="px-6 py-4 whitespace-nowrap text-slate-400 font-medium">{new Date(l.created_at).toLocaleString('id-ID')}</td>
-                        <td className="px-6 py-4 font-bold text-slate-700">{l.user_email}</td>
-                        <td className="px-6 py-4">
-                          <span className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest ${
-                            l.action_type === 'DELETE' ? 'bg-red-50 text-red-600' : 
-                            l.action_type === 'UPDATE' ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600'
+                      <tr key={l.id} className="hover:bg-slate-50 transition-colors">
+                        <td className="px-4 py-3 whitespace-nowrap text-xs font-mono text-slate-600">{new Date(l.created_at).toLocaleString('id-ID')}</td>
+                        <td className="px-4 py-3 font-semibold text-xs text-slate-800">{l.user_email}</td>
+                        <td className="px-4 py-3">
+                          <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider border ${
+                            l.action_type === 'DELETE' ? 'bg-red-50 text-red-700 border-red-200' : 
+                            l.action_type === 'UPDATE' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200'
                           }`}>
                             {l.action_type}
                           </span>
                         </td>
-                        <td className="px-6 py-4 font-mono text-[10px] text-slate-400">{l.table_name}</td>
-                        <td className="px-6 py-4 font-black text-slate-800">{l.record_id}</td>
-                        <td className="px-6 py-4">
-                           <button onClick={() => console.log('Details:', l.old_data, l.new_data)} className="text-blue-600 hover:text-blue-800 font-bold text-xs flex items-center gap-1 group">
-                             <Info className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
+                        <td className="px-4 py-3 font-mono text-xs text-slate-600">{l.table_name}</td>
+                        <td className="px-4 py-3 font-mono font-bold text-xs text-slate-900">{l.record_id}</td>
+                        <td className="px-4 py-3">
+                           <button
+                             type="button"
+                             onClick={() => setSelectedLogDetail(l)}
+                             className="min-h-[36px] px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold text-xs inline-flex items-center gap-1.5 transition-colors"
+                           >
+                             <Info className="w-3.5 h-3.5" aria-hidden="true" />
                              Lihat JSON
                            </button>
                         </td>
                       </tr>
                     ))}
                     {filteredLogs.length === 0 && !isLogsLoading && (
-                      <tr><td colSpan={6} className="px-6 py-12 text-center text-slate-400">Log kosong atau tidak ditemukan.</td></tr>
+                      <tr><td colSpan={6} className="px-4 py-10 text-center text-slate-600 text-xs font-medium">
+                        {logSearch ? `Tidak ada log aktivitas yang cocok dengan "${logSearch}".` : 'Belum ada riwayat aktivitas tercatat.'}
+                      </td></tr>
                     )}
                   </tbody>
                 </table>
               </div>
             </div>
+
+            {selectedLogDetail && (
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Detail JSON Log Aktivitas"
+                className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60"
+              >
+                <div className="bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-xl border border-slate-200 space-y-4 max-h-[88vh] flex flex-col">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-3 shrink-0 gap-2">
+                    <div className="min-w-0">
+                      <h4 className="font-bold text-sm text-slate-900">Detail Perubahan Data</h4>
+                      <p className="text-xs text-slate-600 font-mono truncate">
+                        {selectedLogDetail.action_type} • {selectedLogDetail.table_name} • {selectedLogDetail.record_id}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Tutup detail log"
+                      onClick={() => setSelectedLogDetail(null)}
+                      className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl shrink-0"
+                    >
+                      <X className="w-5 h-5" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <div className="overflow-y-auto flex-1 space-y-3 text-xs">
+                    <div>
+                      <span className="text-xs font-bold text-slate-700 block mb-1">Data Sebelumnya (old_data)</span>
+                      <pre className="p-3 bg-slate-900 text-slate-100 rounded-xl overflow-x-auto font-mono text-xs">
+                        {selectedLogDetail.old_data ? JSON.stringify(selectedLogDetail.old_data, null, 2) : 'null'}
+                      </pre>
+                    </div>
+                    <div>
+                      <span className="text-xs font-bold text-slate-700 block mb-1">Data Baru (new_data)</span>
+                      <pre className="p-3 bg-slate-900 text-emerald-300 rounded-xl overflow-x-auto font-mono text-xs">
+                        {selectedLogDetail.new_data ? JSON.stringify(selectedLogDetail.new_data, null, 2) : 'null'}
+                      </pre>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100 flex justify-end shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedLogDetail(null)}
+                      className="min-h-[44px] px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs"
+                    >
+                      Tutup
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </section>
         )}
 
         {activeSubTab === 'sql' && (
           <section className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900 border border-slate-800 p-5 rounded-xl shadow-sm text-white">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900 border border-slate-800 p-4 sm:p-5 rounded-xl shadow-sm text-white">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-blue-600 text-white rounded-lg flex items-center justify-center">
-                  <Terminal className="w-5 h-5" />
+                <div className="w-10 h-10 bg-blue-600 text-white rounded-xl flex items-center justify-center shrink-0">
+                  <Terminal className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-bold tracking-tight">Terminal SQL</h2>
-                  <p className="text-xs text-slate-400">Eksekusi perintah database langsung (Mode Admin)</p>
+                  <h2 className="text-base sm:text-lg font-bold tracking-tight">Terminal SQL</h2>
+                  <p className="text-xs text-slate-300">Eksekusi perintah database langsung (Mode Admin)</p>
                 </div>
               </div>
             </div>
 
-            <div className="bg-slate-900 border border-slate-800 rounded-xl shadow-sm overflow-hidden flex flex-col min-h-[450px]">
-              <div className="flex-1 p-6 flex flex-col gap-4">
-                <div className="flex-1 min-h-[200px] relative rounded-2xl overflow-hidden border border-slate-800 group focus-within:border-blue-500/50 transition-colors">
+            <div className="bg-slate-900 border border-slate-800 rounded-xl shadow-sm overflow-hidden flex flex-col min-h-[420px]">
+              <div className="flex-1 p-4 sm:p-6 flex flex-col gap-4">
+                <div className="flex-1 min-h-[200px] relative rounded-xl overflow-hidden border border-slate-700 focus-within:border-blue-500 transition-colors">
                   <textarea 
+                    aria-label="Editor Query SQL"
                     value={sqlQuery}
                     onChange={e => setSqlQuery(e.target.value)}
                     placeholder="-- Contoh: SELECT * FROM activity_logs LIMIT 10;&#10;-- Perhatian: Gunakan dengan hati-hati!"
-                    className="w-full h-full bg-slate-950 p-6 text-emerald-400 font-mono text-sm resize-none outline-none placeholder:text-slate-700"
+                    className="w-full h-full min-h-[200px] bg-slate-950 p-4 sm:p-5 text-emerald-300 font-mono text-sm resize-y outline-none placeholder:text-slate-500"
                   />
-                  <div className="absolute top-4 right-4 text-[10px] font-bold text-slate-700 uppercase tracking-widest bg-slate-900 px-3 py-1 rounded-full border border-slate-800">PostgreSQL Engine</div>
+                  <div className="hidden sm:block absolute top-3 right-3 text-[11px] font-bold text-slate-300 uppercase tracking-wider bg-slate-900 px-3 py-1 rounded-md border border-slate-700">PostgreSQL Engine</div>
                 </div>
 
-                <div className="flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-4">
-                    <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-950 rounded-xl border border-slate-800">
-                      <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Supabase Connected</span>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-950 rounded-lg border border-slate-800">
+                      <span className="w-2 h-2 bg-emerald-400 rounded-full" aria-hidden="true" />
+                      <span className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Supabase Connected</span>
                     </div>
                   </div>
                   <button 
+                    type="button"
                     disabled={isSqlLoading || !sqlQuery.trim()}
                     onClick={executeSql}
-                    className="flex items-center gap-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-8 py-4 rounded-2xl font-black text-sm shadow-xl shadow-blue-500/10 active:scale-95 transition-all"
+                    className="min-h-[44px] flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm active:scale-[0.98] transition-all"
                   >
                     {isSqlLoading ? (
-                      <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                     ) : (
-                      <Play className="w-5 h-5 fill-current" />
+                      <Play className="w-4 h-4 fill-current" aria-hidden="true" />
                     )}
                     RUN QUERY
                   </button>
@@ -3292,12 +3526,12 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
               </div>
 
               {sqlResult && (
-                <div className="p-6 bg-slate-950 border-t border-slate-800 animate-in slide-in-from-bottom duration-300">
-                  <div className="flex items-center gap-2 mb-4">
-                    <Database className={`w-4 h-4 ${sqlResult.success ? 'text-emerald-500' : 'text-red-500'}`} />
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Hasil Output Terminal</span>
+                <div className="p-4 sm:p-6 bg-slate-950 border-t border-slate-800">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Database className={`w-4 h-4 ${sqlResult.success ? 'text-emerald-400' : 'text-red-400'}`} aria-hidden="true" />
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-300">Hasil Output Terminal</span>
                   </div>
-                  <pre className={`p-4 rounded-xl overflow-auto max-h-[300px] font-mono text-xs ${sqlResult.success ? 'bg-slate-900 text-slate-300 border border-slate-800' : 'bg-red-950/20 text-red-400 border border-red-500/20'}`}>
+                  <pre className={`p-4 rounded-xl overflow-auto max-h-[300px] font-mono text-xs ${sqlResult.success ? 'bg-slate-900 text-slate-200 border border-slate-800' : 'bg-red-950/30 text-red-300 border border-red-500/30'}`}>
                     {sqlResult.success 
                       ? JSON.stringify(sqlResult.data, null, 2)
                       : sqlResult.error
@@ -3512,16 +3746,16 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
               {/* Pagination */}
               {totalDuplicatePages > 1 && (
-                <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200 bg-slate-50 text-xs">
-                  <span className="text-slate-500 font-medium">
-                    Halaman <strong className="text-slate-800">{duplicatePage}</strong> dari {totalDuplicatePages} ({filteredDuplicates.length} data)
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3 border-t border-slate-200 bg-slate-50 text-xs">
+                  <span className="text-slate-600 font-medium">
+                    Halaman <strong className="text-slate-900">{duplicatePage}</strong> dari {totalDuplicatePages} ({filteredDuplicates.length} data)
                   </span>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       disabled={duplicatePage === 1}
                       onClick={() => setDuplicatePage(p => Math.max(1, p - 1))}
-                      className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-bold"
+                      className="min-h-[44px] flex-1 sm:flex-none px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-bold"
                     >
                       Sebelumnya
                     </button>
@@ -3529,7 +3763,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                       type="button"
                       disabled={duplicatePage === totalDuplicatePages}
                       onClick={() => setDuplicatePage(p => Math.min(totalDuplicatePages, p + 1))}
-                      className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-bold"
+                      className="min-h-[44px] flex-1 sm:flex-none px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-bold"
                     >
                       Selanjutnya
                     </button>
@@ -3540,100 +3774,106 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
             {/* Modal Revisi Pemetaan Duplikat */}
             {editingDupItem && (
-              <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-                <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4">
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Revisi Pemetaan Duplikat"
+                className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/55"
+              >
+                <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                        <Edit3 className="w-4 h-4" />
+                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                        <Edit3 className="w-4 h-4" aria-hidden="true" />
                       </div>
                       <div>
                         <h4 className="font-bold text-sm text-slate-900">Revisi Pemetaan Duplikat</h4>
-                        <span className="text-[11px] text-slate-500 font-medium">Target: {editingDupItem._stageLabel}</span>
+                        <span className="text-xs text-slate-600 font-medium">Target: {editingDupItem._stageLabel}</span>
                       </div>
                     </div>
                     <button
                       type="button"
+                      aria-label="Tutup modal revisi duplikat"
                       onClick={() => setEditingDupItem(null)}
-                      className="text-slate-400 hover:text-slate-600 p-1"
+                      className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl"
                     >
-                      <X className="w-5 h-5" />
+                      <X className="w-5 h-5" aria-hidden="true" />
                     </button>
                   </div>
 
                   <form onSubmit={handleSaveDuplicateEdit} className="space-y-3">
                     <div className="grid grid-cols-3 gap-2">
                       <div>
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1">1. Kolom ID</label>
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block mb-1">1. Kolom ID</label>
                         <input
                           type="text"
                           required
                           value={editDupForm.idPart}
                           onChange={(e) => setEditDupForm(p => ({ ...p, idPart: e.target.value.toUpperCase() }))}
                           placeholder="A1, B2..."
-                          className="w-full h-11 px-3 border border-slate-300 rounded-lg font-mono font-bold text-sm uppercase"
+                          className="w-full min-h-[44px] px-3 border border-slate-300 rounded-xl font-mono font-bold text-sm uppercase"
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1">2. Rak</label>
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block mb-1">2. Rak</label>
                         <input
                           type="text"
                           required
                           value={editDupForm.rakPart}
                           onChange={(e) => setEditDupForm(p => ({ ...p, rakPart: e.target.value }))}
                           placeholder="01, 02..."
-                          className="w-full h-11 px-3 border border-slate-300 rounded-lg font-mono font-bold text-sm"
+                          className="w-full min-h-[44px] px-3 border border-slate-300 rounded-xl font-mono font-bold text-sm"
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1">3. Kemasan</label>
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block mb-1">3. Kemasan</label>
                         <input
                           type="text"
                           value={editDupForm.kemasanPart}
                           onChange={(e) => setEditDupForm(p => ({ ...p, kemasanPart: e.target.value.toUpperCase() }))}
                           placeholder="BOX, PCS..."
-                          className="w-full h-11 px-3 border border-slate-300 rounded-lg font-mono font-bold text-sm uppercase"
+                          className="w-full min-h-[44px] px-3 border border-slate-300 rounded-xl font-mono font-bold text-sm uppercase"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1">4. SKU Terisi</label>
+                      <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block mb-1">4. SKU Terisi</label>
                       <input
                         type="text"
                         required
                         value={editDupForm.sku}
                         onChange={(e) => setEditDupForm(p => ({ ...p, sku: e.target.value }))}
-                        className="w-full h-11 px-3 border border-slate-300 rounded-lg font-bold text-sm"
+                        className="w-full min-h-[44px] px-3 border border-slate-300 rounded-xl font-bold text-sm"
                       />
                     </div>
 
-                    <div className="bg-blue-50/70 border border-blue-200/80 rounded-xl p-3 text-xs space-y-1">
-                      <div className="flex items-center justify-between text-blue-900 font-medium">
+                    <div className="bg-blue-50/70 border border-blue-200 rounded-xl p-3 text-xs space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-blue-900 font-medium">
                         <span>Penginput Semula:</span>
-                        <span className="font-mono font-bold">{editingDupItem.userEmail}</span>
+                        <span className="font-mono font-bold break-all">{editingDupItem.userEmail}</span>
                       </div>
-                      <div className="flex items-center justify-between text-blue-900 font-medium">
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-blue-900 font-medium">
                         <span>Penginput Pembaruan:</span>
-                        <span className="font-mono font-bold text-blue-700">{user.email} (Anda)</span>
+                        <span className="font-mono font-bold text-blue-800 break-all">{user.email} (Anda)</span>
                       </div>
-                      <p className="text-[11px] text-blue-700/80 pt-1 border-t border-blue-200/60">
+                      <p className="text-[11px] text-blue-800 pt-1 border-t border-blue-200">
                         *Kolom penginput otomatis diperbarui ke email Anda dan jejak penginput sebelumnya tersimpan di riwayat revisi.
                       </p>
                     </div>
 
-                    <div className="pt-2 flex items-center justify-end gap-2">
+                    <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2">
                       <button
                         type="button"
                         onClick={() => setEditingDupItem(null)}
-                        className="min-h-[42px] px-4 py-2 border border-slate-300 text-slate-700 rounded-lg font-bold text-xs hover:bg-slate-50"
+                        className="min-h-[44px] px-4 py-2 border border-slate-300 text-slate-700 rounded-xl font-bold text-xs hover:bg-slate-50"
                       >
                         Batal
                       </button>
                       <button
                         type="submit"
                         disabled={isSavingDupEdit}
-                        className="min-h-[42px] px-5 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-lg font-bold text-xs shadow-xs disabled:opacity-50"
+                        className="min-h-[44px] px-5 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl font-bold text-xs disabled:opacity-50"
                       >
                         {isSavingDupEdit ? 'Menyimpan...' : 'Simpan Revisi'}
                       </button>
@@ -3647,14 +3887,15 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
       </main>
 
-      {/* Admin Floating Footer Hint */}
-      <footer className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white/50 px-6 py-3 rounded-full shadow-2xl backdrop-blur-md border border-white/10 flex items-center gap-4 z-50">
-        <div className="flex items-center gap-2">
-          <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
-          <span className="text-[10px] font-bold uppercase tracking-widest">Sesi Admin Aktif</span>
+      {/* Admin Session Footer Bar (Dalam Aliran Halaman agar Tidak Menutup Konten Mobile) */}
+      <footer className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pb-6 w-full">
+        <div className="bg-slate-900 text-slate-200 px-4 py-2.5 rounded-xl border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 bg-emerald-400 rounded-full shrink-0" aria-hidden="true" />
+            <span className="font-bold uppercase tracking-wider text-[11px]">Sesi Admin Aktif</span>
+          </div>
+          <span className="font-mono text-[11px] text-slate-300 truncate max-w-full">{user.email}</span>
         </div>
-        <div className="w-px h-4 bg-white/10" />
-        <span className="text-[10px] font-medium">{user.email}</span>
       </footer>
     </div>
   );
