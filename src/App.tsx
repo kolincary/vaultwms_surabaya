@@ -544,7 +544,7 @@ export default function App() {
   const [stageSettings, setStageSettings] = useState<{[key: string]: boolean}>({
     all_master: true, inventory: false, inventory2: false, inventory3: false, inventory4: false, inventory5: false, verifications: true
   });
-  const [dashboardView, setDashboardView] = useState<'inventory' | 'inventory2' | 'inventory3' | 'inventory4' | 'inventory5' | 'all_master' | 'verifications' | 'duplicate_sku' | 'print_sku'>('all_master');
+  const [dashboardView, setDashboardView] = useState<'inventory' | 'inventory2' | 'inventory3' | 'inventory4' | 'inventory5' | 'all_master' | 'verifications' | 'duplicate_sku' | 'duplicate_shelf' | 'print_sku'>('all_master');
 
   // Print Queue & History States
   const [printQueue, setPrintQueue] = useState<{ id: string; shelf_id: string; sku: string; created_at?: string; created_by?: string }[]>([]);
@@ -1875,25 +1875,22 @@ export default function App() {
   }, [allInventoryMaster, searchQuery, searchType]);
 
 
-  // --- Kalkulasi Duplikat SKU untuk Dasbor ---
+  // --- Kalkulasi Duplikat SKU & ID Rak Sama SKU Beda untuk Dasbor ---
   const duplicateDashboardItems = useMemo(() => {
     const stages = duplicateSkuConfig.stages || ['inventory'];
+    const stageSources = [
+      { key: 'inventory', label: 'Tahap 1', items: inventory },
+      { key: 'inventory2', label: 'Tahap 2', items: inventory2 },
+      { key: 'inventory3', label: 'Tahap 3', items: inventory3 },
+      { key: 'inventory4', label: 'Tahap 4', items: inventory4 },
+      { key: 'inventory5', label: 'Tahap 5', items: inventory5 },
+    ];
     const itemsWithStage: (InventoryItem & { _stageTable: string; _stageLabel: string })[] = [];
 
-    if (stages.includes('inventory')) {
-      inventory.forEach(i => itemsWithStage.push({ ...i, _stageTable: 'inventory', _stageLabel: 'Tahap 1' }));
-    }
-    if (stages.includes('inventory2')) {
-      inventory2.forEach(i => itemsWithStage.push({ ...i, _stageTable: 'inventory2', _stageLabel: 'Tahap 2' }));
-    }
-    if (stages.includes('inventory3')) {
-      inventory3.forEach(i => itemsWithStage.push({ ...i, _stageTable: 'inventory3', _stageLabel: 'Tahap 3' }));
-    }
-    if (stages.includes('inventory4')) {
-      inventory4.forEach(i => itemsWithStage.push({ ...i, _stageTable: 'inventory4', _stageLabel: 'Tahap 4' }));
-    }
-    if (stages.includes('inventory5')) {
-      inventory5.forEach(i => itemsWithStage.push({ ...i, _stageTable: 'inventory5', _stageLabel: 'Tahap 5' }));
+    for (const src of stageSources) {
+      if (stages.includes(src.key)) {
+        src.items.forEach(i => itemsWithStage.push({ ...i, _stageTable: src.key, _stageLabel: src.label }));
+      }
     }
 
     const skuGroups = new Map<string, typeof itemsWithStage>();
@@ -1930,6 +1927,64 @@ export default function App() {
       (item.userEmail || '').toLowerCase().includes(q)
     );
   }, [duplicateDashboardItems, searchQuery]);
+
+  // Cek ID rak (shelfId lengkap) sama tapi SKU berbeda lintas Tahap 1 s/d 5
+  const duplicateShelfDashboardItems = useMemo(() => {
+    const stageSources = [
+      { key: 'inventory', label: 'Tahap 1', items: inventory },
+      { key: 'inventory2', label: 'Tahap 2', items: inventory2 },
+      { key: 'inventory3', label: 'Tahap 3', items: inventory3 },
+      { key: 'inventory4', label: 'Tahap 4', items: inventory4 },
+      { key: 'inventory5', label: 'Tahap 5', items: inventory5 },
+    ];
+    const itemsWithStage: (InventoryItem & { _stageTable: string; _stageLabel: string })[] = [];
+
+    for (const src of stageSources) {
+      src.items.forEach(i => itemsWithStage.push({ ...i, _stageTable: src.key, _stageLabel: src.label }));
+    }
+
+    const shelfGroups = new Map<string, typeof itemsWithStage>();
+    for (const it of itemsWithStage) {
+      const key = (it.shelfId || '').trim().toUpperCase();
+      if (!key || key === '-') continue;
+      if (!shelfGroups.has(key)) {
+        shelfGroups.set(key, []);
+      }
+      shelfGroups.get(key)!.push(it);
+    }
+
+    const results: typeof itemsWithStage = [];
+    shelfGroups.forEach((group) => {
+      const uniqueSkus = new Set(
+        group
+          .map(g => resolveSku(g.sku || '').trim().toLowerCase())
+          .filter(s => s && s !== '-')
+      );
+      if (uniqueSkus.size > 1) {
+        results.push(...group);
+      }
+    });
+
+    return results.sort((a, b) => {
+      const shelfCmp = (a.shelfId || '').localeCompare(b.shelfId || '', 'id-ID');
+      if (shelfCmp !== 0) return shelfCmp;
+      const skuCmp = resolveSku(a.sku || '').localeCompare(resolveSku(b.sku || ''), 'id-ID');
+      if (skuCmp !== 0) return skuCmp;
+      return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
+    });
+  }, [inventory, inventory2, inventory3, inventory4, inventory5, skuMaster]);
+
+  const filteredDuplicateShelfDashboard = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    if (!q) return duplicateShelfDashboardItems;
+    return duplicateShelfDashboardItems.filter(item =>
+      (item.shelfId || '').toLowerCase().includes(q) ||
+      (item.sku || '').toLowerCase().includes(q) ||
+      resolveSku(item.sku || '').toLowerCase().includes(q) ||
+      (item.userEmail || '').toLowerCase().includes(q) ||
+      (item._stageLabel || '').toLowerCase().includes(q)
+    );
+  }, [duplicateShelfDashboardItems, searchQuery, skuMaster]);
 
   const openEditDupDashboard = (item: any) => {
     const parts = (item.shelfId || '').split('-');
@@ -2652,6 +2707,35 @@ export default function App() {
                     </span>
                   </button>
 
+                  {/* Tab Duplikat ID (Koordinat rak sama, SKU berbeda) */}
+                  <button 
+                    type="button"
+                    role="tab"
+                    aria-selected={dashboardView === 'duplicate_shelf'}
+                    onClick={() => setDashboardView('duplicate_shelf')}
+                    data-active={dashboardView === 'duplicate_shelf'}
+                    className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${
+                      dashboardView === 'duplicate_shelf' 
+                        ? 'border-blue-600 text-slate-900 font-semibold' 
+                        : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
+                    }`}
+                    title="Cek koordinat rak sama dengan SKU berbeda di Tahap 1-5"
+                  >
+                    {duplicateShelfDashboardItems.length > 0 && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>Duplikat ID</span>
+                    <span className={`font-mono tabular-nums text-xs ${
+                      dashboardView === 'duplicate_shelf'
+                        ? 'text-slate-900'
+                        : duplicateShelfDashboardItems.length > 0
+                          ? 'text-amber-700 font-medium'
+                          : 'text-slate-500'
+                    }`}>
+                      {duplicateShelfDashboardItems.length}
+                    </span>
+                  </button>
+
                   {/* Tab Cetak SKU */}
                   <button 
                     type="button"
@@ -2790,9 +2874,11 @@ export default function App() {
                       ? 'Riwayat verifikasi rak'
                       : dashboardView === 'duplicate_sku'
                         ? 'Duplikat SKU lintas rak'
-                        : dashboardView === 'print_sku'
-                          ? 'Antrean cetak label SKU'
-                          : 'Inventaris gudang'}
+                        : dashboardView === 'duplicate_shelf'
+                          ? 'ID rak sama, SKU berbeda'
+                          : dashboardView === 'print_sku'
+                            ? 'Antrean cetak label SKU'
+                            : 'Inventaris gudang'}
                 </h2>
                 {dashboardView !== 'all_master' && (
                   <div className="relative w-full sm:w-auto">
@@ -2943,23 +3029,40 @@ export default function App() {
                     </div>
                   )}
                 </div>
-              ) : dashboardView === 'duplicate_sku' ? (
-                filteredDuplicateDashboard.length === 0 ? (
-                  <div className="bg-white rounded-xl p-10 text-center border border-slate-200">
-                    <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto mb-3" strokeWidth={1.5} aria-hidden="true" />
-                    <p className="text-slate-900 text-sm font-medium">Tidak ada duplikat SKU</p>
-                    <p className="text-slate-500 text-xs mt-1">
-                      {searchQuery ? 'Tidak ada data duplikat yang sesuai pencarian' : 'Seluruh SKU di tahap terpilih berada di lokasi rak yang unik'}
-                    </p>
-                  </div>
-                ) : (
+              ) : (dashboardView === 'duplicate_sku' || dashboardView === 'duplicate_shelf') ? (() => {
+                const isShelfDupMode = dashboardView === 'duplicate_shelf';
+                const dupList = isShelfDupMode ? filteredDuplicateShelfDashboard : filteredDuplicateDashboard;
+                const stageScopeText = isShelfDupMode
+                  ? 'Tahap 1 - 5'
+                  : duplicateSkuConfig.stages.map(s => s === 'inventory' ? 'Tahap 1' : `Tahap ${s.replace('inventory', '')}`).join(', ');
+
+                if (dupList.length === 0) {
+                  return (
+                    <div className="bg-white rounded-xl p-10 text-center border border-slate-200">
+                      <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto mb-3" strokeWidth={1.5} aria-hidden="true" />
+                      <p className="text-slate-900 text-sm font-medium">
+                        {isShelfDupMode ? 'Tidak ada ID rak dengan SKU berbeda' : 'Tidak ada duplikat SKU'}
+                      </p>
+                      <p className="text-slate-500 text-xs mt-1">
+                        {searchQuery
+                          ? 'Tidak ada data yang sesuai pencarian'
+                          : isShelfDupMode
+                            ? 'Seluruh koordinat rak dari Tahap 1 sampai 5 hanya memiliki satu SKU'
+                            : 'Seluruh SKU di tahap terpilih berada di lokasi rak yang unik'}
+                      </p>
+                    </div>
+                  );
+                }
+
+                return (
                   <div className="space-y-3">
                     <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between text-xs gap-2">
                       <span className="text-amber-950 font-medium tabular-nums">
-                        Ditemukan <strong className="font-mono font-semibold">{filteredDuplicateDashboard.length}</strong> baris SKU sama di koordinat rak berbeda
+                        Ditemukan <strong className="font-mono font-semibold">{dupList.length}</strong>{' '}
+                        {isShelfDupMode ? 'baris dengan koordinat rak sama tetapi SKU berbeda' : 'baris SKU sama di koordinat rak berbeda'}
                       </span>
                       <span className="text-xs font-medium text-amber-900">
-                        {duplicateSkuConfig.stages.map(s => s === 'inventory' ? 'Tahap 1' : `Tahap ${s.replace('inventory', '')}`).join(', ')}
+                        {stageScopeText}
                       </span>
                     </div>
 
@@ -2975,7 +3078,7 @@ export default function App() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
-                          {filteredDuplicateDashboard.slice(0, 100).map((item) => {
+                          {dupList.slice(0, 100).map((item) => {
                             const historyList = Array.isArray(item.editHistory) ? item.editHistory : [];
                             const lastEdit = historyList.length > 0 ? historyList[0] : null;
 
@@ -3021,8 +3124,8 @@ export default function App() {
                                       type="button"
                                       onClick={() => openEditDupDashboard(item)}
                                       className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500 hover:text-blue-700 hover:bg-slate-100 rounded-lg transition-colors"
-                                      title="Edit / Revisi Pemetaan Duplikat"
-                                      aria-label={`Edit pemetaan duplikat ${item.shelfId}`}
+                                      title="Edit / Revisi Pemetaan"
+                                      aria-label={`Edit pemetaan ${item.shelfId}`}
                                     >
                                       <Edit3 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                                     </button>
@@ -3030,8 +3133,8 @@ export default function App() {
                                       type="button"
                                       onClick={() => setIsDeleting(item)}
                                       className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"
-                                      title="Hapus Baris Duplikat Ini"
-                                      aria-label={`Hapus pemetaan duplikat ${item.shelfId}`}
+                                      title="Hapus Baris Ini"
+                                      aria-label={`Hapus pemetaan ${item.shelfId}`}
                                     >
                                       <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                                     </button>
@@ -3046,7 +3149,7 @@ export default function App() {
 
                     {/* Tampilan Mobile: Daftar Ledger Rapi */}
                     <div className="md:hidden bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
-                      {filteredDuplicateDashboard.slice(0, 100).map((item) => {
+                      {dupList.slice(0, 100).map((item) => {
                         const historyList = Array.isArray(item.editHistory) ? item.editHistory : [];
                         const lastEdit = historyList.length > 0 ? historyList[0] : null;
 
@@ -3075,8 +3178,8 @@ export default function App() {
                                   type="button"
                                   onClick={() => openEditDupDashboard(item)}
                                   className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-blue-700 rounded-lg hover:bg-slate-100"
-                                  title="Edit / Revisi Pemetaan Duplikat"
-                                  aria-label={`Edit pemetaan duplikat ${item.shelfId}`}
+                                  title="Edit / Revisi Pemetaan"
+                                  aria-label={`Edit pemetaan ${item.shelfId}`}
                                 >
                                   <Edit3 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                                 </button>
@@ -3085,7 +3188,7 @@ export default function App() {
                                   onClick={() => setIsDeleting(item)} 
                                   className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-rose-700 rounded-lg hover:bg-rose-50" 
                                   title="Hapus Data"
-                                  aria-label={`Hapus pemetaan duplikat ${item.shelfId}`}
+                                  aria-label={`Hapus pemetaan ${item.shelfId}`}
                                 >
                                   <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                                 </button>
@@ -3113,14 +3216,14 @@ export default function App() {
                       })}
                     </div>
 
-                    {filteredDuplicateDashboard.length > 100 && (
+                    {dupList.length > 100 && (
                       <p className="text-center text-xs text-slate-600 font-medium py-3 bg-white rounded-xl border border-slate-200 tabular-nums">
-                        Menampilkan 100 dari {filteredDuplicateDashboard.length} data duplikat
+                        Menampilkan 100 dari {dupList.length} data terindikasi
                       </p>
                     )}
                   </div>
-                )
-              ) : dashboardView === 'print_sku' ? (
+                );
+              })() : dashboardView === 'print_sku' ? (
                 <div className="space-y-4">
                   {/* Sub-Tab Navigation & Action Toolbar */}
                   <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3 no-print">
