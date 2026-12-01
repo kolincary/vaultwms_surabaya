@@ -144,37 +144,37 @@ const MainLayout = ({
     <div className="min-h-screen bg-slate-50 flex flex-col">
       {/* Sticky Header */}
       <header className="sticky top-0 z-40 bg-white border-b border-slate-200">
-        <div className="max-w-5xl mx-auto w-full px-3 sm:px-6 pt-3 pb-3">
-          <div className="flex items-center justify-between gap-2 mb-2.5">
-            <Link to="/" onClick={() => setActiveTab('dashboard')} className="flex items-center gap-2 group min-w-0">
-              <div className="w-8 h-8 bg-slate-900 rounded-lg flex items-center justify-center text-white text-xs font-black tracking-tight shrink-0">
+        <div className="max-w-5xl mx-auto w-full px-4 sm:px-6 py-3">
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <Link to="/" onClick={() => setActiveTab('dashboard')} className="flex items-center gap-2.5 group min-w-0">
+              <div className="w-8 h-8 bg-slate-900 rounded-lg flex items-center justify-center text-white text-xs font-semibold tracking-tight shrink-0">
                 WV
               </div>
-              <h1 className="text-sm sm:text-lg font-black text-slate-900 tracking-tight group-hover:text-blue-600 transition-colors truncate">
-                QR SKU FINDER
+              <h1 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight group-hover:text-blue-600 transition-colors truncate">
+                QR SKU Finder
               </h1>
             </Link>
             <div className="flex items-center gap-2 shrink-0">
               {isSyncing && (
-                <div className="flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 text-blue-700 rounded-md border border-blue-200">
-                  <span className="w-2 h-2 bg-blue-600 rounded-full" aria-hidden="true" />
-                  <span className="text-[11px] font-bold">Sinkronisasi</span>
+                <div className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 text-slate-700 rounded-md border border-slate-200">
+                  <span className="w-1.5 h-1.5 bg-blue-600 rounded-full" aria-hidden="true" />
+                  <span className="text-xs font-medium">Sinkronisasi</span>
                 </div>
               )}
-              <div className="hidden sm:flex flex-col items-end leading-tight">
-                <span className="text-xs font-bold text-slate-800">{user.displayName || 'Operator'}</span>
-                <span className="text-[11px] text-slate-500 font-mono truncate max-w-[160px]">{user.email}</span>
+              <div className="hidden sm:flex flex-col items-end leading-tight mr-1">
+                <span className="text-xs font-medium text-slate-900">{user.displayName || 'Operator'}</span>
+                <span className="text-xs text-slate-500 font-mono truncate max-w-[180px]">{user.email}</span>
               </div>
               <button 
                 type="button"
                 onClick={() => onRefresh({ skus: true, inventory: true, racks: false })}
-                className={`min-w-[44px] min-h-[44px] rounded-xl border border-slate-200 flex items-center justify-center transition-colors ${isSyncing ? 'text-blue-600 bg-blue-50' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}
+                className={`min-w-[44px] min-h-[44px] rounded-lg border border-slate-200 flex items-center justify-center transition-colors ${isSyncing ? 'text-blue-600 bg-blue-50 border-blue-200' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}
                 title="Muat Ulang Data"
                 aria-label="Muat Ulang Data"
               >
-                <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} strokeWidth={1.5} aria-hidden="true" />
               </button>
-              <div className="w-10 h-10 bg-slate-900 rounded-xl flex items-center justify-center text-white font-bold text-xs overflow-hidden border border-slate-800 shrink-0">
+              <div className="w-10 h-10 bg-slate-900 rounded-lg flex items-center justify-center text-white font-medium text-xs overflow-hidden border border-slate-800 shrink-0">
                 {user.photoURL ? (
                   <img src={user.photoURL} alt="Foto profil operator" width={40} height={40} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                 ) : (
@@ -187,50 +187,51 @@ const MainLayout = ({
           {/* Search Bar (Only on dashboard) */}
           {activeTab === 'dashboard' && location.pathname === '/' && (
             <div className="flex items-center gap-2">
-              <div className="flex-1 min-w-0 relative flex items-center bg-slate-50 border border-slate-200 rounded-xl focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20 transition-all">
+              <div className="flex-1 min-w-0 relative flex items-center bg-slate-50 border border-slate-200 rounded-lg focus-within:bg-white focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-600/15 transition-colors">
                 {/* Search Type Selector */}
                 <div className="relative shrink-0 pl-1">
                   <button 
                     type="button"
                     onClick={() => setIsSearchTypeOpen(!isSearchTypeOpen)}
-                    className="min-h-[38px] flex items-center gap-1 bg-white hover:bg-slate-100 transition-colors rounded-lg border border-slate-200 py-1.5 px-2.5 text-slate-800 font-bold text-xs"
+                    className="min-h-[36px] flex items-center gap-1.5 bg-white hover:bg-slate-100 transition-colors rounded-md border border-slate-200 py-1.5 px-2.5 text-slate-800 font-medium text-xs"
                     aria-label="Pilih Jenis Pencarian"
                     aria-expanded={isSearchTypeOpen}
                     aria-haspopup="listbox"
                   >
                     <span className="font-mono uppercase">{searchType}</span>
-                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={`text-slate-500 transition-transform ${isSearchTypeOpen ? 'rotate-180' : ''}`} aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`text-slate-500 transition-transform ${isSearchTypeOpen ? 'rotate-180' : ''}`} aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                   </button>
                   
                   <AnimatePresence>
                     {isSearchTypeOpen && (
                       <motion.div 
-                        initial={{ opacity: 0, y: -6 }}
+                        initial={{ opacity: 0, y: -4 }}
                         animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -6 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
                         role="listbox"
                         aria-label="Jenis pencarian"
-                        className="absolute top-full left-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden z-50 p-1.5 space-y-1"
+                        className="absolute top-full left-0 mt-2 w-48 bg-white rounded-lg shadow-md border border-slate-200 overflow-hidden z-50 p-1 space-y-1"
                       >
                         <button
                           type="button"
                           role="option"
                           aria-selected={searchType === 'sku'}
                           onClick={() => { setSearchType('sku'); setIsSearchTypeOpen(false); }}
-                          className={`w-full min-h-[40px] text-left px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-between ${searchType === 'sku' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
+                          className={`w-full min-h-[40px] text-left px-3 py-2 rounded-md text-xs font-medium transition-colors flex items-center justify-between ${searchType === 'sku' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
                         >
-                          <span>Cari Kode SKU</span>
-                          {searchType === 'sku' && <CheckCircle2 className="w-4 h-4 text-white" aria-hidden="true" />}
+                          <span>Cari kode SKU</span>
+                          {searchType === 'sku' && <CheckCircle2 className="w-4 h-4 text-white" strokeWidth={1.5} aria-hidden="true" />}
                         </button>
                         <button
                           type="button"
                           role="option"
                           aria-selected={searchType === 'rak'}
                           onClick={() => { setSearchType('rak'); setIsSearchTypeOpen(false); }}
-                          className={`w-full min-h-[40px] text-left px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-between ${searchType === 'rak' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
+                          className={`w-full min-h-[40px] text-left px-3 py-2 rounded-md text-xs font-medium transition-colors flex items-center justify-between ${searchType === 'rak' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
                         >
-                          <span>Cari Lokasi Rak</span>
-                          {searchType === 'rak' && <CheckCircle2 className="w-4 h-4 text-white" aria-hidden="true" />}
+                          <span>Cari lokasi rak</span>
+                          {searchType === 'rak' && <CheckCircle2 className="w-4 h-4 text-white" strokeWidth={1.5} aria-hidden="true" />}
                         </button>
                       </motion.div>
                     )}
@@ -241,25 +242,25 @@ const MainLayout = ({
                   <div className="fixed inset-0 z-40" onClick={() => setIsSearchTypeOpen(false)} />
                 )}
 
-                <Search className="w-4 h-4 text-slate-400 ml-2 shrink-0" aria-hidden="true" />
+                <Search className="w-4 h-4 text-slate-400 ml-2 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                 <input 
                   type="text"
-                  aria-label={searchType === 'sku' ? "Cari nama atau kode SKU barang" : "Cari koordinat atau nomor rak"}
-                  placeholder={searchType === 'sku' ? "Ketik nama/kode SKU barang..." : "Ketik koordinat atau nomor rak..."}
+                  aria-label={searchType === 'sku' ? "Cari kode atau nama SKU" : "Cari koordinat rak"}
+                  placeholder={searchType === 'sku' ? "Cari kode atau nama SKU" : "Cari koordinat rak"}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full min-w-0 min-h-[44px] py-2 pl-2 pr-2 bg-transparent text-slate-800 placeholder:text-slate-500 outline-none text-xs sm:text-sm font-medium"
+                  className="w-full min-w-0 min-h-[44px] py-2 pl-2 pr-2 bg-transparent text-slate-900 placeholder:text-slate-500 outline-none text-sm font-normal"
                 />
 
                 {searchQuery && (
                   <button 
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-200 rounded-lg mr-0.5 shrink-0 transition-colors"
+                    className="min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 rounded-md mr-1 shrink-0 transition-colors"
                     title="Bersihkan Pencarian"
                     aria-label="Bersihkan Pencarian"
                   >
-                    <X className="w-4 h-4" aria-hidden="true" />
+                    <X className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -267,11 +268,11 @@ const MainLayout = ({
               <button 
                 type="button"
                 onClick={onScanClick}
-                className="min-h-[44px] min-w-[44px] px-3.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl flex items-center justify-center gap-1.5 font-bold text-xs shrink-0 transition-colors"
+                className="min-h-[44px] min-w-[44px] px-3.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg flex items-center justify-center gap-2 font-medium text-xs shrink-0 transition-colors"
                 title="Pindai Barcode / QR"
                 aria-label="Pindai Barcode atau QR"
               >
-                <Camera className="w-4 h-4" aria-hidden="true" />
+                <Camera className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                 <span className="hidden sm:inline">Pindai</span>
               </button>
             </div>
@@ -2569,225 +2570,237 @@ export default function App() {
             />
           )}
           {activeTab === 'dashboard' && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
-              {/* Segmented Stage Filter Bar - Kompak & Cepat Diakses */}
-              <div 
-                ref={tabContainerRef}
-                role="tablist"
-                aria-label="Filter Tahap Gudang"
-                className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 scroll-smooth"
-              >
-                {stageSettings.all_master && (
-                  <button 
-                    type="button"
-                    role="tab"
-                    aria-selected={dashboardView === 'all_master'}
-                    onClick={() => setDashboardView('all_master')}
-                    data-active={dashboardView === 'all_master'}
-                    className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${
-                      dashboardView === 'all_master' 
-                        ? 'bg-slate-900 text-white border-slate-900 shadow-sm' 
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
-                    }`}
-                  >
-                    <span>Semua Data</span>
-                    <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono ${dashboardView === 'all_master' ? 'bg-slate-800 text-amber-300' : 'bg-slate-100 text-slate-600'}`}>
-                      {allInventoryMaster.length}
-                    </span>
-                  </button>
-                )}
-                {stageSettings.inventory && (
-                  <button 
-                    type="button"
-                    role="tab"
-                    aria-selected={dashboardView === 'inventory'}
-                    onClick={() => setDashboardView('inventory')}
-                    data-active={dashboardView === 'inventory'}
-                    className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${
-                      dashboardView === 'inventory' 
-                        ? 'bg-slate-900 text-white border-slate-900 shadow-sm' 
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
-                    }`}
-                  >
-                    <span>Tahap 1</span>
-                    <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono ${dashboardView === 'inventory' ? 'bg-slate-800 text-amber-300' : 'bg-slate-100 text-slate-600'}`}>
-                      {inventory.length}
-                    </span>
-                  </button>
-                )}
-
-                {/* Tab Duplikat SKU (Langsung di samping kanan tab Tahap 1) */}
-                <button 
-                  type="button"
-                  role="tab"
-                  aria-selected={dashboardView === 'duplicate_sku'}
-                  onClick={() => setDashboardView('duplicate_sku')}
-                  data-active={dashboardView === 'duplicate_sku'}
-                  className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${
-                    dashboardView === 'duplicate_sku' 
-                      ? 'bg-amber-600 text-white border-amber-600 shadow-sm' 
-                      : 'bg-white text-slate-700 border-slate-200 hover:bg-amber-50 hover:border-amber-300'
-                  }`}
-                  title="Tampilkan data duplikat SKU lintas rak"
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.15, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-4"
+            >
+              {/* Bar Tab Tahap Gudang */}
+              <div className="border-b border-slate-200 flex items-center justify-between gap-2">
+                <div 
+                  ref={tabContainerRef}
+                  role="tablist"
+                  aria-label="Filter Tahap Gudang"
+                  className="flex items-center gap-1 overflow-x-auto no-scrollbar scroll-smooth flex-1 min-w-0"
                 >
-                  <AlertTriangle className={`w-3.5 h-3.5 ${dashboardView === 'duplicate_sku' ? 'text-white' : 'text-amber-500'}`} />
-                  <span>Duplikat SKU</span>
-                  <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-bold ${
-                    dashboardView === 'duplicate_sku' 
-                      ? 'bg-amber-700 text-amber-100' 
-                      : 'bg-amber-100 text-amber-900 border border-amber-300'
-                  }`}>
-                    {duplicateDashboardItems.length}
-                  </span>
-                </button>
+                  {stageSettings.all_master && (
+                    <button 
+                      type="button"
+                      role="tab"
+                      aria-selected={dashboardView === 'all_master'}
+                      onClick={() => setDashboardView('all_master')}
+                      data-active={dashboardView === 'all_master'}
+                      className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${
+                        dashboardView === 'all_master' 
+                          ? 'border-blue-600 text-slate-900 font-semibold' 
+                          : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
+                      }`}
+                    >
+                      <span>Semua data</span>
+                      <span className={`font-mono tabular-nums text-xs ${dashboardView === 'all_master' ? 'text-slate-900' : 'text-slate-500'}`}>
+                        {allInventoryMaster.length}
+                      </span>
+                    </button>
+                  )}
+                  {stageSettings.inventory && (
+                    <button 
+                      type="button"
+                      role="tab"
+                      aria-selected={dashboardView === 'inventory'}
+                      onClick={() => setDashboardView('inventory')}
+                      data-active={dashboardView === 'inventory'}
+                      className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${
+                        dashboardView === 'inventory' 
+                          ? 'border-blue-600 text-slate-900 font-semibold' 
+                          : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
+                      }`}
+                    >
+                      <span>Tahap 1</span>
+                      <span className={`font-mono tabular-nums text-xs ${dashboardView === 'inventory' ? 'text-slate-900' : 'text-slate-500'}`}>
+                        {inventory.length}
+                      </span>
+                    </button>
+                  )}
 
-                {/* Tab Cetak SKU (Langsung di samping kanan tab Duplikat SKU) */}
-                <button 
-                  type="button"
-                  role="tab"
-                  aria-selected={dashboardView === 'print_sku'}
-                  onClick={() => setDashboardView('print_sku')}
-                  data-active={dashboardView === 'print_sku'}
-                  className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${
-                    dashboardView === 'print_sku' 
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-sm' 
-                      : 'bg-white text-slate-700 border-slate-200 hover:bg-blue-50 hover:border-blue-300'
-                  }`}
-                  title="List SKU apa saja yang mau di-print"
-                >
-                  <Printer className={`w-3.5 h-3.5 ${dashboardView === 'print_sku' ? 'text-white' : 'text-blue-600'}`} />
-                  <span>Cetak SKU</span>
-                  <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-bold ${
-                    dashboardView === 'print_sku' 
-                      ? 'bg-blue-700 text-blue-100' 
-                      : 'bg-blue-50 text-blue-800 border border-blue-200'
-                  }`}>
-                    {printQueue.length}
-                  </span>
-                </button>
+                  {/* Tab Duplikat SKU */}
+                  <button 
+                    type="button"
+                    role="tab"
+                    aria-selected={dashboardView === 'duplicate_sku'}
+                    onClick={() => setDashboardView('duplicate_sku')}
+                    data-active={dashboardView === 'duplicate_sku'}
+                    className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${
+                      dashboardView === 'duplicate_sku' 
+                        ? 'border-blue-600 text-slate-900 font-semibold' 
+                        : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
+                    }`}
+                    title="Tampilkan data duplikat SKU lintas rak"
+                  >
+                    {duplicateDashboardItems.length > 0 && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>Duplikat SKU</span>
+                    <span className={`font-mono tabular-nums text-xs ${
+                      dashboardView === 'duplicate_sku'
+                        ? 'text-slate-900'
+                        : duplicateDashboardItems.length > 0
+                          ? 'text-amber-700 font-medium'
+                          : 'text-slate-500'
+                    }`}>
+                      {duplicateDashboardItems.length}
+                    </span>
+                  </button>
 
-                {/* Tombol Link Buka Tab Baru (di samping Cetak SKU) */}
-                <a 
-                  href="https://rad-lokum-ced507.netlify.app/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="shrink-0 min-h-[42px] flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 hover:border-blue-300 group cursor-pointer"
-                  title="Buka https://rad-lokum-ced507.netlify.app/ di tab baru"
-                >
-                  <ExternalLink className="w-3.5 h-3.5 text-blue-600 group-hover:scale-110 transition-transform" aria-hidden="true" />
-                  <span>Buka Link Cetak</span>
-                </a>
-                {stageSettings.inventory2 && (
+                  {/* Tab Cetak SKU */}
                   <button 
                     type="button"
                     role="tab"
-                    aria-selected={dashboardView === 'inventory2'}
-                    onClick={() => setDashboardView('inventory2')}
-                    data-active={dashboardView === 'inventory2'}
-                    className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${
-                      dashboardView === 'inventory2' 
-                        ? 'bg-slate-900 text-white border-slate-900 shadow-sm' 
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+                    aria-selected={dashboardView === 'print_sku'}
+                    onClick={() => setDashboardView('print_sku')}
+                    data-active={dashboardView === 'print_sku'}
+                    className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${
+                      dashboardView === 'print_sku' 
+                        ? 'border-blue-600 text-slate-900 font-semibold' 
+                        : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
                     }`}
+                    title="Daftar SKU yang akan dicetak"
                   >
-                    <span>Tahap 2</span>
-                    <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono ${dashboardView === 'inventory2' ? 'bg-slate-800 text-amber-300' : 'bg-slate-100 text-slate-600'}`}>
-                      {inventory2.length}
+                    <span>Cetak SKU</span>
+                    <span className={`font-mono tabular-nums text-xs ${dashboardView === 'print_sku' ? 'text-slate-900' : 'text-slate-500'}`}>
+                      {printQueue.length}
                     </span>
                   </button>
-                )}
-                {stageSettings.inventory3 && (
-                  <button 
-                    type="button"
-                    role="tab"
-                    aria-selected={dashboardView === 'inventory3'}
-                    onClick={() => setDashboardView('inventory3')}
-                    data-active={dashboardView === 'inventory3'}
-                    className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${
-                      dashboardView === 'inventory3' 
-                        ? 'bg-slate-900 text-white border-slate-900 shadow-sm' 
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
-                    }`}
-                  >
-                    <span>Tahap 3</span>
-                    <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono ${dashboardView === 'inventory3' ? 'bg-slate-800 text-amber-300' : 'bg-slate-100 text-slate-600'}`}>
-                      {inventory3.length}
-                    </span>
-                  </button>
-                )}
-                {stageSettings.inventory4 && (
-                  <button 
-                    type="button"
-                    role="tab"
-                    aria-selected={dashboardView === 'inventory4'}
-                    onClick={() => setDashboardView('inventory4')}
-                    data-active={dashboardView === 'inventory4'}
-                    className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${
-                      dashboardView === 'inventory4' 
-                        ? 'bg-slate-900 text-white border-slate-900 shadow-sm' 
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
-                    }`}
-                  >
-                    <span>Tahap 4</span>
-                    <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono ${dashboardView === 'inventory4' ? 'bg-slate-800 text-amber-300' : 'bg-slate-100 text-slate-600'}`}>
-                      {inventory4.length}
-                    </span>
-                  </button>
-                )}
-                {stageSettings.inventory5 && (
-                  <button 
-                    type="button"
-                    role="tab"
-                    aria-selected={dashboardView === 'inventory5'}
-                    onClick={() => setDashboardView('inventory5')}
-                    data-active={dashboardView === 'inventory5'}
-                    className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${
-                      dashboardView === 'inventory5' 
-                        ? 'bg-slate-900 text-white border-slate-900 shadow-sm' 
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
-                    }`}
-                  >
-                    <span>Tahap 5</span>
-                    <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono ${dashboardView === 'inventory5' ? 'bg-slate-800 text-amber-300' : 'bg-slate-100 text-slate-600'}`}>
-                      {inventory5.length}
-                    </span>
-                  </button>
-                )}
-                {stageSettings.verifications && (
-                  <button 
-                    type="button"
-                    role="tab"
-                    aria-selected={dashboardView === 'verifications'}
-                    onClick={() => setDashboardView('verifications')}
-                    data-active={dashboardView === 'verifications'}
-                    className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${
-                      dashboardView === 'verifications' 
-                        ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm' 
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
-                    }`}
-                  >
-                    <span>Verifikasi Staff</span>
-                    <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono ${dashboardView === 'verifications' ? 'bg-emerald-800 text-emerald-100' : 'bg-slate-100 text-slate-600'}`}>
-                      {verifications.length}
-                    </span>
-                  </button>
-                )}
 
+                  {/* Tautan eksternal cetak di samping tab Cetak SKU */}
+                  <a 
+                    href="https://rad-lokum-ced507.netlify.app/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-600 hover:text-blue-700 transition-colors whitespace-nowrap cursor-pointer"
+                    title="Buka https://rad-lokum-ced507.netlify.app/ di tab baru"
+                  >
+                    <span>Buka Link Cetak</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
+                  </a>
+
+                  {stageSettings.inventory2 && (
+                    <button 
+                      type="button"
+                      role="tab"
+                      aria-selected={dashboardView === 'inventory2'}
+                      onClick={() => setDashboardView('inventory2')}
+                      data-active={dashboardView === 'inventory2'}
+                      className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${
+                        dashboardView === 'inventory2' 
+                          ? 'border-blue-600 text-slate-900 font-semibold' 
+                          : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
+                      }`}
+                    >
+                      <span>Tahap 2</span>
+                      <span className={`font-mono tabular-nums text-xs ${dashboardView === 'inventory2' ? 'text-slate-900' : 'text-slate-500'}`}>
+                        {inventory2.length}
+                      </span>
+                    </button>
+                  )}
+                  {stageSettings.inventory3 && (
+                    <button 
+                      type="button"
+                      role="tab"
+                      aria-selected={dashboardView === 'inventory3'}
+                      onClick={() => setDashboardView('inventory3')}
+                      data-active={dashboardView === 'inventory3'}
+                      className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${
+                        dashboardView === 'inventory3' 
+                          ? 'border-blue-600 text-slate-900 font-semibold' 
+                          : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
+                      }`}
+                    >
+                      <span>Tahap 3</span>
+                      <span className={`font-mono tabular-nums text-xs ${dashboardView === 'inventory3' ? 'text-slate-900' : 'text-slate-500'}`}>
+                        {inventory3.length}
+                      </span>
+                    </button>
+                  )}
+                  {stageSettings.inventory4 && (
+                    <button 
+                      type="button"
+                      role="tab"
+                      aria-selected={dashboardView === 'inventory4'}
+                      onClick={() => setDashboardView('inventory4')}
+                      data-active={dashboardView === 'inventory4'}
+                      className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${
+                        dashboardView === 'inventory4' 
+                          ? 'border-blue-600 text-slate-900 font-semibold' 
+                          : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
+                      }`}
+                    >
+                      <span>Tahap 4</span>
+                      <span className={`font-mono tabular-nums text-xs ${dashboardView === 'inventory4' ? 'text-slate-900' : 'text-slate-500'}`}>
+                        {inventory4.length}
+                      </span>
+                    </button>
+                  )}
+                  {stageSettings.inventory5 && (
+                    <button 
+                      type="button"
+                      role="tab"
+                      aria-selected={dashboardView === 'inventory5'}
+                      onClick={() => setDashboardView('inventory5')}
+                      data-active={dashboardView === 'inventory5'}
+                      className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${
+                        dashboardView === 'inventory5' 
+                          ? 'border-blue-600 text-slate-900 font-semibold' 
+                          : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
+                      }`}
+                    >
+                      <span>Tahap 5</span>
+                      <span className={`font-mono tabular-nums text-xs ${dashboardView === 'inventory5' ? 'text-slate-900' : 'text-slate-500'}`}>
+                        {inventory5.length}
+                      </span>
+                    </button>
+                  )}
+                  {stageSettings.verifications && (
+                    <button 
+                      type="button"
+                      role="tab"
+                      aria-selected={dashboardView === 'verifications'}
+                      onClick={() => setDashboardView('verifications')}
+                      data-active={dashboardView === 'verifications'}
+                      className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${
+                        dashboardView === 'verifications' 
+                          ? 'border-blue-600 text-slate-900 font-semibold' 
+                          : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
+                      }`}
+                    >
+                      <span>Verifikasi Staff</span>
+                      <span className={`font-mono tabular-nums text-xs ${dashboardView === 'verifications' ? 'text-slate-900' : 'text-slate-500'}`}>
+                        {verifications.length}
+                      </span>
+                    </button>
+                  )}
+                </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-xs font-black text-slate-700 uppercase tracking-wider px-0.5">
-                    {dashboardView === 'all_master' ? 'Master Data Barang' : dashboardView === 'verifications' ? 'Riwayat Verifikasi Rak' : dashboardView === 'duplicate_sku' ? 'Data Duplikat SKU (Lintas Rak)' : 'Aktivitas Terkini Gudang'}
-                  </h2>
-                </div>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-slate-900">
+                  {dashboardView === 'all_master'
+                    ? 'Master data barang'
+                    : dashboardView === 'verifications'
+                      ? 'Riwayat verifikasi rak'
+                      : dashboardView === 'duplicate_sku'
+                        ? 'Duplikat SKU lintas rak'
+                        : dashboardView === 'print_sku'
+                          ? 'Antrean cetak label SKU'
+                          : 'Inventaris gudang'}
+                </h2>
                 {dashboardView !== 'all_master' && (
                   <div className="relative w-full sm:w-auto">
                     <select
                       aria-label="Urutkan daftar data"
                       value={dashboardSort}
                       onChange={(e: any) => setDashboardSort(e.target.value)}
-                      className="appearance-none w-full sm:w-auto min-h-[44px] bg-white text-slate-800 outline-none text-xs font-bold pl-3.5 pr-9 py-2 rounded-xl cursor-pointer focus:ring-2 focus:ring-blue-500/20 border border-slate-200"
+                      className="appearance-none w-full sm:w-auto min-h-[40px] bg-white text-slate-700 outline-none text-xs font-medium pl-3 pr-8 py-2 rounded-lg cursor-pointer focus:ring-2 focus:ring-blue-600/15 border border-slate-200"
                     >
                       <option value="date">Urutan: Terbaru</option>
                       <option value="rak">Lorong & Area (A-Z)</option>
@@ -2796,26 +2809,26 @@ export default function App() {
                       <option value="level">Level (Lantai)</option>
                     </select>
                     <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-500" aria-hidden="true">
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                     </div>
                   </div>
                 )}
               </div>
 
               {dashboardView === 'all_master' ? (
-                <div className="flex flex-col gap-3">
+                <div className="space-y-3">
                   {filteredMaster.length === 1 && searchQuery.trim() !== '' ? (
-                    <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 text-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div className="space-y-2 flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xl sm:text-2xl font-black text-amber-400 bg-slate-800/90 px-3 py-1 rounded-lg border border-slate-700 tracking-wider">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono tabular-nums text-xl sm:text-2xl font-semibold text-amber-400 bg-slate-800 px-3 py-1 rounded-md border border-slate-700">
                             {filteredMaster[0].shelfId}
                           </span>
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-300 bg-emerald-950/80 border border-emerald-800 px-2.5 py-0.5 rounded-md">
-                            Cocok Tepat
+                          <span className="text-xs font-medium text-emerald-300">
+                            Cocok tepat
                           </span>
                         </div>
-                        <h3 className="text-base sm:text-lg font-bold text-white break-words">
+                        <h3 className="text-base sm:text-lg font-medium text-white break-words">
                           {resolveSku(filteredMaster[0].sku)}
                         </h3>
                       </div>
@@ -2826,7 +2839,7 @@ export default function App() {
                             navigator.clipboard.writeText(`${filteredMaster[0].shelfId} - ${resolveSku(filteredMaster[0].sku)}`);
                             addToast('Disalin ke clipboard', 'success');
                           }}
-                          className="min-h-[44px] px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-lg border border-slate-700 transition-colors"
+                          className="min-h-[44px] px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-100 font-medium text-xs rounded-lg border border-slate-700 transition-colors"
                         >
                           Salin
                         </button>
@@ -2860,27 +2873,29 @@ export default function App() {
                             setActiveTab('mapping'); 
                             setSkuSearch(realSku); 
                           }} 
-                          className="min-h-[44px] px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg transition-colors flex items-center gap-1.5"
+                          className="min-h-[44px] px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs rounded-lg transition-colors flex items-center gap-1.5"
                         >
-                          <Edit3 className="w-4 h-4" />
-                          <span>Edit Pemetaan</span>
+                          <Edit3 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                          <span>Edit pemetaan</span>
                         </button>
                       </div>
                     </div>
-                  ) : (
-                    filteredMaster.map((item) => (
-                      <div 
-                        key={item.id} 
-                        onClick={() => setSearchQuery(resolveSku(item.sku) || item.shelfId)}
-                        className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm transition-all hover:border-slate-300 hover:bg-slate-50/50 cursor-pointer flex items-start justify-between group gap-3"
-                      >
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between mb-1.5">
-                            <span className="font-mono bg-slate-100 text-slate-800 font-bold text-xs px-2.5 py-0.5 rounded border border-slate-200">{item.shelfId}</span>
+                  ) : filteredMaster.length > 0 ? (
+                    <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+                      {filteredMaster.map((item) => (
+                        <div 
+                          key={item.id} 
+                          onClick={() => setSearchQuery(resolveSku(item.sku) || item.shelfId)}
+                          className="px-4 py-3 hover:bg-slate-50 transition-colors cursor-pointer flex items-center justify-between gap-3"
+                        >
+                          <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
+                            <span className="font-mono tabular-nums bg-slate-100 text-slate-900 font-medium text-xs px-2.5 py-1 rounded-md border border-slate-200 w-fit sm:w-36 shrink-0">
+                              {item.shelfId}
+                            </span>
+                            <h3 className="text-sm font-medium text-slate-900 leading-snug break-words min-w-0">
+                              {resolveSku(item.sku)}
+                            </h3>
                           </div>
-                          <h3 className="text-sm font-semibold text-slate-900 leading-snug break-words">{resolveSku(item.sku)}</h3>
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
                           <button 
                             type="button"
                             onClick={(e) => { 
@@ -2912,48 +2927,51 @@ export default function App() {
                               setActiveTab('mapping'); 
                               setSkuSearch(realSku); 
                             }} 
-                            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-blue-600 rounded-lg hover:bg-slate-100"
+                            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-blue-700 rounded-lg hover:bg-slate-100 transition-colors shrink-0"
                             title="Edit Pemetaan"
+                            aria-label={`Edit pemetaan ${item.shelfId}`}
                           >
-                            <Edit3 className="w-4 h-4" />
+                            <Edit3 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                           </button>
                         </div>
-                      </div>
-                    ))
-                  )}
+                      ))}
+                    </div>
+                  ) : null}
                   {filteredMaster.length === 0 && (
-                    <div className="text-center p-8 text-slate-500 font-semibold text-xs border border-dashed border-slate-200 rounded-xl">Belum ada master data.</div>
+                    <div className="bg-white text-center p-8 text-slate-600 font-medium text-xs border border-dashed border-slate-300 rounded-xl">
+                      {searchQuery ? `Tidak ada master data yang cocok dengan "${searchQuery}"` : 'Belum ada master data'}
+                    </div>
                   )}
                 </div>
               ) : dashboardView === 'duplicate_sku' ? (
                 filteredDuplicateDashboard.length === 0 ? (
-                  <div className="bg-white rounded-xl p-10 text-center border border-dashed border-slate-300">
-                    <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-3" />
-                    <p className="text-slate-800 text-sm font-bold">Tidak Ada Duplikat SKU</p>
-                    <p className="text-slate-500 text-xs font-medium mt-1">
-                      {searchQuery ? 'Tidak ada data duplikat yang sesuai pencarian.' : 'Seluruh SKU di tahap terpilih berada di lokasi rak yang unik.'}
+                  <div className="bg-white rounded-xl p-10 text-center border border-slate-200">
+                    <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto mb-3" strokeWidth={1.5} aria-hidden="true" />
+                    <p className="text-slate-900 text-sm font-medium">Tidak ada duplikat SKU</p>
+                    <p className="text-slate-500 text-xs mt-1">
+                      {searchQuery ? 'Tidak ada data duplikat yang sesuai pencarian' : 'Seluruh SKU di tahap terpilih berada di lokasi rak yang unik'}
                     </p>
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    <div className="bg-amber-50 border border-amber-200/80 rounded-xl p-3 flex flex-wrap items-center justify-between text-xs gap-2">
-                      <span className="font-semibold text-amber-900">
-                        Ditemukan <strong className="font-mono font-bold text-amber-950">{filteredDuplicateDashboard.length}</strong> data dengan SKU sama di koordinat rak berbeda.
+                    <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between text-xs gap-2">
+                      <span className="text-amber-950 font-medium tabular-nums">
+                        Ditemukan <strong className="font-mono font-semibold">{filteredDuplicateDashboard.length}</strong> baris SKU sama di koordinat rak berbeda
                       </span>
-                      <span className="text-[11px] font-bold text-amber-800 bg-amber-100/80 border border-amber-200 px-2 py-0.5 rounded uppercase tracking-wider">
-                        Tahap: {duplicateSkuConfig.stages.map(s => s === 'inventory' ? 'Tahap 1' : `Tahap ${s.replace('inventory', '')}`).join(', ')}
+                      <span className="text-xs font-medium text-amber-900">
+                        {duplicateSkuConfig.stages.map(s => s === 'inventory' ? 'Tahap 1' : `Tahap ${s.replace('inventory', '')}`).join(', ')}
                       </span>
                     </div>
 
-                    {/* Tampilan Desktop: Tabel 3 Kolom Utama (Koordinat Rak, SKU Terisi, Penginput) */}
-                    <div className="hidden md:block bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+                    {/* Tampilan Desktop: Tabel 3 Kolom Utama */}
+                    <div className="hidden md:block bg-white rounded-xl border border-slate-200 overflow-x-auto">
                       <table className="w-full text-left text-sm">
                         <thead>
-                          <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-700 uppercase tracking-wider">
-                            <th className="px-4 py-3.5 w-1/4">1. Koordinat Rak</th>
-                            <th className="px-4 py-3.5 w-2/5">2. SKU Terisi</th>
-                            <th className="px-4 py-3.5 w-1/4">3. Penginput</th>
-                            <th className="px-4 py-3.5 text-center w-24">Aksi</th>
+                          <tr className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-600">
+                            <th className="px-4 py-3 w-1/4">Koordinat rak</th>
+                            <th className="px-4 py-3 w-2/5">SKU terisi</th>
+                            <th className="px-4 py-3 w-1/4">Penginput</th>
+                            <th className="px-4 py-3 text-right w-24">Aksi</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -2962,60 +2980,60 @@ export default function App() {
                             const lastEdit = historyList.length > 0 ? historyList[0] : null;
 
                             return (
-                              <tr key={`${item._stageTable}-${item.id}`} className="hover:bg-amber-50/30 transition-colors">
-                                <td className="px-4 py-3.5 align-top">
+                              <tr key={`${item._stageTable}-${item.id}`} className="hover:bg-slate-50 transition-colors">
+                                <td className="px-4 py-3 align-top">
                                   <div className="flex flex-col gap-1">
-                                    <span className="font-mono font-bold text-sm bg-blue-50 text-blue-800 border border-blue-200 px-2.5 py-1 rounded-md inline-block w-fit">
+                                    <span className="font-mono tabular-nums font-medium text-xs bg-slate-100 text-slate-900 border border-slate-200 px-2.5 py-1 rounded-md inline-block w-fit">
                                       {item.shelfId}
                                     </span>
-                                    <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                                    <span className="text-xs text-slate-500">
                                       {item._stageLabel}
                                     </span>
                                   </div>
                                 </td>
-                                <td className="px-4 py-3.5 align-top">
-                                  <div className="text-sm font-bold text-slate-900 leading-snug break-words">
+                                <td className="px-4 py-3 align-top">
+                                  <div className="text-sm font-medium text-slate-900 leading-snug break-words">
                                     {resolveSku(item.sku)}
                                   </div>
                                 </td>
-                                <td className="px-4 py-3.5 align-top">
+                                <td className="px-4 py-3 align-top">
                                   <div className="space-y-1">
-                                    <div className="text-xs font-mono font-semibold text-slate-800 break-all">
+                                    <div className="text-xs font-mono text-slate-800 break-all">
                                       {item.userEmail || '-'}
                                     </div>
-                                    <div className="text-[11px] text-slate-600 font-mono">
+                                    <div className="text-xs text-slate-500 font-mono tabular-nums">
                                       {item.timestamp ? new Intl.DateTimeFormat('id-ID', {
                                         day: '2-digit', month: 'short',
                                         hour: '2-digit', minute: '2-digit'
                                       }).format(new Date(item.timestamp)) : '-'}
                                     </div>
                                     {lastEdit && (
-                                      <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-medium" title={`Sebelumnya diinput oleh: ${lastEdit.previous_user}`}>
-                                        <History className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                      <div className="inline-flex items-center gap-1 text-xs text-emerald-700 font-medium" title={`Sebelumnya diinput oleh: ${lastEdit.previous_user}`}>
+                                        <History className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                                         <span>Diedit: {lastEdit.edited_by}</span>
                                       </div>
                                     )}
                                   </div>
                                 </td>
-                                <td className="px-4 py-3.5 align-top text-center">
-                                  <div className="flex items-center justify-center gap-1.5">
+                                <td className="px-4 py-3 align-top text-right">
+                                  <div className="flex items-center justify-end gap-1">
                                     <button
                                       type="button"
                                       onClick={() => openEditDupDashboard(item)}
-                                      className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors border border-transparent hover:border-blue-200"
+                                      className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500 hover:text-blue-700 hover:bg-slate-100 rounded-lg transition-colors"
                                       title="Edit / Revisi Pemetaan Duplikat"
                                       aria-label={`Edit pemetaan duplikat ${item.shelfId}`}
                                     >
-                                      <Edit3 className="w-4 h-4" aria-hidden="true" />
+                                      <Edit3 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => setIsDeleting(item)}
-                                      className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200"
+                                      className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"
                                       title="Hapus Baris Duplikat Ini"
                                       aria-label={`Hapus pemetaan duplikat ${item.shelfId}`}
                                     >
-                                      <Trash2 className="w-4 h-4" aria-hidden="true" />
+                                      <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                                     </button>
                                   </div>
                                 </td>
@@ -3026,87 +3044,78 @@ export default function App() {
                       </table>
                     </div>
 
-                    {/* Tampilan Mobile: Kartu Responsif */}
-                    <div className="md:hidden flex flex-col gap-3">
-                      <AnimatePresence mode="popLayout">
-                        {filteredDuplicateDashboard.slice(0, 100).map((item) => {
-                          const historyList = Array.isArray(item.editHistory) ? item.editHistory : [];
-                          const lastEdit = historyList.length > 0 ? historyList[0] : null;
+                    {/* Tampilan Mobile: Daftar Ledger Rapi */}
+                    <div className="md:hidden bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+                      {filteredDuplicateDashboard.slice(0, 100).map((item) => {
+                        const historyList = Array.isArray(item.editHistory) ? item.editHistory : [];
+                        const lastEdit = historyList.length > 0 ? historyList[0] : null;
 
-                          return (
-                            <motion.div 
-                              key={`${item._stageTable}-${item.id}`} 
-                              layout 
-                              initial={{ opacity: 0, y: 10 }} 
-                              animate={{ opacity: 1, y: 0 }} 
-                              exit={{ opacity: 0, scale: 0.95 }} 
-                              className="bg-white p-4 rounded-xl border border-amber-200 hover:border-amber-300 shadow-xs relative group transition-colors"
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="flex-1 min-w-0">
-                                  <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
-                                    <span className="font-mono bg-blue-50 text-blue-800 font-bold text-sm px-2.5 py-0.5 rounded border border-blue-200">
-                                      {item.shelfId}
-                                    </span>
-                                    <span className="text-[11px] font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">
-                                      {item._stageLabel}
-                                    </span>
-                                    <span className="text-[11px] font-bold text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">
-                                      Duplikat SKU
-                                    </span>
-                                  </div>
-                                  <h3 className="text-sm font-bold text-slate-900 leading-snug break-words">
-                                    {resolveSku(item.sku)}
-                                  </h3>
-                                </div>
-
-                                <div className="flex items-center gap-1 shrink-0">
-                                  <button 
-                                    type="button"
-                                    onClick={() => openEditDupDashboard(item)}
-                                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-600 hover:text-blue-700 rounded-lg hover:bg-blue-50"
-                                    title="Edit / Revisi Pemetaan Duplikat"
-                                    aria-label={`Edit pemetaan duplikat ${item.shelfId}`}
-                                  >
-                                    <Edit3 className="w-4 h-4" aria-hidden="true" />
-                                  </button>
-                                  <button 
-                                    type="button"
-                                    onClick={() => setIsDeleting(item)} 
-                                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-600 hover:text-rose-700 rounded-lg hover:bg-rose-50" 
-                                    title="Hapus Data"
-                                    aria-label={`Hapus pemetaan duplikat ${item.shelfId}`}
-                                  >
-                                    <Trash2 className="w-4 h-4" aria-hidden="true" />
-                                  </button>
-                                </div>
-                              </div>
-
-                              <div className="pt-2.5 border-t border-slate-100 mt-2.5 flex flex-wrap items-center justify-between text-xs text-slate-600 font-medium gap-1.5">
-                                <span className="font-mono text-[11px]">
-                                  {item.timestamp ? new Intl.DateTimeFormat('id-ID', { hour: 'numeric', minute: 'numeric', day: '2-digit', month: 'short' }).format(new Date(item.timestamp)) : '-'}
-                                </span>
+                        return (
+                          <div 
+                            key={`${item._stageTable}-${item.id}`} 
+                            className="p-4 hover:bg-slate-50 transition-colors space-y-2"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex-1 min-w-0 space-y-1.5">
                                 <div className="flex items-center gap-2 flex-wrap">
-                                  {lastEdit && (
-                                    <span className="inline-flex items-center gap-1 text-[11px] text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 font-mono" title={`Sebelumnya diinput oleh: ${lastEdit.previous_user}`}>
-                                      <History className="w-3 h-3" aria-hidden="true" />
-                                      <span>Diedit: {lastEdit.edited_by}</span>
-                                    </span>
-                                  )}
-                                  <span className="truncate max-w-[160px] font-mono text-[11px] text-slate-700 font-semibold">
-                                    {item.userEmail}
+                                  <span className="font-mono tabular-nums bg-slate-100 text-slate-900 font-medium text-xs px-2.5 py-0.5 rounded-md border border-slate-200">
+                                    {item.shelfId}
+                                  </span>
+                                  <span className="text-xs text-slate-600">
+                                    {item._stageLabel}
                                   </span>
                                 </div>
+                                <h3 className="text-sm font-medium text-slate-900 leading-snug break-words">
+                                  {resolveSku(item.sku)}
+                                </h3>
                               </div>
-                            </motion.div>
-                          );
-                        })}
-                      </AnimatePresence>
+
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button 
+                                  type="button"
+                                  onClick={() => openEditDupDashboard(item)}
+                                  className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-blue-700 rounded-lg hover:bg-slate-100"
+                                  title="Edit / Revisi Pemetaan Duplikat"
+                                  aria-label={`Edit pemetaan duplikat ${item.shelfId}`}
+                                >
+                                  <Edit3 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                                </button>
+                                <button 
+                                  type="button"
+                                  onClick={() => setIsDeleting(item)} 
+                                  className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-rose-700 rounded-lg hover:bg-rose-50" 
+                                  title="Hapus Data"
+                                  aria-label={`Hapus pemetaan duplikat ${item.shelfId}`}
+                                >
+                                  <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between text-xs text-slate-500 gap-1.5">
+                              <span className="font-mono tabular-nums">
+                                {item.timestamp ? new Intl.DateTimeFormat('id-ID', { hour: 'numeric', minute: 'numeric', day: '2-digit', month: 'short' }).format(new Date(item.timestamp)) : '-'}
+                              </span>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                {lastEdit && (
+                                  <span className="inline-flex items-center gap-1 text-xs text-emerald-700 font-medium" title={`Sebelumnya diinput oleh: ${lastEdit.previous_user}`}>
+                                    <History className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+                                    <span>Diedit: {lastEdit.edited_by}</span>
+                                  </span>
+                                )}
+                                <span className="truncate max-w-[180px] font-mono text-slate-700">
+                                  {item.userEmail}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
 
                     {filteredDuplicateDashboard.length > 100 && (
-                      <p className="text-center text-xs text-slate-500 font-medium py-3 bg-slate-50 rounded-xl border border-slate-200">
-                        Menampilkan 100 dari {filteredDuplicateDashboard.length} data duplikat. Gunakan kolom pencarian untuk mempersempit.
+                      <p className="text-center text-xs text-slate-600 font-medium py-3 bg-white rounded-xl border border-slate-200 tabular-nums">
+                        Menampilkan 100 dari {filteredDuplicateDashboard.length} data duplikat
                       </p>
                     )}
                   </div>
@@ -3114,22 +3123,22 @@ export default function App() {
               ) : dashboardView === 'print_sku' ? (
                 <div className="space-y-4">
                   {/* Sub-Tab Navigation & Action Toolbar */}
-                  <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-xs space-y-3 no-print">
+                  <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3 no-print">
                     <div className="flex flex-col gap-3">
                       {/* Sub-Tab: Antrean vs Pilih dari Tahap vs Riwayat */}
-                      <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl overflow-x-auto no-scrollbar">
+                      <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto no-scrollbar">
                         <button
                           type="button"
                           onClick={() => setPrintSubTab('queue')}
-                          className={`min-h-[40px] shrink-0 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 ${
+                          className={`min-h-[40px] shrink-0 px-3 py-2 rounded-md text-xs font-medium transition-colors flex items-center gap-2 ${
                             printSubTab === 'queue'
-                              ? 'bg-white text-blue-700 shadow-xs'
+                              ? 'bg-white text-slate-900 border border-slate-200 font-semibold'
                               : 'text-slate-600 hover:text-slate-900'
                           }`}
                         >
-                          <List className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Daftar Siap Cetak</span>
-                          <span className={`px-1.5 py-0.5 rounded text-[11px] font-mono ${printSubTab === 'queue' ? 'bg-blue-100 text-blue-800 font-bold' : 'bg-slate-200 text-slate-700'}`}>
+                          <List className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
+                          <span>Daftar siap cetak</span>
+                          <span className="font-mono tabular-nums text-xs text-slate-500">
                             {printQueue.length}
                           </span>
                         </button>
@@ -3137,16 +3146,16 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setPrintSubTab('picker')}
-                          className={`min-h-[40px] shrink-0 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 ${
+                          className={`min-h-[40px] shrink-0 px-3 py-2 rounded-md text-xs font-medium transition-colors flex items-center gap-2 ${
                             printSubTab === 'picker'
-                              ? 'bg-white text-blue-700 shadow-xs'
+                              ? 'bg-white text-slate-900 border border-slate-200 font-semibold'
                               : 'text-slate-600 hover:text-slate-900'
                           }`}
                         >
-                          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Pilih dari Data Tahap 1 - 5</span>
+                          <Plus className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
+                          <span>Pilih dari Tahap 1-5</span>
                           {pickerSelectedIds.size > 0 && (
-                            <span className="px-1.5 py-0.5 rounded text-[11px] font-mono bg-amber-100 text-amber-900 font-bold">
+                            <span className="px-1.5 py-0.5 rounded text-xs font-mono tabular-nums bg-blue-50 text-blue-700 font-medium">
                               {pickerSelectedIds.size} dipilih
                             </span>
                           )}
@@ -3155,15 +3164,15 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setPrintSubTab('history')}
-                          className={`min-h-[40px] shrink-0 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 ${
+                          className={`min-h-[40px] shrink-0 px-3 py-2 rounded-md text-xs font-medium transition-colors flex items-center gap-2 ${
                             printSubTab === 'history'
-                              ? 'bg-white text-blue-700 shadow-xs'
+                              ? 'bg-white text-slate-900 border border-slate-200 font-semibold'
                               : 'text-slate-600 hover:text-slate-900'
                           }`}
                         >
-                          <History className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Riwayat Sesi Cetak</span>
-                          <span className={`px-1.5 py-0.5 rounded text-[11px] font-mono ${printSubTab === 'history' ? 'bg-blue-100 text-blue-800 font-bold' : 'bg-slate-200 text-slate-700'}`}>
+                          <History className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
+                          <span>Riwayat sesi cetak</span>
+                          <span className="font-mono tabular-nums text-xs text-slate-500">
                             {printHistory.length}
                           </span>
                         </button>
@@ -3175,69 +3184,69 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => setPrintSubTab('picker')}
-                            className="col-span-2 sm:col-span-1 min-h-[44px] px-3.5 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            className="col-span-2 sm:col-span-1 min-h-[44px] px-4 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
                           >
-                            <Plus className="w-4 h-4" aria-hidden="true" />
-                            <span>Pilih dari Tahap 1 - 5</span>
+                            <Plus className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                            <span>Pilih dari Tahap 1-5</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => setShowAddPrintModal(true)}
-                            className="min-h-[44px] px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            className="min-h-[44px] px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
                             title="Input / tempel daftar SKU manual"
                           >
-                            <FileText className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
-                            <span>Input Manual</span>
+                            <FileText className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
+                            <span>Input manual</span>
                           </button>
                           <button
                             type="button"
                             onClick={handleCopyAllPrintText}
                             disabled={filteredPrintQueue.length === 0}
-                            className="min-h-[44px] px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 cursor-pointer"
+                            className="min-h-[44px] px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-40 cursor-pointer"
                             title="Salin seluruh data dari semua pagination ke clipboard"
                           >
-                            <Copy className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
-                            <span>Salin Semua</span>
+                            <Copy className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
+                            <span>Salin semua</span>
                           </button>
                           <button
                             type="button"
                             onClick={handleExportPrintQueue}
                             disabled={filteredPrintQueue.length === 0}
-                            className="min-h-[44px] px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 cursor-pointer"
+                            className="min-h-[44px] px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-40 cursor-pointer"
                             title="Ekspor seluruh data antrean ke Excel"
                           >
-                            <Download className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+                            <Download className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
                             <span>Ekspor Excel</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => window.print()}
                             disabled={filteredPrintQueue.length === 0}
-                            className="min-h-[44px] px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 cursor-pointer"
+                            className="min-h-[44px] px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-40 cursor-pointer"
                             title="Cetak langsung (layout 2 kolom)"
                           >
-                            <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+                            <Printer className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                             <span>Cetak</span>
                           </button>
                           <a
                             href="https://rad-lokum-ced507.netlify.app/"
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="min-h-[44px] px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            className="min-h-[44px] px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
                             title="Buka https://rad-lokum-ced507.netlify.app/ di tab baru"
                           >
-                            <ExternalLink className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
-                            <span>Link Cetak</span>
+                            <ExternalLink className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
+                            <span>Link cetak</span>
                           </a>
                           <button
                             type="button"
                             onClick={() => setShowResetConfirmModal(true)}
                             disabled={printQueue.length === 0}
-                            className="col-span-2 sm:col-span-1 min-h-[44px] px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 cursor-pointer"
+                            className="col-span-2 sm:col-span-1 min-h-[44px] px-3 py-2 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-40 cursor-pointer"
                             title="Bersihkan antrean dan arsipkan ke Riwayat Cetak"
                           >
-                            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Reset Antrean</span>
+                            <RotateCcw className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                            <span>Reset antrean</span>
                           </button>
                         </div>
                       )}
@@ -3249,17 +3258,17 @@ export default function App() {
                             type="button"
                             onClick={handleAddSelectedFromPicker}
                             disabled={pickerSelectedIds.size === 0}
-                            className="min-h-[44px] px-4 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 cursor-pointer"
+                            className="min-h-[44px] px-4 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-40 cursor-pointer"
                           >
-                            <Plus className="w-4 h-4" aria-hidden="true" />
-                            <span>Masukkan {pickerSelectedIds.size > 0 ? `${pickerSelectedIds.size} SKU Terpilih` : 'SKU'} ke Antrean Cetak</span>
+                            <Plus className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                            <span>Masukkan {pickerSelectedIds.size > 0 ? `${pickerSelectedIds.size} SKU terpilih` : 'SKU'} ke antrean</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => setPrintSubTab('queue')}
-                            className="min-h-[44px] px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                            className="min-h-[44px] px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-medium flex items-center justify-center gap-2 cursor-pointer"
                           >
-                            <span>Kembali ke Antrean ({printQueue.length})</span>
+                            <span>Kembali ke antrean ({printQueue.length})</span>
                           </button>
                         </div>
                       )}
@@ -3269,87 +3278,83 @@ export default function App() {
                   {/* SUB-TAB 1: DAFTAR SIAP CETAK (ANTREAN AKTIF) */}
                   {printSubTab === 'queue' && (
                     filteredPrintQueue.length === 0 ? (
-                      <div className="bg-white rounded-xl p-10 text-center border border-dashed border-slate-300 space-y-3">
-                        <Printer className="w-10 h-10 text-slate-300 mx-auto" />
+                      <div className="bg-white rounded-xl p-8 sm:p-10 text-center border border-slate-200 space-y-3">
+                        <Printer className="w-8 h-8 text-slate-400 mx-auto" strokeWidth={1.5} aria-hidden="true" />
                         <div>
-                          <p className="text-slate-800 text-sm font-bold">Antrean Cetak Kosong</p>
-                          <p className="text-slate-500 text-xs font-medium mt-1">
-                            {searchQuery ? 'Tidak ada SKU dalam antrean yang sesuai pencarian.' : 'Pilih satu-per-satu dari data yang sudah di-input sebelumnya pada Tahap 1, 2, dst., atau input manual list SKU untuk dicetak.'}
+                          <p className="text-slate-900 text-sm font-medium">Antrean cetak kosong</p>
+                          <p className="text-slate-500 text-xs mt-1 max-w-md mx-auto">
+                            {searchQuery ? 'Tidak ada SKU dalam antrean yang sesuai pencarian' : 'Pilih dari data Tahap 1-5 atau tempel daftar SKU secara manual'}
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                           <button
                             type="button"
                             onClick={() => setPrintSubTab('picker')}
-                            className="min-h-[42px] px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-xs hover:bg-blue-700 cursor-pointer"
+                            className="min-h-[44px] px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-medium inline-flex items-center gap-2 hover:bg-blue-700 transition-colors cursor-pointer"
                           >
-                            <Plus className="w-4 h-4" />
-                            <span>Pilih SKU dari Data Tahap 1 - 5 ({inventory.length} Tersedia)</span>
+                            <Plus className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                            <span>Pilih dari Tahap 1-5 ({inventory.length})</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => setShowAddPrintModal(true)}
-                            className="min-h-[42px] px-4 py-2 bg-white text-slate-700 border border-slate-300 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs hover:bg-slate-50 cursor-pointer"
+                            className="min-h-[44px] px-4 py-2 bg-white text-slate-700 border border-slate-200 rounded-lg text-xs font-medium inline-flex items-center gap-2 hover:bg-slate-50 transition-colors cursor-pointer"
                           >
-                            <FileText className="w-4 h-4 text-slate-500" />
-                            <span>Input Manual / Tempel List</span>
+                            <FileText className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
+                            <span>Input manual</span>
                           </button>
                         </div>
                       </div>
                     ) : (
                       <div className="space-y-3 print-area">
                         {/* Header Banner info */}
-                        <div className="bg-blue-50 border border-blue-200/80 rounded-xl p-3 flex flex-wrap items-center justify-between text-xs gap-2 no-print">
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-blue-900">
-                              Menampilkan <strong className="font-mono font-bold text-blue-950">{pagedPrintQueue.length}</strong> dari <strong className="font-mono font-bold text-blue-950">{filteredPrintQueue.length}</strong> SKU siap dicetak.
-                            </span>
-                            <span className="text-[11px] font-bold text-blue-800 bg-blue-100/90 border border-blue-200 px-2 py-0.5 rounded">
-                              Antrean Aktif
-                            </span>
-                          </div>
-                          <span className="text-[11px] font-bold text-blue-800 bg-blue-100/80 border border-blue-200 px-2 py-0.5 rounded">
-                            Tampilan Desktop: Tabel 2 Kolom (Kiri & Kanan)
+                        <div className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between text-xs gap-2 no-print">
+                          <span className="text-slate-600 tabular-nums">
+                            Menampilkan <strong className="font-mono font-semibold text-slate-900">{pagedPrintQueue.length}</strong> dari <strong className="font-mono font-semibold text-slate-900">{filteredPrintQueue.length}</strong> SKU siap cetak
+                          </span>
+                          <span className="text-xs font-medium text-blue-700">
+                            Antrean aktif
                           </span>
                         </div>
 
                         {/* DESKTOP VIEW: TABEL 2 KOLOM (KIRI & KANAN) */}
-                        <div className="hidden md:grid md:grid-cols-2 gap-3.5 lg:gap-4 print-grid">
+                        <div className="hidden md:grid md:grid-cols-2 gap-4 print-grid">
                           {/* Tabel Kolom Kiri */}
-                          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+                          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
                             <table className="w-full text-left text-sm border-collapse">
                               <thead>
-                                <tr className="bg-slate-100/90 border-b border-slate-200 text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                                <tr className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-600">
                                   <th className="px-3 py-2.5 w-12 text-center">No</th>
-                                  <th className="px-3 py-2.5 w-1/3">1. Koordinat Rak</th>
-                                  <th className="px-3 py-2.5">2. SKU</th>
-                                  <th className="px-2 py-2.5 w-10 text-center no-print">Aksi</th>
+                                  <th className="px-3 py-2.5 w-1/3">Koordinat rak</th>
+                                  <th className="px-3 py-2.5">SKU</th>
+                                  <th className="px-2 py-2.5 w-12 text-center no-print">Aksi</th>
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-slate-100 text-xs">
                                 {leftColumnQueue.map((item, idx) => {
                                   const realIdx = (safePrintPage - 1) * printPageSize + idx + 1;
                                   return (
-                                    <tr key={item.id} className="hover:bg-blue-50/30 transition-colors">
-                                      <td className="px-3 py-2.5 text-center font-mono font-bold text-slate-400">
+                                    <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                                      <td className="px-3 py-2.5 text-center font-mono tabular-nums text-slate-500">
                                         {realIdx}
                                       </td>
                                       <td className="px-3 py-2.5 align-middle">
-                                        <span className="font-mono font-bold text-xs bg-blue-50 text-blue-800 border border-blue-200 px-2 py-0.5 rounded inline-block">
+                                        <span className="font-mono tabular-nums font-medium text-xs bg-slate-100 text-slate-900 border border-slate-200 px-2 py-0.5 rounded-md inline-block">
                                           {item.shelf_id || '-'}
                                         </span>
                                       </td>
-                                      <td className="px-3 py-2.5 align-middle font-bold text-slate-900 break-words">
+                                      <td className="px-3 py-2.5 align-middle font-medium text-slate-900 break-words">
                                         {item.sku}
                                       </td>
-                                      <td className="px-2 py-2.5 text-center align-middle no-print">
+                                      <td className="px-2 py-2 text-center align-middle no-print">
                                         <button
                                           type="button"
                                           onClick={() => handleDeletePrintQueueItem(item.id)}
-                                          className="w-7 h-7 inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                          className="w-8 h-8 inline-flex items-center justify-center text-slate-400 hover:text-rose-700 hover:bg-rose-50 rounded-md transition-colors cursor-pointer"
                                           title="Hapus dari antrean cetak"
+                                          aria-label={`Hapus ${item.sku} dari antrean cetak`}
                                         >
-                                          <Trash2 className="w-3.5 h-3.5" />
+                                          <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                                         </button>
                                       </td>
                                     </tr>
@@ -3360,40 +3365,41 @@ export default function App() {
                           </div>
 
                           {/* Tabel Kolom Kanan */}
-                          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+                          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
                             <table className="w-full text-left text-sm border-collapse">
                               <thead>
-                                <tr className="bg-slate-100/90 border-b border-slate-200 text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                                <tr className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-600">
                                   <th className="px-3 py-2.5 w-12 text-center">No</th>
-                                  <th className="px-3 py-2.5 w-1/3">1. Koordinat Rak</th>
-                                  <th className="px-3 py-2.5">2. SKU</th>
-                                  <th className="px-2 py-2.5 w-10 text-center no-print">Aksi</th>
+                                  <th className="px-3 py-2.5 w-1/3">Koordinat rak</th>
+                                  <th className="px-3 py-2.5">SKU</th>
+                                  <th className="px-2 py-2.5 w-12 text-center no-print">Aksi</th>
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-slate-100 text-xs">
                                 {rightColumnQueue.map((item, idx) => {
                                   const realIdx = (safePrintPage - 1) * printPageSize + leftColumnQueue.length + idx + 1;
                                   return (
-                                    <tr key={item.id} className="hover:bg-blue-50/30 transition-colors">
-                                      <td className="px-3 py-2.5 text-center font-mono font-bold text-slate-400">
+                                    <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                                      <td className="px-3 py-2.5 text-center font-mono tabular-nums text-slate-500">
                                         {realIdx}
                                       </td>
                                       <td className="px-3 py-2.5 align-middle">
-                                        <span className="font-mono font-bold text-xs bg-blue-50 text-blue-800 border border-blue-200 px-2 py-0.5 rounded inline-block">
+                                        <span className="font-mono tabular-nums font-medium text-xs bg-slate-100 text-slate-900 border border-slate-200 px-2 py-0.5 rounded-md inline-block">
                                           {item.shelf_id || '-'}
                                         </span>
                                       </td>
-                                      <td className="px-3 py-2.5 align-middle font-bold text-slate-900 break-words">
+                                      <td className="px-3 py-2.5 align-middle font-medium text-slate-900 break-words">
                                         {item.sku}
                                       </td>
-                                      <td className="px-2 py-2.5 text-center align-middle no-print">
+                                      <td className="px-2 py-2 text-center align-middle no-print">
                                         <button
                                           type="button"
                                           onClick={() => handleDeletePrintQueueItem(item.id)}
-                                          className="w-7 h-7 inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                          className="w-8 h-8 inline-flex items-center justify-center text-slate-400 hover:text-rose-700 hover:bg-rose-50 rounded-md transition-colors cursor-pointer"
                                           title="Hapus dari antrean cetak"
+                                          aria-label={`Hapus ${item.sku} dari antrean cetak`}
                                         >
-                                          <Trash2 className="w-3.5 h-3.5" />
+                                          <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                                         </button>
                                       </td>
                                     </tr>
@@ -3405,14 +3411,14 @@ export default function App() {
                         </div>
 
                         {/* MOBILE VIEW: TABEL 1 KOLOM BERSIH */}
-                        <div className="md:hidden bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden no-print">
+                        <div className="md:hidden bg-white rounded-xl border border-slate-200 overflow-hidden no-print">
                           <table className="w-full text-left text-xs">
                             <thead>
-                              <tr className="bg-slate-100 border-b border-slate-200 font-bold text-slate-700 uppercase">
-                                <th className="px-2.5 py-2.5 w-9 text-center">No</th>
-                                <th className="px-2.5 py-2.5 w-24">Rak</th>
-                                <th className="px-2.5 py-2.5">SKU</th>
-                                <th className="px-1.5 py-2.5 w-11 text-center"><span className="sr-only">Aksi</span></th>
+                              <tr className="bg-slate-50 border-b border-slate-200 font-medium text-slate-600">
+                                <th className="px-3 py-2.5 w-10 text-center">No</th>
+                                <th className="px-3 py-2.5 w-24">Rak</th>
+                                <th className="px-3 py-2.5">SKU</th>
+                                <th className="px-2 py-2.5 w-11 text-center"><span className="sr-only">Aksi</span></th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
@@ -3420,25 +3426,25 @@ export default function App() {
                                 const realIdx = (safePrintPage - 1) * printPageSize + idx + 1;
                                 return (
                                   <tr key={item.id} className="hover:bg-slate-50">
-                                    <td className="px-2.5 py-2.5 text-center font-mono font-bold text-slate-600 align-middle">
+                                    <td className="px-3 py-2.5 text-center font-mono tabular-nums text-slate-500 align-middle">
                                       {realIdx}
                                     </td>
-                                    <td className="px-2.5 py-2.5 align-middle">
-                                      <span className="font-mono font-bold text-[11px] bg-blue-50 text-blue-800 border border-blue-200 px-2 py-0.5 rounded inline-block">
+                                    <td className="px-3 py-2.5 align-middle">
+                                      <span className="font-mono tabular-nums font-medium text-xs bg-slate-100 text-slate-900 border border-slate-200 px-2 py-0.5 rounded-md inline-block">
                                         {item.shelf_id || '-'}
                                       </span>
                                     </td>
-                                    <td className="px-2.5 py-2.5 align-middle font-bold text-slate-900 break-words">
+                                    <td className="px-3 py-2.5 align-middle font-medium text-slate-900 break-words">
                                       {item.sku}
                                     </td>
-                                    <td className="px-1.5 py-1.5 text-center align-middle">
+                                    <td className="px-1 py-1.5 text-center align-middle">
                                       <button
                                         type="button"
                                         onClick={() => handleDeletePrintQueueItem(item.id)}
                                         aria-label={`Hapus ${item.sku} dari antrean cetak`}
-                                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer"
                                       >
-                                        <Trash2 className="w-4 h-4" aria-hidden="true" />
+                                        <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                                       </button>
                                     </td>
                                   </tr>
@@ -3452,7 +3458,7 @@ export default function App() {
                         {filteredPrintQueue.length > 50 && (
                           <div className="bg-white p-3 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs no-print">
                             <div className="flex flex-wrap items-center gap-2 text-slate-600">
-                              <span>Tampilkan:</span>
+                              <span>Tampilkan</span>
                               <select
                                 aria-label="Jumlah data per halaman"
                                 value={printPageSize}
@@ -3460,25 +3466,25 @@ export default function App() {
                                   setPrintPageSize(Number(e.target.value));
                                   setPrintPage(1);
                                 }}
-                                className="min-h-[44px] border border-slate-300 rounded-lg px-2.5 py-1 text-xs bg-white font-semibold text-slate-800"
+                                className="min-h-[44px] border border-slate-200 rounded-lg px-2.5 py-1 text-xs bg-white font-medium text-slate-800"
                               >
                                 <option value={50}>50 per hal</option>
                                 <option value={100}>100 per hal</option>
                                 <option value={200}>200 per hal</option>
                                 <option value={99999}>Tampilkan Semua ({filteredPrintQueue.length})</option>
                               </select>
-                              <span className="text-slate-400 hidden sm:inline">|</span>
-                              <span>
-                                Hal <strong className="text-slate-900 font-bold">{safePrintPage}</strong> / <strong className="text-slate-900 font-bold">{totalPrintPages}</strong> ({filteredPrintQueue.length} SKU)
+                              <span className="text-slate-300 hidden sm:inline">|</span>
+                              <span className="tabular-nums">
+                                Hal <span className="text-slate-900 font-semibold">{safePrintPage}</span> / <span className="text-slate-900 font-semibold">{totalPrintPages}</span> ({filteredPrintQueue.length} SKU)
                               </span>
                             </div>
 
-                            <div className="flex items-center justify-center sm:justify-end gap-1.5">
+                            <div className="flex items-center justify-center sm:justify-end gap-2 tabular-nums">
                               <button
                                 type="button"
                                 disabled={safePrintPage <= 1}
                                 onClick={() => setPrintPage(1)}
-                                className="min-w-[44px] min-h-[44px] px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 font-bold text-xs cursor-pointer"
+                                className="min-w-[44px] min-h-[44px] px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
                                 title="Halaman pertama"
                                 aria-label="Halaman pertama"
                               >
@@ -3488,19 +3494,19 @@ export default function App() {
                                 type="button"
                                 disabled={safePrintPage <= 1}
                                 onClick={() => setPrintPage(p => Math.max(1, p - 1))}
-                                className="min-h-[44px] px-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 font-bold text-xs cursor-pointer"
+                                className="min-h-[44px] px-3 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
                                 title="Halaman sebelumnya"
                               >
                                 ‹ Prev
                               </button>
-                              <span className="px-2.5 font-mono font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-md py-1.5">
+                              <span className="px-2.5 py-1.5 font-mono font-medium text-slate-800 bg-slate-100 rounded-md tabular-nums">
                                 {safePrintPage} / {totalPrintPages}
                               </span>
                               <button
                                 type="button"
                                 disabled={safePrintPage >= totalPrintPages}
                                 onClick={() => setPrintPage(p => Math.min(totalPrintPages, p + 1))}
-                                className="min-h-[44px] px-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 font-bold text-xs cursor-pointer"
+                                className="min-h-[44px] px-3 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
                                 title="Halaman selanjutnya"
                               >
                                 Next ›
@@ -3509,7 +3515,7 @@ export default function App() {
                                 type="button"
                                 disabled={safePrintPage >= totalPrintPages}
                                 onClick={() => setPrintPage(totalPrintPages)}
-                                className="min-w-[44px] min-h-[44px] px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 font-bold text-xs cursor-pointer"
+                                className="min-w-[44px] min-h-[44px] px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
                                 title="Halaman terakhir"
                                 aria-label="Halaman terakhir"
                               >
@@ -3526,19 +3532,19 @@ export default function App() {
                   {printSubTab === 'picker' && (
                     <div className="space-y-3">
                       {/* Filter Tahap & Live Search Bar */}
-                      <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+                      <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          {/* Tahap Selector Pills */}
-                          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
+                          {/* Tahap Selector */}
+                          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg">
                             <button
                               type="button"
                               onClick={() => { setPickerStage('inventory'); setPickerPage(1); }}
-                              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                                pickerStage === 'inventory' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                              className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${
+                                pickerStage === 'inventory' ? 'bg-white text-slate-900 font-semibold border border-slate-200' : 'text-slate-600 hover:text-slate-900'
                               }`}
                             >
                               <span>Tahap 1</span>
-                              <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${pickerStage === 'inventory' ? 'bg-blue-100 text-blue-800 font-bold' : 'bg-slate-200 text-slate-700'}`}>
+                              <span className={`font-mono text-xs tabular-nums ${pickerStage === 'inventory' ? 'text-blue-600' : 'text-slate-500'}`}>
                                 {inventory.length}
                               </span>
                             </button>
@@ -3547,12 +3553,12 @@ export default function App() {
                               <button
                                 type="button"
                                 onClick={() => { setPickerStage('inventory2'); setPickerPage(1); }}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                                  pickerStage === 'inventory2' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                                className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${
+                                  pickerStage === 'inventory2' ? 'bg-white text-slate-900 font-semibold border border-slate-200' : 'text-slate-600 hover:text-slate-900'
                                 }`}
                               >
                                 <span>Tahap 2</span>
-                                <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${pickerStage === 'inventory2' ? 'bg-blue-100 text-blue-800 font-bold' : 'bg-slate-200 text-slate-700'}`}>
+                                <span className={`font-mono text-xs tabular-nums ${pickerStage === 'inventory2' ? 'text-blue-600' : 'text-slate-500'}`}>
                                   {inventory2.length}
                                 </span>
                               </button>
@@ -3562,12 +3568,12 @@ export default function App() {
                               <button
                                 type="button"
                                 onClick={() => { setPickerStage('inventory3'); setPickerPage(1); }}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                                  pickerStage === 'inventory3' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                                className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${
+                                  pickerStage === 'inventory3' ? 'bg-white text-slate-900 font-semibold border border-slate-200' : 'text-slate-600 hover:text-slate-900'
                                 }`}
                               >
                                 <span>Tahap 3</span>
-                                <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${pickerStage === 'inventory3' ? 'bg-blue-100 text-blue-800 font-bold' : 'bg-slate-200 text-slate-700'}`}>
+                                <span className={`font-mono text-xs tabular-nums ${pickerStage === 'inventory3' ? 'text-blue-600' : 'text-slate-500'}`}>
                                   {inventory3.length}
                                 </span>
                               </button>
@@ -3577,12 +3583,12 @@ export default function App() {
                               <button
                                 type="button"
                                 onClick={() => { setPickerStage('inventory4'); setPickerPage(1); }}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                                  pickerStage === 'inventory4' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                                className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${
+                                  pickerStage === 'inventory4' ? 'bg-white text-slate-900 font-semibold border border-slate-200' : 'text-slate-600 hover:text-slate-900'
                                 }`}
                               >
                                 <span>Tahap 4</span>
-                                <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${pickerStage === 'inventory4' ? 'bg-blue-100 text-blue-800 font-bold' : 'bg-slate-200 text-slate-700'}`}>
+                                <span className={`font-mono text-xs tabular-nums ${pickerStage === 'inventory4' ? 'text-blue-600' : 'text-slate-500'}`}>
                                   {inventory4.length}
                                 </span>
                               </button>
@@ -3592,12 +3598,12 @@ export default function App() {
                               <button
                                 type="button"
                                 onClick={() => { setPickerStage('inventory5'); setPickerPage(1); }}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                                  pickerStage === 'inventory5' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                                className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${
+                                  pickerStage === 'inventory5' ? 'bg-white text-slate-900 font-semibold border border-slate-200' : 'text-slate-600 hover:text-slate-900'
                                 }`}
                               >
                                 <span>Tahap 5</span>
-                                <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${pickerStage === 'inventory5' ? 'bg-blue-100 text-blue-800 font-bold' : 'bg-slate-200 text-slate-700'}`}>
+                                <span className={`font-mono text-xs tabular-nums ${pickerStage === 'inventory5' ? 'text-blue-600' : 'text-slate-500'}`}>
                                   {inventory5.length}
                                 </span>
                               </button>
@@ -3606,12 +3612,12 @@ export default function App() {
                             <button
                               type="button"
                               onClick={() => { setPickerStage('all'); setPickerPage(1); }}
-                              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                                pickerStage === 'all' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                              className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${
+                                pickerStage === 'all' ? 'bg-white text-slate-900 font-semibold border border-slate-200' : 'text-slate-600 hover:text-slate-900'
                               }`}
                             >
                               <span>Semua Tahap</span>
-                              <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${pickerStage === 'all' ? 'bg-blue-100 text-blue-800 font-bold' : 'bg-slate-200 text-slate-700'}`}>
+                              <span className={`font-mono text-xs tabular-nums ${pickerStage === 'all' ? 'text-blue-600' : 'text-slate-500'}`}>
                                 {inventory.length + inventory2.length + inventory3.length + inventory4.length + inventory5.length}
                               </span>
                             </button>
@@ -3619,7 +3625,7 @@ export default function App() {
 
                           {/* Quick Live Search Bar */}
                           <div className="relative w-full sm:w-72 shrink-0">
-                            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} aria-hidden="true" />
                             <input
                               type="text"
                               aria-label="Cari SKU atau Rak untuk dicetak"
@@ -3628,29 +3634,29 @@ export default function App() {
                                 setPickerSearch(e.target.value);
                                 setPickerPage(1);
                               }}
-                              placeholder="Cari SKU atau Rak..."
-                              className="w-full min-h-[44px] pl-9 pr-10 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
+                              placeholder="Cari SKU atau kode rak"
+                              className="w-full min-h-[44px] pl-9 pr-10 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-colors"
                             />
                             {pickerSearch && (
                               <button
                                 type="button"
                                 aria-label="Hapus pencarian picker"
                                 onClick={() => { setPickerSearch(''); setPickerPage(1); }}
-                                className="min-w-[40px] min-h-[40px] flex items-center justify-center absolute right-1 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
+                                className="min-w-[40px] min-h-[40px] flex items-center justify-center absolute right-1 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 cursor-pointer"
                               >
-                                <X className="w-4 h-4" aria-hidden="true" />
+                                <X className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                               </button>
                             )}
                           </div>
                         </div>
 
                         {/* Selection status and bulk action */}
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs">
                           <div className="flex flex-wrap items-center gap-2">
                             <button
                               type="button"
                               onClick={handleSelectAllCurrentPickerPage}
-                              className="min-h-[40px] px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg text-xs cursor-pointer"
+                              className="min-h-[44px] px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg text-xs transition-colors cursor-pointer"
                             >
                               {pagedPickerItems.every(i => pickerSelectedIds.has(i.id)) ? 'Batal Pilih Halaman Ini' : 'Pilih Semua Halaman Ini'}
                             </button>
@@ -3658,13 +3664,13 @@ export default function App() {
                               <button
                                 type="button"
                                 onClick={() => setPickerSelectedIds(new Set())}
-                                className="min-h-[40px] px-2.5 py-1.5 text-slate-600 hover:text-rose-700 text-xs font-semibold underline cursor-pointer"
+                                className="min-h-[44px] px-2.5 py-1.5 text-slate-600 hover:text-rose-700 text-xs font-medium underline cursor-pointer"
                               >
                                 Kosongkan Pilihan ({pickerSelectedIds.size})
                               </button>
                             )}
-                            <span className="text-slate-600">
-                              Ditemukan <strong className="text-slate-900 font-bold">{filteredPickerItems.length}</strong> data.
+                            <span className="text-slate-600 tabular-nums">
+                              Ditemukan <span className="text-slate-900 font-semibold">{filteredPickerItems.length}</span> data
                             </span>
                           </div>
 
@@ -3672,91 +3678,93 @@ export default function App() {
                             <button
                               type="button"
                               onClick={handleAddSelectedFromPicker}
-                              className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                              className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
                             >
-                              <Plus className="w-4 h-4" aria-hidden="true" />
+                              <Plus className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                               <span>Masukkan {pickerSelectedIds.size} SKU Terpilih ke Antrean Cetak</span>
                             </button>
                           )}
                         </div>
                       </div>
 
-                      {/* MOBILE VIEW: Daftar Kartu Picker (Tanpa Horizontal Overflow) */}
-                      <div className="md:hidden space-y-2.5">
+                      {/* MOBILE VIEW: Daftar Picker (Tanpa Horizontal Overflow) */}
+                      <div className="md:hidden">
                         {pagedPickerItems.length === 0 ? (
                           <div className="bg-white rounded-xl border border-dashed border-slate-300 p-8 text-center text-slate-600 text-xs font-medium">
-                            Tidak ada data yang sesuai pencarian "{pickerSearch}".
+                            Tidak ada data yang sesuai pencarian "{pickerSearch}"
                           </div>
                         ) : (
-                          pagedPickerItems.map((item, idx) => {
-                            const realIdx = (safePickerPage - 1) * pickerPageSize + idx + 1;
-                            const isChecked = pickerSelectedIds.has(item.id);
-                            const isAlreadyInQueue = printQueueSkuSet.has((item.sku || '').toLowerCase().trim());
+                          <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+                            {pagedPickerItems.map((item, idx) => {
+                              const realIdx = (safePickerPage - 1) * pickerPageSize + idx + 1;
+                              const isChecked = pickerSelectedIds.has(item.id);
+                              const isAlreadyInQueue = printQueueSkuSet.has((item.sku || '').toLowerCase().trim());
 
-                            return (
-                              <div
-                                key={item.id}
-                                className={`rounded-xl border p-3.5 transition-colors space-y-2.5 ${
-                                  isChecked
-                                    ? 'bg-blue-50/70 border-blue-300'
-                                    : isAlreadyInQueue
-                                      ? 'bg-slate-50 border-slate-200'
-                                      : 'bg-white border-slate-200'
-                                }`}
-                              >
-                                <div className="flex items-start gap-2.5">
-                                  <label className="min-w-[44px] min-h-[44px] -ml-1.5 -mt-1.5 flex items-center justify-center shrink-0 cursor-pointer">
-                                    <input
-                                      type="checkbox"
-                                      aria-label={`Pilih ${item.sku}`}
-                                      checked={isChecked}
-                                      onChange={() => handleTogglePickerSelect(item.id)}
-                                      className="w-5 h-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                                    />
-                                  </label>
-                                  <div className="flex-1 min-w-0">
-                                    <div className="flex items-center gap-1.5 flex-wrap mb-1">
-                                      <span className="font-mono text-[11px] font-bold text-slate-500">#{realIdx}</span>
-                                      <span className="font-mono font-bold text-xs bg-blue-50 text-blue-800 border border-blue-200 px-2 py-0.5 rounded">
-                                        {item.shelf_id}
-                                      </span>
-                                      <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                                        {item.stage}
-                                      </span>
+                              return (
+                                <div
+                                  key={item.id}
+                                  className={`p-3 transition-colors space-y-2 ${
+                                    isChecked
+                                      ? 'bg-blue-50/70'
+                                      : isAlreadyInQueue
+                                        ? 'bg-slate-50/80'
+                                        : 'bg-white'
+                                  }`}
+                                >
+                                  <div className="flex items-start gap-2">
+                                    <label className="min-w-[44px] min-h-[44px] -ml-2 -mt-1.5 flex items-center justify-center shrink-0 cursor-pointer">
+                                      <input
+                                        type="checkbox"
+                                        aria-label={`Pilih ${item.sku}`}
+                                        checked={isChecked}
+                                        onChange={() => handleTogglePickerSelect(item.id)}
+                                        className="w-5 h-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                      />
+                                    </label>
+                                    <div className="flex-1 min-w-0">
+                                      <div className="flex items-center gap-2 flex-wrap mb-1">
+                                        <span className="font-mono text-xs text-slate-400 tabular-nums">#{realIdx}</span>
+                                        <span className="font-mono font-semibold text-xs bg-slate-100 text-slate-900 border border-slate-200 px-2 py-0.5 rounded-md tabular-nums">
+                                          {item.shelf_id}
+                                        </span>
+                                        <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-50 text-slate-600 border border-slate-200">
+                                          {item.stage}
+                                        </span>
+                                      </div>
+                                      <p className="text-sm font-semibold text-slate-900 break-words leading-snug">
+                                        {item.sku}
+                                      </p>
                                     </div>
-                                    <p className="text-sm font-bold text-slate-900 break-words leading-snug">
-                                      {item.sku}
-                                    </p>
+                                  </div>
+                                  <div className="flex justify-end pl-9">
+                                    {isAlreadyInQueue ? (
+                                      <span className="min-h-[36px] inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-lg">
+                                        <CheckCircle2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                                        <span>Sudah di Antrean</span>
+                                      </span>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleAddSingleFromPicker(item)}
+                                        className="w-full min-h-[44px] px-3 py-2 bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 font-medium text-xs rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                                      >
+                                        <Plus className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                                        <span>Pilih Cetak</span>
+                                      </button>
+                                    )}
                                   </div>
                                 </div>
-                                <div className="pt-2 border-t border-slate-100 flex justify-end">
-                                  {isAlreadyInQueue ? (
-                                    <span className="min-h-[36px] inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg">
-                                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                                      <span>Sudah di Antrean</span>
-                                    </span>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleAddSingleFromPicker(item)}
-                                      className="w-full min-h-[44px] px-3 py-2 bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                                    >
-                                      <Plus className="w-4 h-4" aria-hidden="true" />
-                                      <span>Pilih Cetak</span>
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })
+                              );
+                            })}
+                          </div>
                         )}
                       </div>
 
                       {/* DESKTOP VIEW: Tabel Data Tahap untuk Dipilih */}
-                      <div className="hidden md:block bg-white rounded-xl border border-slate-200 shadow-xs overflow-x-auto">
+                      <div className="hidden md:block bg-white rounded-xl border border-slate-200 overflow-x-auto">
                         <table className="w-full text-left text-xs border-collapse">
                           <thead>
-                            <tr className="bg-slate-100/90 border-b border-slate-200 font-bold text-slate-700 uppercase tracking-wider text-[11px]">
+                            <tr className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-600 text-xs">
                               <th className="px-3 py-2.5 w-10 text-center">
                                 <input
                                   type="checkbox"
@@ -3767,17 +3775,17 @@ export default function App() {
                                 />
                               </th>
                               <th className="px-3 py-2.5 w-12 text-center">No</th>
-                              <th className="px-3 py-2.5 w-36 sm:w-44">1. Koordinat Rak</th>
-                              <th className="px-3 py-2.5">2. SKU Terisi</th>
+                              <th className="px-3 py-2.5 w-36 sm:w-44">Koordinat Rak</th>
+                              <th className="px-3 py-2.5">SKU Terisi</th>
                               <th className="px-3 py-2.5 w-24">Tahap</th>
-                              <th className="px-3 py-2.5 w-36 text-center">Aksi / Pilih</th>
+                              <th className="px-3 py-2.5 w-36 text-center">Aksi</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
                             {pagedPickerItems.length === 0 ? (
                               <tr>
                                 <td colSpan={6} className="px-4 py-10 text-center text-slate-600 font-medium">
-                                  Tidak ada data yang sesuai pencarian "{pickerSearch}".
+                                  Tidak ada data yang sesuai pencarian "{pickerSearch}"
                                 </td>
                               </tr>
                             ) : (
@@ -3793,8 +3801,8 @@ export default function App() {
                                       isChecked
                                         ? 'bg-blue-50/70'
                                         : isAlreadyInQueue
-                                          ? 'bg-slate-50/60'
-                                          : 'hover:bg-blue-50/20'
+                                          ? 'bg-slate-50/70'
+                                          : 'hover:bg-slate-50/70'
                                     }`}
                                   >
                                     <td className="px-3 py-2.5 text-center">
@@ -3806,36 +3814,36 @@ export default function App() {
                                         className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                                       />
                                     </td>
-                                    <td className="px-3 py-2.5 text-center font-mono font-bold text-slate-500">
+                                    <td className="px-3 py-2.5 text-center font-mono text-slate-500 tabular-nums">
                                       {realIdx}
                                     </td>
                                     <td className="px-3 py-2.5 align-middle">
-                                      <span className="font-mono font-bold text-xs bg-blue-50 text-blue-800 border border-blue-200 px-2 py-0.5 rounded inline-block">
+                                      <span className="font-mono font-semibold text-xs bg-slate-100 text-slate-900 border border-slate-200 px-2 py-0.5 rounded-md inline-block tabular-nums">
                                         {item.shelf_id}
                                       </span>
                                     </td>
-                                    <td className="px-3 py-2.5 align-middle font-bold text-slate-900 break-words">
+                                    <td className="px-3 py-2.5 align-middle font-medium text-slate-900 break-words">
                                       {item.sku}
                                     </td>
                                     <td className="px-3 py-2.5 align-middle">
-                                      <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                                      <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-50 text-slate-600 border border-slate-200">
                                         {item.stage}
                                       </span>
                                     </td>
                                     <td className="px-3 py-2.5 text-center align-middle">
                                       {isAlreadyInQueue ? (
-                                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
-                                          <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
+                                          <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
                                           <span>Di Antrean</span>
                                         </span>
                                       ) : (
                                         <button
                                           type="button"
                                           onClick={() => handleAddSingleFromPicker(item)}
-                                          className="min-h-[36px] px-3 py-1 bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 hover:border-blue-400 font-bold text-[11px] rounded-lg transition-colors flex items-center justify-center gap-1 mx-auto cursor-pointer"
+                                          className="min-h-[36px] px-3 py-1 bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 hover:border-blue-300 font-medium text-xs rounded-lg transition-colors flex items-center justify-center gap-1.5 mx-auto cursor-pointer"
                                           title="Tambahkan SKU ini ke antrean cetak"
                                         >
-                                          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                                          <Plus className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
                                           <span>Pilih Cetak</span>
                                         </button>
                                       )}
@@ -3852,7 +3860,7 @@ export default function App() {
                       {filteredPickerItems.length > pickerPageSize && (
                         <div className="bg-white p-3 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                           <div className="flex flex-wrap items-center gap-2 text-slate-600">
-                            <span>Tampilkan:</span>
+                            <span>Tampilkan</span>
                             <select
                               aria-label="Jumlah data picker per halaman"
                               value={pickerPageSize}
@@ -3860,25 +3868,25 @@ export default function App() {
                                 setPickerPageSize(Number(e.target.value));
                                 setPickerPage(1);
                               }}
-                              className="min-h-[44px] border border-slate-300 rounded-lg px-2.5 py-1 text-xs bg-white font-semibold text-slate-800"
+                              className="min-h-[44px] border border-slate-200 rounded-lg px-2.5 py-1 text-xs bg-white font-medium text-slate-800"
                             >
                               <option value={25}>25 per hal</option>
                               <option value={50}>50 per hal</option>
                               <option value={100}>100 per hal</option>
                             </select>
-                            <span className="text-slate-400 hidden sm:inline">|</span>
-                            <span>
-                              Hal <strong className="text-slate-900 font-bold">{safePickerPage}</strong> / <strong className="text-slate-900 font-bold">{totalPickerPages}</strong> ({filteredPickerItems.length} SKU)
+                            <span className="text-slate-300 hidden sm:inline">|</span>
+                            <span className="tabular-nums">
+                              Hal <span className="text-slate-900 font-semibold">{safePickerPage}</span> / <span className="text-slate-900 font-semibold">{totalPickerPages}</span> ({filteredPickerItems.length} SKU)
                             </span>
                           </div>
 
-                          <div className="flex items-center justify-center sm:justify-end gap-1.5">
+                          <div className="flex items-center justify-center sm:justify-end gap-2 tabular-nums">
                             <button
                               type="button"
                               disabled={safePickerPage <= 1}
                               onClick={() => setPickerPage(1)}
                               aria-label="Halaman pertama"
-                              className="min-w-[44px] min-h-[44px] px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 font-bold text-xs cursor-pointer"
+                              className="min-w-[44px] min-h-[44px] px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
                             >
                               «
                             </button>
@@ -3886,18 +3894,18 @@ export default function App() {
                               type="button"
                               disabled={safePickerPage <= 1}
                               onClick={() => setPickerPage(p => Math.max(1, p - 1))}
-                              className="min-h-[44px] px-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 font-bold text-xs cursor-pointer"
+                              className="min-h-[44px] px-3 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
                             >
                               ‹ Prev
                             </button>
-                            <span className="px-2.5 font-mono font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-md py-1.5">
+                            <span className="px-2.5 py-1.5 font-mono font-medium text-slate-800 bg-slate-100 rounded-md tabular-nums">
                               {safePickerPage} / {totalPickerPages}
                             </span>
                             <button
                               type="button"
                               disabled={safePickerPage >= totalPickerPages}
                               onClick={() => setPickerPage(p => Math.min(totalPickerPages, p + 1))}
-                              className="min-h-[44px] px-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 font-bold text-xs cursor-pointer"
+                              className="min-h-[44px] px-3 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
                             >
                               Next ›
                             </button>
@@ -3906,7 +3914,7 @@ export default function App() {
                               disabled={safePickerPage >= totalPickerPages}
                               onClick={() => setPickerPage(totalPickerPages)}
                               aria-label="Halaman terakhir"
-                              className="min-w-[44px] min-h-[44px] px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 font-bold text-xs cursor-pointer"
+                              className="min-w-[44px] min-h-[44px] px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
                             >
                               »
                             </button>
@@ -3918,43 +3926,43 @@ export default function App() {
                   {printSubTab === 'history' && (
                     printHistory.length === 0 ? (
                       <div className="bg-white rounded-xl p-10 text-center border border-dashed border-slate-300 space-y-2">
-                        <History className="w-10 h-10 text-slate-300 mx-auto" />
-                        <p className="text-slate-800 text-sm font-bold">Belum Ada Riwayat Cetak</p>
-                        <p className="text-slate-500 text-xs font-medium">
-                          Setiap kali staf menekan tombol "Reset Antrean", seluruh list cetak akan otomatis tersimpan di sini lengkap dengan tanggal & timestamp.
+                        <History className="w-8 h-8 text-slate-400 mx-auto" strokeWidth={1.5} aria-hidden="true" />
+                        <p className="text-slate-900 text-sm font-semibold">Belum Ada Riwayat Cetak</p>
+                        <p className="text-slate-500 text-xs max-w-md mx-auto">
+                          Saat antrean direset, daftar cetak tersimpan otomatis lengkap dengan tanggal dan waktu cetak
                         </p>
                       </div>
                     ) : (
                       <div className="space-y-3">
-                        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <span className="font-semibold text-slate-700">
-                            Tersimpan <strong className="font-mono font-bold text-slate-900">{printHistory.length}</strong> sesi riwayat cetak sebelumnya.
+                        <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <span className="text-slate-700 tabular-nums">
+                            Tersimpan <span className="font-mono font-semibold text-slate-900">{printHistory.length}</span> sesi riwayat cetak
                           </span>
-                          <span className="text-[11px] text-slate-600">
-                            Aman untuk dipulihkan & dicetak ulang kapan saja
+                          <span className="text-xs text-slate-500">
+                            Dapat dipulihkan ke antrean aktif kapan saja
                           </span>
                         </div>
 
-                        <div className="grid grid-cols-1 gap-2.5">
+                        <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
                           {printHistory.map((session) => (
-                            <div 
-                              key={session.id} 
-                              className="bg-white p-4 rounded-xl border border-slate-200 hover:border-blue-300 shadow-2xs transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                            <div
+                              key={session.id}
+                              className="p-4 hover:bg-slate-50/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                             >
                               <div className="space-y-1 min-w-0">
                                 <div className="flex items-center gap-2 flex-wrap">
-                                  <h4 className="font-bold text-sm text-slate-900">{session.title}</h4>
-                                  <span className="font-mono text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200 px-2 py-0.5 rounded-md">
+                                  <h4 className="font-semibold text-sm text-slate-900">{session.title}</h4>
+                                  <span className="font-mono text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-md tabular-nums">
                                     {session.total_items} SKU
                                   </span>
                                 </div>
-                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 font-medium">
-                                  <span className="flex items-center gap-1 font-mono text-[11px]">
-                                    <Clock className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 tabular-nums">
+                                  <span className="flex items-center gap-1 font-mono">
+                                    <Clock className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.5} aria-hidden="true" />
                                     {new Date(session.created_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                                   </span>
                                   {session.created_by && (
-                                    <span className="truncate max-w-[200px] font-mono text-[11px] text-slate-600">
+                                    <span className="truncate max-w-[200px] font-mono text-slate-500">
                                       Oleh: {session.created_by}
                                     </span>
                                   )}
@@ -3965,17 +3973,17 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setPreviewHistorySession(session)}
-                                  className="min-h-[44px] px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition-colors cursor-pointer text-center"
+                                  className="min-h-[44px] px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium transition-colors cursor-pointer text-center"
                                 >
                                   Lihat Detail
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleRestoreHistoryToQueue(session)}
-                                  className="min-h-[44px] px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                                  className="min-h-[44px] px-3 py-2 bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                                   title="Muat ulang seluruh SKU dari sesi ini ke antrean aktif untuk dicetak ulang"
                                 >
-                                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
                                   <span>Print Ulang</span>
                                 </button>
                               </div>
@@ -3988,33 +3996,35 @@ export default function App() {
                 </div>
               ) : dashboardView === 'verifications' ? (
                 filteredVerifications.length === 0 ? (
-                  <div className="bg-white rounded-xl p-10 text-center border border-dashed border-slate-300">
-                    <ShieldCheck className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-                    <p className="text-slate-500 text-xs font-medium">Tidak ada riwayat verifikasi.</p>
+                  <div className="bg-white rounded-xl p-10 text-center border border-slate-200">
+                    <ShieldCheck className="w-8 h-8 text-slate-400 mx-auto mb-3" strokeWidth={1.5} aria-hidden="true" />
+                    <p className="text-slate-600 text-xs font-medium">Tidak ada riwayat verifikasi</p>
                   </div>
                 ) : (
-                  <div className="flex flex-col gap-3">
-                    <AnimatePresence mode="popLayout">
+                  <div className="space-y-3">
+                    <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
                       {filteredVerifications.slice(0, 50).map((item) => (
-                        <motion.div key={item.id} layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm relative">
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2 mb-1.5">
-                                <span className="font-mono bg-emerald-50 text-emerald-700 font-bold text-sm px-2.5 py-0.5 rounded border border-emerald-200">{item.shelf_id}</span>
-                              </div>
-                              <h3 className="text-sm font-semibold text-slate-900 leading-snug break-words">{resolveSku(item.sku)}</h3>
-                            </div>
+                        <div key={item.id} className="px-4 py-3 hover:bg-slate-50 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
+                            <span className="font-mono tabular-nums bg-emerald-50 text-emerald-800 font-medium text-xs px-2.5 py-1 rounded-md border border-emerald-200 w-fit sm:w-36 shrink-0">
+                              {item.shelf_id}
+                            </span>
+                            <h3 className="text-sm font-medium text-slate-900 leading-snug break-words min-w-0">
+                              {resolveSku(item.sku)}
+                            </h3>
                           </div>
-                          <div className="pt-2.5 border-t border-slate-100 mt-2.5 flex items-center justify-between text-xs text-slate-500 font-medium">
-                            <span className="font-mono text-[11px]">{item.scanned_at ? new Intl.DateTimeFormat('id-ID', { hour: 'numeric', minute: 'numeric', hour12: false, day: '2-digit', month: 'short' }).format(new Date(item.scanned_at)) : 'Baru saja'}</span>
-                            <span className="truncate max-w-[150px] font-mono text-[11px]">{item.user_email}</span>
+                          <div className="flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-500 shrink-0">
+                            <span className="font-mono tabular-nums">
+                              {item.scanned_at ? new Intl.DateTimeFormat('id-ID', { hour: 'numeric', minute: 'numeric', hour12: false, day: '2-digit', month: 'short' }).format(new Date(item.scanned_at)) : 'Baru saja'}
+                            </span>
+                            <span className="truncate max-w-[150px] font-mono">{item.user_email}</span>
                           </div>
-                        </motion.div>
+                        </div>
                       ))}
-                    </AnimatePresence>
+                    </div>
                     {filteredVerifications.length > 50 && (
-                      <p className="text-center text-xs text-slate-500 font-medium py-3 bg-slate-50 rounded-xl border border-slate-200">
-                        Menampilkan 50 dari {filteredVerifications.length} hasil. Persempit pencarian untuk hasil lebih spesifik.
+                      <p className="text-center text-xs text-slate-600 font-medium py-3 bg-white rounded-xl border border-slate-200 tabular-nums">
+                        Menampilkan 50 dari {filteredVerifications.length} hasil
                       </p>
                     )}
                   </div>
@@ -4024,93 +4034,99 @@ export default function App() {
                  dashboardView === 'inventory2' ? filteredInventory2 : 
                  dashboardView === 'inventory3' ? filteredInventory3 : 
                  dashboardView === 'inventory4' ? filteredInventory4 : filteredInventory5).length === 0 ? (
-                  <div className="bg-white rounded-xl p-10 text-center border border-dashed border-slate-300">
-                    <Package className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-                    <p className="text-slate-500 text-xs font-medium">Tidak ada data inventaris ditemukan.</p>
+                  <div className="bg-white rounded-xl p-10 text-center border border-slate-200">
+                    <Package className="w-8 h-8 text-slate-400 mx-auto mb-3" strokeWidth={1.5} aria-hidden="true" />
+                    <p className="text-slate-600 text-xs font-medium">Tidak ada data inventaris ditemukan</p>
                     <button 
                       type="button"
                       onClick={() => setActiveTab('mapping')} 
-                      className="mt-3 min-h-[44px] px-4 py-2 inline-flex items-center text-blue-600 font-semibold text-xs hover:text-blue-700 hover:underline"
+                      className="mt-3 min-h-[44px] px-4 py-2 inline-flex items-center text-blue-700 font-medium text-xs hover:text-blue-800 hover:underline"
                     >
-                      Mulai Pemetaan
+                      Mulai pemetaan
                     </button>
                   </div>
                 ) : (
-                  <div className="flex flex-col gap-3">
-                    <AnimatePresence mode="popLayout">
+                  <div className="space-y-3">
+                    <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
                       {(dashboardView === 'inventory' ? filteredInventory : 
                        dashboardView === 'inventory2' ? filteredInventory2 : 
                        dashboardView === 'inventory3' ? filteredInventory3 : 
                        dashboardView === 'inventory4' ? filteredInventory4 : filteredInventory5).slice(0, 50).map((item) => (
-                        <motion.div key={item.id} layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm relative group">
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center justify-between mb-1.5">
-                                <span className="font-mono bg-blue-50 text-blue-700 font-bold text-sm px-2.5 py-0.5 rounded border border-blue-200">{item.shelfId}</span>
-                                <span className="font-mono text-xs font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">Qty: {item.qty}</span>
+                        <div key={item.id} className="px-4 py-3 hover:bg-slate-50 transition-colors flex items-start sm:items-center justify-between gap-3">
+                          <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
+                            <span className="font-mono tabular-nums bg-blue-50/70 text-blue-900 font-medium text-xs px-2.5 py-1 rounded-md border border-blue-200/80 w-fit sm:w-36 shrink-0">
+                              {item.shelfId}
+                            </span>
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <h3 className="text-sm font-medium text-slate-900 leading-snug break-words">
+                                {resolveSku(item.sku)}
+                              </h3>
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500">
+                                <span className="font-mono tabular-nums">Qty {item.qty}</span>
+                                <span className="font-mono tabular-nums">
+                                  {item.timestamp ? new Intl.DateTimeFormat('id-ID', { hour: 'numeric', minute: 'numeric', hour12: false }).format(new Date(item.timestamp)) : 'Menyinkronkan'}
+                                </span>
+                                <span className="truncate max-w-[180px] font-mono">{item.userEmail}</span>
                               </div>
-                              <h3 className="text-sm font-semibold text-slate-900 leading-snug break-words">{resolveSku(item.sku)}</h3>
-                            </div>
-                            <div className="flex items-center gap-1 shrink-0">
-                              <button 
-                                type="button"
-                                onClick={() => { 
-                                  const parts = (item.shelfId || '').split('-');
-                                  let idPart = '';
-                                  let rakPart = '';
-                                  let kemasanPart = '';
-                                  if (parts.length >= 3) {
-                                    idPart = parts[0] || '';
-                                    rakPart = parts[1] || '';
-                                    kemasanPart = parts.slice(2).join('-');
-                                  } else if (parts.length === 2) {
-                                    idPart = parts[0] || '';
-                                    rakPart = parts[1] || '';
-                                    kemasanPart = '';
-                                  } else {
-                                    idPart = parts[0] || '';
-                                    rakPart = '';
-                                    kemasanPart = '';
-                                  }
-                                  const realSku = resolveSku(item.sku);
-                                  setMappingForm({ 
-                                    id: idPart,
-                                    rak: rakPart,
-                                    kemasan: kemasanPart,
-                                    sku: realSku 
-                                  });
-                                  setActiveTab('mapping'); 
-                                  setSkuSearch(realSku); 
-                                }} 
-                                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-blue-600 rounded-lg hover:bg-slate-100"
-                                title="Edit Pemetaan"
-                              >
-                                <Edit3 className="w-4 h-4" />
-                              </button>
-                              <button 
-                                type="button"
-                                onClick={() => setIsDeleting(item)} 
-                                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-red-500 rounded-lg hover:bg-slate-100" 
-                                title="Hapus Data"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
                             </div>
                           </div>
-                          <div className="pt-2.5 border-t border-slate-100 mt-2.5 flex items-center justify-between text-xs text-slate-500 font-medium">
-                            <span className="font-mono text-[11px]">{item.timestamp ? new Intl.DateTimeFormat('id-ID', { hour: 'numeric', minute: 'numeric', hour12: false }).format(new Date(item.timestamp)) : 'Menyinkronkan...'}</span>
-                            <span className="truncate max-w-[150px] font-mono text-[11px]">{item.userEmail}</span>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button 
+                              type="button"
+                              onClick={() => { 
+                                const parts = (item.shelfId || '').split('-');
+                                let idPart = '';
+                                let rakPart = '';
+                                let kemasanPart = '';
+                                if (parts.length >= 3) {
+                                  idPart = parts[0] || '';
+                                  rakPart = parts[1] || '';
+                                  kemasanPart = parts.slice(2).join('-');
+                                } else if (parts.length === 2) {
+                                  idPart = parts[0] || '';
+                                  rakPart = parts[1] || '';
+                                  kemasanPart = '';
+                                } else {
+                                  idPart = parts[0] || '';
+                                  rakPart = '';
+                                  kemasanPart = '';
+                                }
+                                const realSku = resolveSku(item.sku);
+                                setMappingForm({ 
+                                  id: idPart,
+                                  rak: rakPart,
+                                  kemasan: kemasanPart,
+                                  sku: realSku 
+                                });
+                                setActiveTab('mapping'); 
+                                setSkuSearch(realSku); 
+                              }} 
+                              className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-blue-700 rounded-lg hover:bg-slate-100 transition-colors"
+                              title="Edit Pemetaan"
+                              aria-label={`Edit pemetaan ${item.shelfId}`}
+                            >
+                              <Edit3 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                            </button>
+                            <button 
+                              type="button"
+                              onClick={() => setIsDeleting(item)} 
+                              className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-rose-700 rounded-lg hover:bg-rose-50 transition-colors" 
+                              title="Hapus Data"
+                              aria-label={`Hapus pemetaan ${item.shelfId}`}
+                            >
+                              <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                            </button>
                           </div>
-                        </motion.div>
+                        </div>
                       ))}
-                    </AnimatePresence>
+                    </div>
                     
                     {(dashboardView === 'inventory' ? filteredInventory : 
                      dashboardView === 'inventory2' ? filteredInventory2 : 
                      dashboardView === 'inventory3' ? filteredInventory3 : 
                      dashboardView === 'inventory4' ? filteredInventory4 : filteredInventory5).length > 50 && (
-                      <p className="text-center text-xs text-slate-500 font-medium py-3 bg-slate-50 rounded-xl border border-slate-200">
-                        Menampilkan 50 dari {(dashboardView === 'inventory' ? filteredInventory : dashboardView === 'inventory2' ? filteredInventory2 : dashboardView === 'inventory3' ? filteredInventory3 : dashboardView === 'inventory4' ? filteredInventory4 : filteredInventory5).length} hasil. Persempit pencarian untuk hasil lebih spesifik.
+                      <p className="text-center text-xs text-slate-600 font-medium py-3 bg-white rounded-xl border border-slate-200 tabular-nums">
+                        Menampilkan 50 dari {(dashboardView === 'inventory' ? filteredInventory : dashboardView === 'inventory2' ? filteredInventory2 : dashboardView === 'inventory3' ? filteredInventory3 : dashboardView === 'inventory4' ? filteredInventory4 : filteredInventory5).length} hasil
                       </p>
                     )}
                   </div>
