@@ -533,6 +533,54 @@ const MainLayout = ({
 const MAPPING_STAGES = ['inventory', 'inventory2', 'inventory3', 'inventory4', 'inventory5'] as const;
 type MappingStage = (typeof MAPPING_STAGES)[number];
 
+// --- Mode Pemetaan: Manual (seperti sekarang) vs Otomatis (ID & Rak bergulir) ---
+type MappingMode = 'manual' | 'auto';
+
+interface AutoMappingConfig {
+  prefix: string;      // contoh: A1
+  start: number;       // nomor rak awal
+  max: number;         // batas nomor rak per prefix (contoh 30 -> A1-30, tidak ada A1-31)
+  pad: number;         // jumlah digit (2 -> 01, 02, ... 30)
+  prefixes: string[];  // daftar prefix yang boleh dipilih staf (A1, A2, ...)
+}
+
+const DEFAULT_AUTO_MAPPING: AutoMappingConfig = {
+  prefix: 'A1',
+  start: 1,
+  max: 30,
+  pad: 2,
+  prefixes: ['A1', 'A2', 'A3', 'A4', 'A5']
+};
+
+const normalizeAutoMapping = (raw: any): AutoMappingConfig => {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const toInt = (value: any, fallback: number, min: number, max: number) => {
+    const num = Number(value);
+    if (!Number.isFinite(num)) return fallback;
+    return Math.min(max, Math.max(min, Math.round(num)));
+  };
+  const pad = toInt(src.pad, DEFAULT_AUTO_MAPPING.pad, 1, 4);
+  const start = toInt(src.start, DEFAULT_AUTO_MAPPING.start, 1, 9999);
+  const max = toInt(src.max, Math.max(start, DEFAULT_AUTO_MAPPING.max), start, 9999);
+  const prefix = typeof src.prefix === 'string' && src.prefix.trim()
+    ? src.prefix.trim().toUpperCase()
+    : DEFAULT_AUTO_MAPPING.prefix;
+  const extraPrefixes = Array.isArray(src.prefixes)
+    ? src.prefixes.map((p: any) => String(p || '').trim().toUpperCase()).filter(Boolean)
+    : [];
+  const prefixes = Array.from(new Set([prefix, ...extraPrefixes]));
+  return {
+    prefix,
+    start,
+    max,
+    pad,
+    prefixes: prefixes.length ? prefixes : [...DEFAULT_AUTO_MAPPING.prefixes]
+  };
+};
+
+const formatAutoRackNumber = (value: number, pad: number) =>
+  String(Math.max(0, Math.round(value))).padStart(Math.min(4, Math.max(1, pad)), '0');
+
 export default function App() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -576,6 +624,26 @@ export default function App() {
   const [activeMappingStage, setActiveMappingStage] = useState<MappingStage>('inventory');
   const getStageLabel = (stageKey: string) =>
     stageKey === 'inventory' ? 'Tahap 1' : `Tahap ${stageKey.replace('inventory', '')}`;
+
+  // Mode Pemetaan (diatur admin, tersinkron real-time ke semua operator)
+  const [mappingMode, setMappingMode] = useState<MappingMode>('manual');
+  const [autoMappingConfig, setAutoMappingConfig] = useState<AutoMappingConfig>(DEFAULT_AUTO_MAPPING);
+  // Pilihan staf pada mode otomatis (prefix & batas rak per prefix bisa diganti kapan saja)
+  const [autoPrefix, setAutoPrefix] = useState<string>(DEFAULT_AUTO_MAPPING.prefix);
+  const [autoMax, setAutoMax] = useState<number>(DEFAULT_AUTO_MAPPING.max);
+  const [autoStartOverride, setAutoStartOverride] = useState<number | null>(null);
+  const mappingModeRef = useRef<MappingMode>('manual');
+
+  useEffect(() => {
+    mappingModeRef.current = mappingMode;
+  }, [mappingMode]);
+
+  // Konfigurasi dari admin berubah -> ikuti prefix & batas rak baru
+  useEffect(() => {
+    setAutoPrefix(autoMappingConfig.prefix);
+    setAutoMax(autoMappingConfig.max);
+    setAutoStartOverride(null);
+  }, [autoMappingConfig.prefix, autoMappingConfig.max]);
   const [editingDupDashboardItem, setEditingDupDashboardItem] = useState<{
     id: string;
     shelfId: string;
@@ -613,21 +681,29 @@ export default function App() {
   
   useEffect(() => {
     if (dashboardView === 'all_master' && !stageSettings.all_master) {
-      if (stageSettings.inventory) setDashboardView('inventory');
-      else if (stageSettings.inventory2) setDashboardView('inventory2');
-      else if (stageSettings.inventory3) setDashboardView('inventory3');
-      else if (stageSettings.inventory4) setDashboardView('inventory4');
-      else if (stageSettings.inventory5) setDashboardView('inventory5');
-      else if (stageSettings.verifications) setDashboardView('verifications');
+      // Tab tahap non-aktif disembunyikan, jadi selalu kembali ke tahap pemetaan aktif
+      setDashboardView(activeMappingStage);
     } else if (dashboardView === 'verifications' && !stageSettings.verifications) {
       if (stageSettings.all_master) setDashboardView('all_master');
-      else if (stageSettings.inventory) setDashboardView('inventory');
-      else if (stageSettings.inventory2) setDashboardView('inventory2');
-      else if (stageSettings.inventory3) setDashboardView('inventory3');
-      else if (stageSettings.inventory4) setDashboardView('inventory4');
-      else if (stageSettings.inventory5) setDashboardView('inventory5');
+      else setDashboardView(activeMappingStage);
     }
-  }, [stageSettings, dashboardView]);
+  }, [stageSettings, dashboardView, activeMappingStage]);
+
+  // Dashboard mengikuti tahap pemetaan aktif secara otomatis (real time dari panel admin)
+  const dashboardViewRef = useRef<typeof dashboardView>(dashboardView);
+  useEffect(() => {
+    dashboardViewRef.current = dashboardView;
+  }, [dashboardView]);
+
+  useEffect(() => {
+    const currentView = dashboardViewRef.current;
+    if (currentView === activeMappingStage) return;
+    // Hanya ikut pindah jika sedang melihat data tahap atau master, bukan tab kerja lain
+    const followsStage = MAPPING_STAGES.includes(currentView as MappingStage) || currentView === 'all_master';
+    if (!followsStage) return;
+    setDashboardView(activeMappingStage);
+  }, [activeMappingStage]);
+
   const [activeTab, setActiveTab] = useState<'dashboard' | 'mapping' | 'settings'>('dashboard');
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [isDeleting, setIsDeleting] = useState<InventoryItem | null>(null);
@@ -692,11 +768,11 @@ export default function App() {
   useEffect(() => {
     // Hanya buka otomatis di layar desktop (>= 768px). Di mobile tetap tertutup sampai user mengklik kolomnya
     if (activeTab === 'mapping' && !selectionMode && typeof window !== 'undefined' && window.innerWidth >= 768) {
-      if (!mappingForm.id) setSelectionMode('id');
-      else if (!mappingForm.rak) setSelectionMode('rak');
+      if (mappingMode === 'manual' && !mappingForm.id) setSelectionMode('id');
+      else if (mappingMode === 'manual' && !mappingForm.rak) setSelectionMode('rak');
       else if (!mappingForm.sku) setSelectionMode('sku');
     }
-  }, [activeTab]);
+  }, [activeTab, mappingMode]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -818,6 +894,83 @@ export default function App() {
   // Computed used sets to hide already mapped items in the Form  // Multi-Inventory Tracker
   const usedRacks = useMemo(() => new Set([...inventory.map(i => i.shelfId), ...inventory2.map(i => i.shelfId)]), [inventory, inventory2]);
   const usedSkus = useMemo(() => new Set([...inventory.map(i => i.sku), ...inventory2.map(i => i.sku)]), [inventory, inventory2]);
+
+  // Semua slot rak (ID-RAK) yang sudah terpakai di seluruh tahap, tanpa suffix kemasan
+  const mappedSlotSet = useMemo(() => {
+    const slots = new Set<string>();
+    const register = (items: InventoryItem[]) => {
+      for (const item of items) {
+        const parts = String(item.shelfId || '').toUpperCase().split('-');
+        if (parts.length >= 2 && parts[0] && parts[1]) slots.add(`${parts[0]}-${parts[1]}`);
+      }
+    };
+    register(inventory);
+    register(inventory2);
+    register(inventory3);
+    register(inventory4);
+    register(inventory5);
+    return slots;
+  }, [inventory, inventory2, inventory3, inventory4, inventory5]);
+
+  // Slot otomatis berikutnya: A1-01 -> A1-02 -> ... -> A1-30 (berhenti, tidak lanjut ke A1-31)
+  const autoSlot = useMemo(() => {
+    const pad = autoMappingConfig.pad || DEFAULT_AUTO_MAPPING.pad;
+    const prefix = (autoPrefix || autoMappingConfig.prefix || DEFAULT_AUTO_MAPPING.prefix).toUpperCase();
+    const max = Math.max(1, Math.min(9999, Math.round(autoMax || autoMappingConfig.max || 1)));
+    const buildCode = (num: number) => `${prefix}-${formatAutoRackNumber(num, pad)}`;
+    const startFrom = Math.min(max, Math.max(1, Math.round(autoStartOverride ?? autoMappingConfig.start ?? 1)));
+
+    let usedCount = 0;
+    for (let num = 1; num <= max; num++) {
+      if (mappedSlotSet.has(buildCode(num))) usedCount += 1;
+    }
+
+    let nextNumber: number | null = null;
+    for (let num = startFrom; num <= max; num++) {
+      if (!mappedSlotSet.has(buildCode(num))) { nextNumber = num; break; }
+    }
+    if (nextNumber === null) {
+      // Semua slot dari titik mulai sudah terpakai: cari sisa slot di bawahnya
+      for (let num = 1; num < startFrom; num++) {
+        if (!mappedSlotSet.has(buildCode(num))) { nextNumber = num; break; }
+      }
+    }
+
+    return {
+      prefix,
+      pad,
+      max,
+      startFrom,
+      usedCount,
+      nextNumber,
+      nextCode: nextNumber !== null ? buildCode(nextNumber) : '',
+      isFull: nextNumber === null,
+      buildCode
+    };
+  }, [autoPrefix, autoMax, autoStartOverride, autoMappingConfig, mappedSlotSet]);
+
+  // Saran prefix lanjutan saat rak penuh: A1 -> A2
+  const suggestedNextPrefix = useMemo(() => {
+    const match = autoSlot.prefix.match(/^(.*?)(\d+)$/);
+    if (!match) return autoSlot.prefix;
+    return `${match[1]}${Number(match[2]) + 1}`;
+  }, [autoSlot.prefix]);
+
+  // Mode otomatis: kolom ID & Rak selalu mengikuti slot berikutnya
+  useEffect(() => {
+    if (mappingMode !== 'auto') return;
+    if (!autoSlot.nextCode) {
+      // Semua slot prefix ini penuh: kosongkan agar staf memilih prefix lain
+      setMappingForm(prev => (prev.id === '' && prev.rak === '' ? prev : { ...prev, id: '', rak: '' }));
+      return;
+    }
+    const separator = autoSlot.nextCode.lastIndexOf('-');
+    const idPart = autoSlot.nextCode.slice(0, separator);
+    const rakPart = autoSlot.nextCode.slice(separator + 1);
+    setMappingForm(prev => (prev.id === idPart && prev.rak === rakPart ? prev : { ...prev, id: idPart, rak: rakPart }));
+  }, [mappingMode, autoSlot.nextCode]);
+
+  const isAutoMapping = mappingMode === 'auto';
 
   // Kolom ID: Zona A, B, C, D, E (masing-masing 1 s/d 2000 = total 10.000 ID)
   const availableIds = useMemo(() => {
@@ -1090,6 +1243,13 @@ export default function App() {
         const savedMappingStage = mappingStageData?.settings?.stage;
         if (savedMappingStage && MAPPING_STAGES.includes(savedMappingStage)) {
           applyRemoteMappingStage(savedMappingStage as MappingStage, false);
+        }
+
+        const { data: mappingModeData } = await supabase.from('app_settings').select('settings').eq('id', 'mapping_mode').maybeSingle();
+        if (mappingModeData?.settings) {
+          const modeSettings: any = mappingModeData.settings;
+          setMappingMode(modeSettings.mode === 'auto' ? 'auto' : 'manual');
+          setAutoMappingConfig(normalizeAutoMapping(modeSettings.auto));
         }
       } catch (err) {
         console.error("Gagal load setting", err);
@@ -1446,6 +1606,21 @@ export default function App() {
         }
         return;
       }
+      if (payload?.new?.id === 'mapping_mode') {
+        const modeSettings: any = payload?.new?.settings || {};
+        const nextMode: MappingMode = modeSettings.mode === 'auto' ? 'auto' : 'manual';
+        if (mappingModeRef.current !== nextMode) {
+          addToast(
+            nextMode === 'auto'
+              ? 'Admin mengaktifkan pemetaan otomatis (ID & Rak bergulir)'
+              : 'Admin mengembalikan pemetaan ke mode manual',
+            'info'
+          );
+        }
+        setMappingMode(nextMode);
+        setAutoMappingConfig(normalizeAutoMapping(modeSettings.auto));
+        return;
+      }
       debouncedFetchData();
     };
 
@@ -1483,19 +1658,39 @@ export default function App() {
     if (!user?.uid || realtimeStatus === 'live') return;
 
     let isCancelled = false;
-    const pullActiveStage = async () => {
+    const pullRemoteSettings = async () => {
       try {
-        const { data } = await supabase.from('app_settings').select('settings').eq('id', 'active_mapping_stage').maybeSingle();
-        const nextStage = data?.settings?.stage;
-        if (!isCancelled && nextStage && MAPPING_STAGES.includes(nextStage)) {
+        const [stageRes, modeRes] = await Promise.all([
+          supabase.from('app_settings').select('settings').eq('id', 'active_mapping_stage').maybeSingle(),
+          supabase.from('app_settings').select('settings').eq('id', 'mapping_mode').maybeSingle()
+        ]);
+        if (isCancelled) return;
+
+        const nextStage = stageRes.data?.settings?.stage;
+        if (nextStage && MAPPING_STAGES.includes(nextStage)) {
           applyRemoteMappingStage(nextStage as MappingStage, true);
         }
+
+        if (modeRes.data?.settings) {
+          const modeSettings: any = modeRes.data.settings;
+          const nextMode: MappingMode = modeSettings.mode === 'auto' ? 'auto' : 'manual';
+          if (mappingModeRef.current !== nextMode) {
+            addToast(
+              nextMode === 'auto'
+                ? 'Mode pemetaan otomatis (ID & Rak) aktif'
+                : 'Mode pemetaan manual aktif',
+              'info'
+            );
+          }
+          setMappingMode(nextMode);
+          setAutoMappingConfig(normalizeAutoMapping(modeSettings.auto));
+        }
       } catch (err) {
-        console.error('Gagal menyinkronkan tahap aktif', err);
+        console.error('Gagal menyinkronkan pengaturan pemetaan', err);
       }
     };
 
-    const pollTimer = setInterval(pullActiveStage, 45000);
+    const pollTimer = setInterval(pullRemoteSettings, 45000);
     return () => {
       isCancelled = true;
       clearInterval(pollTimer);
@@ -1537,7 +1732,25 @@ export default function App() {
 
   const handleSaveMapping = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!mappingForm.id.trim() || !mappingForm.rak.trim() || !mappingForm.kemasan.trim() || !mappingForm.sku.trim()) {
+
+    // Mode otomatis: ID & Rak terisi sendiri (bergulir), staf hanya memilih Kemasan & SKU
+    if (mappingMode === 'auto') {
+      if (autoSlot.isFull) {
+        addToast(
+          `Rak ${autoSlot.prefix} sudah penuh (maks ${autoSlot.max} slot). Ganti prefix ke ${suggestedNextPrefix} untuk melanjutkan.`,
+          'error'
+        );
+        return;
+      }
+      if (!mappingForm.id.trim() || !mappingForm.rak.trim()) {
+        addToast('Slot rak otomatis belum siap. Pilih prefix atau nomor mulai lain di panel otomatis.', 'error');
+        return;
+      }
+      if (!mappingForm.kemasan.trim() || !mappingForm.sku.trim()) {
+        addToast('Mode otomatis: ID & Rak sudah terisi, tinggal pilih Kemasan dan SKU.', 'error');
+        return;
+      }
+    } else if (!mappingForm.id.trim() || !mappingForm.rak.trim() || !mappingForm.kemasan.trim() || !mappingForm.sku.trim()) {
       addToast('Harap isi Kolom ID, Kolom Rak, Kemasan, dan pilih SKU.', 'error');
       return;
     }
@@ -1637,6 +1850,28 @@ export default function App() {
         return; // STOP! JANGAN simpan ke Supabase!
       }
 
+      // Mode otomatis: pastikan slot rak belum dipakai operator lain (cek langsung ke database)
+      if (mappingMode === 'auto') {
+        const slotCode = `${mappingForm.id.trim()}-${mappingForm.rak.trim()}`.toUpperCase();
+        try {
+          const { data: rackRows } = await supabase
+            .from(targetTable)
+            .select('shelf_id')
+            .ilike('shelf_id', `${slotCode}%`);
+          const rackTaken = (rackRows || []).some(row => {
+            const parts = String(row.shelf_id || '').toUpperCase().split('-');
+            return parts.length >= 2 && `${parts[0]}-${parts[1]}` === slotCode;
+          });
+          if (rackTaken) {
+            addToast(`Rak ${slotCode} baru saja dipakai operator lain. Slot digeser otomatis.`, 'info');
+            await syncInventoryOnly();
+            return;
+          }
+        } catch (rackErr) {
+          console.error('Gagal verifikasi slot rak otomatis:', rackErr);
+        }
+      }
+
       // Save to active target stage table (e.g. inventory2 / Tahap 2)
       const newData = {
         shelf_id: rackCode,
@@ -1698,13 +1933,21 @@ export default function App() {
       await syncInventoryOnly();
       
       addToast(`Rak ${cleanData.shelf_id} berhasil dipetakan ke ${getStageLabel(targetTable)}!`, 'success');
-      setMappingForm({ id: '', rak: '', kemasan: '', sku: '' });
       setSkuSearch('');
       setIdSearch('');
       setRakSearch('');
       setKemasanSearch('');
       setDuplicateWarning({ show: false });
-      setActiveTab('dashboard');
+
+      if (mappingMode === 'auto') {
+        // Mode otomatis: tetap di stasiun pemetaan, ID & Rak langsung bergulir ke slot berikutnya
+        setAutoStartOverride(null);
+        setMappingForm(prev => ({ ...prev, kemasan: '', sku: '' }));
+        addToast('Siap lanjut ke slot rak berikutnya. Pilih Kemasan & SKU lagi.', 'info');
+      } else {
+        setMappingForm({ id: '', rak: '', kemasan: '', sku: '' });
+        setActiveTab('dashboard');
+      }
     } catch (error: any) {
       addToast('Gagal menyimpan pemetaan: ' + error.message, 'error');
     }
@@ -2239,7 +2482,6 @@ export default function App() {
         setSinglePrintSku('');
         setSinglePrintShelf('');
         setShowAddPrintModal(false);
-        setPrintSourceStage('custom');
         fetchPrintQueue();
       } catch (err: any) {
         addToast('Gagal menambahkan: ' + err.message, 'error');
@@ -2299,7 +2541,6 @@ export default function App() {
       addToast(`Berhasil menambahkan ${toInsert.length} SKU ke antrean cetak!`, 'success');
       setBulkPrintInput('');
       setShowAddPrintModal(false);
-      setPrintSourceStage('custom');
       fetchPrintQueue();
     } catch (err: any) {
       addToast('Gagal menambahkan ke antrean: ' + err.message, 'error');
@@ -2747,8 +2988,10 @@ export default function App() {
                       </span>
                     </button>
                   )}
-                  {stageSettings.inventory && (
+                  {/* Hanya tab tahap aktif (target pemetaan) yang ditampilkan */}
+                  {activeMappingStage === 'inventory' && (
                     <button 
+                      style={{ order: activeMappingStage === 'inventory' ? -1 : 0 }}
                       type="button"
                       role="tab"
                       aria-selected={dashboardView === 'inventory'}
@@ -2764,6 +3007,11 @@ export default function App() {
                       <span className={`font-mono tabular-nums text-xs ${dashboardView === 'inventory' ? 'text-slate-900' : 'text-slate-500'}`}>
                         {inventory.length}
                       </span>
+                      {activeMappingStage === 'inventory' && (
+                        <span className="px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 text-[10px] font-semibold uppercase tracking-wide">
+                          Tujuan
+                        </span>
+                      )}
                     </button>
                   )}
 
@@ -2857,8 +3105,9 @@ export default function App() {
                     <ExternalLink className="w-3.5 h-3.5 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
                   </a>
 
-                  {stageSettings.inventory2 && (
+                  {activeMappingStage === 'inventory2' && (
                     <button 
+                      style={{ order: activeMappingStage === 'inventory2' ? -1 : 0 }}
                       type="button"
                       role="tab"
                       aria-selected={dashboardView === 'inventory2'}
@@ -2874,10 +3123,16 @@ export default function App() {
                       <span className={`font-mono tabular-nums text-xs ${dashboardView === 'inventory2' ? 'text-slate-900' : 'text-slate-500'}`}>
                         {inventory2.length}
                       </span>
+                      {activeMappingStage === 'inventory2' && (
+                        <span className="px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 text-[10px] font-semibold uppercase tracking-wide">
+                          Tujuan
+                        </span>
+                      )}
                     </button>
                   )}
-                  {stageSettings.inventory3 && (
+                  {activeMappingStage === 'inventory3' && (
                     <button 
+                      style={{ order: activeMappingStage === 'inventory3' ? -1 : 0 }}
                       type="button"
                       role="tab"
                       aria-selected={dashboardView === 'inventory3'}
@@ -2893,10 +3148,16 @@ export default function App() {
                       <span className={`font-mono tabular-nums text-xs ${dashboardView === 'inventory3' ? 'text-slate-900' : 'text-slate-500'}`}>
                         {inventory3.length}
                       </span>
+                      {activeMappingStage === 'inventory3' && (
+                        <span className="px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 text-[10px] font-semibold uppercase tracking-wide">
+                          Tujuan
+                        </span>
+                      )}
                     </button>
                   )}
-                  {stageSettings.inventory4 && (
+                  {activeMappingStage === 'inventory4' && (
                     <button 
+                      style={{ order: activeMappingStage === 'inventory4' ? -1 : 0 }}
                       type="button"
                       role="tab"
                       aria-selected={dashboardView === 'inventory4'}
@@ -2912,10 +3173,16 @@ export default function App() {
                       <span className={`font-mono tabular-nums text-xs ${dashboardView === 'inventory4' ? 'text-slate-900' : 'text-slate-500'}`}>
                         {inventory4.length}
                       </span>
+                      {activeMappingStage === 'inventory4' && (
+                        <span className="px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 text-[10px] font-semibold uppercase tracking-wide">
+                          Tujuan
+                        </span>
+                      )}
                     </button>
                   )}
-                  {stageSettings.inventory5 && (
+                  {activeMappingStage === 'inventory5' && (
                     <button 
+                      style={{ order: activeMappingStage === 'inventory5' ? -1 : 0 }}
                       type="button"
                       role="tab"
                       aria-selected={dashboardView === 'inventory5'}
@@ -2931,6 +3198,11 @@ export default function App() {
                       <span className={`font-mono tabular-nums text-xs ${dashboardView === 'inventory5' ? 'text-slate-900' : 'text-slate-500'}`}>
                         {inventory5.length}
                       </span>
+                      {activeMappingStage === 'inventory5' && (
+                        <span className="px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 text-[10px] font-semibold uppercase tracking-wide">
+                          Tujuan
+                        </span>
+                      )}
                     </button>
                   )}
                   {stageSettings.verifications && (
@@ -4330,13 +4602,25 @@ export default function App() {
           {activeTab === 'mapping' && (
             <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="space-y-4 pb-20">
               <div className="flex items-center justify-between gap-2 px-0.5">
-                <div className="flex items-center gap-2">
-                  <MapPin className="text-blue-600 w-5 h-5" />
-                  <h2 className="text-slate-900 font-bold text-base sm:text-lg tracking-tight">Stasiun Pemetaan</h2>
+                <div className="flex items-center gap-2 min-w-0">
+                  <MapPin className="text-blue-600 w-5 h-5 shrink-0" />
+                  <h2 className="text-slate-900 font-bold text-base sm:text-lg tracking-tight truncate">Stasiun Pemetaan</h2>
                 </div>
-                <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-blue-50 text-blue-800 border border-blue-200 tabular-nums shrink-0">
-                  Target: {getStageLabel(activeMappingStage)}
-                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span
+                    className={`font-mono text-[10px] sm:text-xs font-bold px-2 py-1 rounded-md border tracking-wide uppercase ${
+                      isAutoMapping
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-slate-100 text-slate-700 border-slate-200'
+                    }`}
+                    title={isAutoMapping ? 'ID & Rak terisi otomatis, Kemasan & SKU tetap manual' : 'ID & Rak dipilih manual'}
+                  >
+                    {isAutoMapping ? 'Otomatis' : 'Manual'}
+                  </span>
+                  <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-blue-50 text-blue-800 border border-blue-200 tabular-nums">
+                    Target: {getStageLabel(activeMappingStage)}
+                  </span>
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 px-0.5">
@@ -4383,18 +4667,144 @@ export default function App() {
 
                   {/* Rack Coordinates & SKU Fields (Desktop: 4 Kolom Berjejer, Mobile: 2 Kolom ID+Rak + SKU + Kemasan) */}
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                        Tahapan Pemetaan (1. ID, 2. Rak, 3. SKU, 4. Kemasan)
+                        {isAutoMapping ? 'Tahapan Pemetaan (ID & Rak otomatis • SKU & Kemasan manual)' : 'Tahapan Pemetaan (1. ID, 2. Rak, 3. SKU, 4. Kemasan)'}
                       </label>
                       <span className="text-[11px] text-slate-500 font-normal hidden sm:inline">
                         Klik kolom untuk membuka atau mengganti pilihan
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3.5 items-end">
-                      {/* Kolom 1: Kolom ID */}
-                      <div className="space-y-1.5">
+                    {isAutoMapping && (
+                      <div className="rounded-2xl border-2 border-emerald-300 bg-emerald-50/70 p-3 sm:p-4 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <RefreshCw className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-900">ID &amp; Rak Otomatis</span>
+                          </div>
+                          <span
+                            className={`text-[10px] font-mono font-bold px-2 py-1 rounded-md border tabular-nums shrink-0 ${
+                              autoSlot.isFull
+                                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                : 'bg-white text-emerald-800 border-emerald-200'
+                            }`}
+                          >
+                            {autoSlot.usedCount}/{autoSlot.max} terpakai
+                          </span>
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <div className="flex-1 min-w-0 rounded-xl bg-slate-900 px-3 py-2.5 text-white">
+                            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 block">Slot berikutnya</span>
+                            <span className="font-mono text-xl sm:text-2xl font-black text-amber-400 tracking-wider block truncate">
+                              {autoSlot.isFull ? 'RAK PENUH' : (autoSlot.nextCode || '—')}
+                            </span>
+                          </div>
+                          <div className="flex sm:flex-col gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setAutoStartOverride(Math.max(1, (autoSlot.nextNumber ?? autoSlot.startFrom) - 1))}
+                              className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-white border-2 border-emerald-200 text-emerald-900 font-bold text-xs hover:bg-emerald-100 active:scale-[0.97] transition-all flex items-center justify-center gap-1"
+                            >
+                              <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                              Mundur
+                            </button>
+                            <button
+                              type="button"
+                              disabled={autoSlot.isFull}
+                              onClick={() => setAutoStartOverride(Math.min(autoSlot.max, (autoSlot.nextNumber ?? autoSlot.startFrom) + 1))}
+                              className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-700 active:scale-[0.97] transition-all flex items-center justify-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              Lewati
+                              <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          <label className="col-span-2 sm:col-span-1 space-y-1">
+                            <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-900 block">Prefix (ID)</span>
+                            <input
+                              type="text"
+                              value={autoPrefix}
+                              onChange={(e) => { setAutoPrefix(e.target.value.toUpperCase()); setAutoStartOverride(null); }}
+                              aria-label="Prefix ID rak otomatis"
+                              className="w-full min-h-[44px] px-3 rounded-xl border-2 border-emerald-200 bg-white font-mono font-bold text-sm text-slate-900 outline-none focus:border-emerald-500"
+                            />
+                          </label>
+                          <label className="space-y-1">
+                            <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-900 block">Mulai dari</span>
+                            <input
+                              type="number"
+                              min={1}
+                              max={autoSlot.max}
+                              value={autoStartOverride ?? autoSlot.startFrom}
+                              onChange={(e) => {
+                                const next = Number(e.target.value);
+                                setAutoStartOverride(Number.isFinite(next) ? Math.min(autoSlot.max, Math.max(1, Math.round(next))) : null);
+                              }}
+                              aria-label="Nomor rak mulai"
+                              className="w-full min-h-[44px] px-3 rounded-xl border-2 border-emerald-200 bg-white font-mono font-bold text-sm text-slate-900 outline-none focus:border-emerald-500 tabular-nums"
+                            />
+                          </label>
+                          <label className="space-y-1">
+                            <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-900 block">Maks rak</span>
+                            <input
+                              type="number"
+                              min={1}
+                              max={9999}
+                              value={autoMax}
+                              onChange={(e) => {
+                                const next = Number(e.target.value);
+                                setAutoMax(Number.isFinite(next) ? Math.min(9999, Math.max(1, Math.round(next))) : DEFAULT_AUTO_MAPPING.max);
+                              }}
+                              aria-label="Batas maksimal rak per prefix"
+                              className="w-full min-h-[44px] px-3 rounded-xl border-2 border-emerald-200 bg-white font-mono font-bold text-sm text-slate-900 outline-none focus:border-emerald-500 tabular-nums"
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAutoPrefix(autoMappingConfig.prefix);
+                              setAutoMax(autoMappingConfig.max);
+                              setAutoStartOverride(null);
+                            }}
+                            className="col-span-2 sm:col-span-1 min-h-[44px] px-3 rounded-xl bg-white border-2 border-emerald-200 text-emerald-900 font-bold text-[11px] hover:bg-emerald-100 active:scale-[0.97] transition-all flex items-center justify-center gap-1"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                            Reset
+                          </button>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-900">Pindah prefix:</span>
+                          {autoMappingConfig.prefixes.map((p) => (
+                            <button
+                              key={p}
+                              type="button"
+                              onClick={() => { setAutoPrefix(p.toUpperCase()); setAutoStartOverride(null); }}
+                              className={`min-h-[36px] px-3 rounded-lg border-2 font-mono font-bold text-xs transition-all active:scale-[0.97] ${
+                                autoSlot.prefix === p.toUpperCase()
+                                  ? 'bg-emerald-600 text-white border-emerald-600'
+                                  : 'bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-100'
+                              }`}
+                            >
+                              {p}
+                            </button>
+                          ))}
+                        </div>
+
+                        <p className="text-[11px] text-emerald-900/80 leading-snug">
+                          {autoSlot.isFull
+                            ? `Semua ${autoSlot.max} slot ${autoSlot.prefix} sudah terpakai. Ganti prefix ke ${suggestedNextPrefix} untuk melanjutkan penomoran.`
+                            : `Bergulir otomatis ${autoSlot.prefix}-${formatAutoRackNumber(1, autoSlot.pad)} sampai ${autoSlot.prefix}-${formatAutoRackNumber(autoSlot.max, autoSlot.pad)}. Setelah ${autoSlot.prefix}-${formatAutoRackNumber(autoSlot.max, autoSlot.pad)} tidak ada lanjutan, jadi pilih prefix lain.`}
+                        </p>
+                      </div>
+                    )}
+
+                    <div className={`grid gap-2.5 sm:gap-3.5 items-end grid-cols-2 ${isAutoMapping ? 'md:grid-cols-2' : 'md:grid-cols-4'}`}>
+                      {/* Kolom 1: Kolom ID (mode otomatis: tersembunyi, ID terisi sendiri) */}
+                      <div className={`${isAutoMapping ? 'hidden' : ''} space-y-1.5`}>
                         <div className="h-5 flex items-center justify-between text-xs px-0.5">
                           <span className="text-[11px] sm:text-xs font-bold text-slate-600 uppercase tracking-wide truncate">1. ID</span>
                           <span className="text-[10px] font-bold text-rose-600 shrink-0">Wajib</span>
@@ -4429,8 +4839,8 @@ export default function App() {
                         </div>
                       </div>
 
-                      {/* Kolom 2: Kolom Rak */}
-                      <div className="space-y-1.5">
+                      {/* Kolom 2: Kolom Rak (mode otomatis: tersembunyi, Rak terisi sendiri) */}
+                      <div className={`${isAutoMapping ? 'hidden' : ''} space-y-1.5`}>
                         <div className="h-5 flex items-center justify-between text-xs px-0.5">
                           <span className="text-[11px] sm:text-xs font-bold text-slate-600 uppercase tracking-wide truncate">2. Rak</span>
                           <span className="text-[10px] font-bold text-rose-600 shrink-0">Wajib</span>
@@ -4957,17 +5367,19 @@ export default function App() {
                   <button 
                     type="button" 
                     onClick={() => setActiveTab('dashboard')} 
-                    className="min-h-[48px] py-3 text-slate-700 font-semibold hover:bg-slate-50 bg-white border border-slate-300 rounded-lg transition-colors text-xs uppercase tracking-wider"
+                    className="min-h-[52px] py-3 px-3 text-slate-700 font-semibold hover:bg-slate-50 active:scale-[0.98] bg-white border border-slate-300 rounded-xl transition-all text-xs sm:text-sm uppercase tracking-wider"
                   >
                     Batal
                   </button>
                   <button 
                     type="submit" 
-                    disabled={!mappingForm.id || !mappingForm.rak || !mappingForm.kemasan || !mappingForm.sku}
-                    className="min-h-[48px] bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed text-xs uppercase tracking-wider"
+                    disabled={isAutoMapping
+                      ? (autoSlot.isFull || !mappingForm.kemasan || !mappingForm.sku)
+                      : (!mappingForm.id || !mappingForm.rak || !mappingForm.kemasan || !mappingForm.sku)}
+                    className="min-h-[52px] bg-blue-600 hover:bg-blue-700 active:scale-[0.98] active:bg-blue-800 text-white font-bold py-3 px-3 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100 text-xs sm:text-sm uppercase tracking-wider"
                   >
-                    <Save className="w-4 h-4" />
-                    Simpan Pemetaan
+                    {isAutoMapping ? <RefreshCw className="w-4 h-4" aria-hidden="true" /> : <Save className="w-4 h-4" aria-hidden="true" />}
+                    <span className="truncate">{isAutoMapping ? 'Simpan & Lanjut' : 'Simpan Pemetaan'}</span>
                   </button>
                 </div>
               </form>

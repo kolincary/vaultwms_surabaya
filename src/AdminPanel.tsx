@@ -710,6 +710,113 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
     }
   };
 
+  // --- Mode Pemetaan: Manual vs Otomatis (ID & Rak bergulir) ---
+  const [mappingMode, setMappingMode] = useState<'manual' | 'auto'>('manual');
+  const [autoForm, setAutoForm] = useState({
+    prefix: 'A1',
+    start: 1,
+    max: 30,
+    pad: 2,
+    prefixes: 'A1, A2, A3, A4, A5'
+  });
+  const [isLoadingMappingMode, setIsLoadingMappingMode] = useState(false);
+  const [isSavingMappingMode, setIsSavingMappingMode] = useState(false);
+
+  const loadMappingMode = async () => {
+    setIsLoadingMappingMode(true);
+    try {
+      const { data } = await supabase
+        .from('app_settings')
+        .select('settings')
+        .eq('id', 'mapping_mode')
+        .maybeSingle();
+      const settings = (data?.settings || {}) as any;
+      const auto = (settings.auto || {}) as any;
+      setMappingMode(settings.mode === 'auto' ? 'auto' : 'manual');
+      setAutoForm({
+        prefix: typeof auto.prefix === 'string' && auto.prefix.trim() ? auto.prefix.trim().toUpperCase() : 'A1',
+        start: Number.isFinite(Number(auto.start)) ? Math.max(1, Math.round(Number(auto.start))) : 1,
+        max: Number.isFinite(Number(auto.max)) ? Math.max(1, Math.round(Number(auto.max))) : 30,
+        pad: Number.isFinite(Number(auto.pad)) ? Math.min(4, Math.max(1, Math.round(Number(auto.pad)))) : 2,
+        prefixes: Array.isArray(auto.prefixes) && auto.prefixes.length
+          ? auto.prefixes.join(', ')
+          : 'A1, A2, A3, A4, A5'
+      });
+    } catch (e) {
+      console.error('Gagal memuat mode pemetaan:', e);
+    } finally {
+      setIsLoadingMappingMode(false);
+    }
+  };
+
+  const buildAutoSettings = () => {
+    const prefix = autoForm.prefix.trim().toUpperCase() || 'A1';
+    const start = Math.min(9999, Math.max(1, Math.round(Number(autoForm.start) || 1)));
+    const max = Math.min(9999, Math.max(start, Math.round(Number(autoForm.max) || start)));
+    const pad = Math.min(4, Math.max(1, Math.round(Number(autoForm.pad) || 2)));
+    const prefixes = Array.from(new Set([
+      prefix,
+      ...autoForm.prefixes.split(',').map(p => p.trim().toUpperCase()).filter(Boolean)
+    ]));
+    return { prefix, start, max, pad, prefixes };
+  };
+
+  const autoPreview = useMemo(() => {
+    const { prefix, start, max, pad } = buildAutoSettings();
+    const fmt = (value: number) => String(value).padStart(pad, '0');
+    return {
+      first: `${prefix}-${fmt(start)}`,
+      last: `${prefix}-${fmt(max)}`,
+      total: max - start + 1
+    };
+  }, [autoForm]);
+
+  const saveMappingMode = async (nextMode: 'manual' | 'auto') => {
+    if (isSavingMappingMode) return;
+    const stamp = new Date().toISOString();
+    const auto = buildAutoSettings();
+    const prevSnapshot = { mode: mappingMode, auto: autoForm };
+    setIsSavingMappingMode(true);
+    try {
+      const { error } = await supabase.from('app_settings').upsert({
+        id: 'mapping_mode',
+        settings: {
+          mode: nextMode,
+          auto,
+          updated_at: stamp,
+          updated_by: user?.email || 'admin'
+        },
+        updated_at: stamp,
+        updated_by: user?.email || 'admin'
+      });
+      if (error) throw error;
+      await logActivity('UPDATE_MAPPING_MODE', 'app_settings', 'mapping_mode', prevSnapshot, { mode: nextMode, auto });
+      setMappingMode(nextMode);
+      setAutoForm({
+        prefix: auto.prefix,
+        start: auto.start,
+        max: auto.max,
+        pad: auto.pad,
+        prefixes: auto.prefixes.join(', ')
+      });
+      addToast(
+        nextMode === 'auto'
+          ? 'Mode pemetaan otomatis aktif (ID & Rak bergulir)'
+          : 'Mode pemetaan manual aktif',
+        'success'
+      );
+      onRefresh();
+    } catch (e: any) {
+      addToast('Gagal menyimpan mode pemetaan: ' + e.message, 'error');
+    } finally {
+      setIsSavingMappingMode(false);
+    }
+  };
+
+  React.useEffect(() => {
+    if (activeSubTab === 'settings' || activeSubTab === 'stages') loadMappingMode();
+  }, [activeSubTab]);
+
   // --- Inventory Logic ---
   const [exportTarget, setExportTarget] = useState<'inventory' | 'inventory2' | 'inventory3' | 'inventory4' | 'inventory5'>(() => {
     try {
@@ -3775,6 +3882,159 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                 >
                   <ChevronRight className="w-4 h-4" aria-hidden="true" />
                   Buka Menu Tahap
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-white p-5 sm:p-6 rounded-xl border border-slate-200 shadow-sm max-w-2xl mx-auto space-y-4">
+              <div className="flex items-start gap-3">
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+                  mappingMode === 'auto'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                    : 'bg-slate-100 border-slate-200 text-slate-700'
+                }`}>
+                  <Target className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm font-bold text-slate-900">Mode Pemetaan (ID &amp; Rak)</h3>
+                  <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
+                    Manual: staf memilih ID dan Rak sendiri seperti biasa. Otomatis: ID &amp; Rak bergulir sendiri
+                    ({autoPreview.first} sampai {autoPreview.last}, lalu berhenti dan pindah prefix), sedangkan
+                    Kemasan dan SKU tetap dipilih manual oleh staf.
+                  </p>
+                </div>
+                <span className={`text-[11px] font-bold px-2 py-1 rounded-md border shrink-0 ${
+                  isLoadingMappingMode
+                    ? 'bg-slate-50 text-slate-600 border-slate-200'
+                    : mappingMode === 'auto'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : 'bg-slate-100 text-slate-700 border-slate-200'
+                }`}>
+                  {isLoadingMappingMode ? 'Memuat...' : mappingMode === 'auto' ? 'Otomatis' : 'Manual'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={isSavingMappingMode}
+                  onClick={() => saveMappingMode('manual')}
+                  aria-pressed={mappingMode === 'manual'}
+                  className={`min-h-[64px] p-3 rounded-xl border text-left transition-colors disabled:opacity-60 ${
+                    mappingMode === 'manual'
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
+                  }`}
+                >
+                  <span className="text-xs font-bold block">Manual</span>
+                  <span className={`text-[11px] block mt-0.5 ${mappingMode === 'manual' ? 'text-slate-300' : 'text-slate-500'}`}>
+                    Staf pilih ID &amp; Rak sendiri
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isSavingMappingMode}
+                  onClick={() => saveMappingMode('auto')}
+                  aria-pressed={mappingMode === 'auto'}
+                  className={`min-h-[64px] p-3 rounded-xl border text-left transition-colors disabled:opacity-60 ${
+                    mappingMode === 'auto'
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
+                  }`}
+                >
+                  <span className="text-xs font-bold block">Otomatis</span>
+                  <span className={`text-[11px] block mt-0.5 ${mappingMode === 'auto' ? 'text-emerald-100' : 'text-slate-500'}`}>
+                    ID &amp; Rak bergulir otomatis
+                  </span>
+                </button>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 sm:p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700">Konfigurasi Penomoran Otomatis</span>
+                  <span className="text-[11px] font-mono font-bold text-slate-600 tabular-nums shrink-0">{autoPreview.total} slot</span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <label className="space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wide text-slate-600 block">Prefix (ID)</span>
+                    <input
+                      type="text"
+                      value={autoForm.prefix}
+                      onChange={(e) => setAutoForm(f => ({ ...f, prefix: e.target.value.toUpperCase() }))}
+                      className="w-full min-h-[44px] px-3 rounded-lg border border-slate-300 bg-white font-mono font-bold text-sm text-slate-900 outline-none focus:border-blue-500"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wide text-slate-600 block">Mulai dari</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={9999}
+                      value={autoForm.start}
+                      onChange={(e) => {
+                        const next = Number(e.target.value);
+                        setAutoForm(f => ({ ...f, start: Number.isFinite(next) ? Math.min(9999, Math.max(1, Math.round(next))) : 1 }));
+                      }}
+                      className="w-full min-h-[44px] px-3 rounded-lg border border-slate-300 bg-white font-mono font-bold text-sm text-slate-900 outline-none focus:border-blue-500 tabular-nums"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wide text-slate-600 block">Maks rak</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={9999}
+                      value={autoForm.max}
+                      onChange={(e) => {
+                        const next = Number(e.target.value);
+                        setAutoForm(f => ({ ...f, max: Number.isFinite(next) ? Math.min(9999, Math.max(1, Math.round(next))) : 30 }));
+                      }}
+                      className="w-full min-h-[44px] px-3 rounded-lg border border-slate-300 bg-white font-mono font-bold text-sm text-slate-900 outline-none focus:border-blue-500 tabular-nums"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wide text-slate-600 block">Digit angka</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={4}
+                      value={autoForm.pad}
+                      onChange={(e) => {
+                        const next = Number(e.target.value);
+                        setAutoForm(f => ({ ...f, pad: Number.isFinite(next) ? Math.min(4, Math.max(1, Math.round(next))) : 2 }));
+                      }}
+                      className="w-full min-h-[44px] px-3 rounded-lg border border-slate-300 bg-white font-mono font-bold text-sm text-slate-900 outline-none focus:border-blue-500 tabular-nums"
+                    />
+                  </label>
+                </div>
+
+                <label className="space-y-1 block">
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-slate-600 block">Prefix yang bisa dipilih staf (pisahkan dengan koma)</span>
+                  <input
+                    type="text"
+                    value={autoForm.prefixes}
+                    onChange={(e) => setAutoForm(f => ({ ...f, prefixes: e.target.value }))}
+                    placeholder="A1, A2, A3, A4, A5"
+                    className="w-full min-h-[44px] px-3 rounded-lg border border-slate-300 bg-white font-mono font-semibold text-sm text-slate-900 outline-none focus:border-blue-500"
+                  />
+                </label>
+
+                <p className="text-[11px] text-slate-700 bg-white border border-slate-200 rounded-lg px-3 py-2 leading-relaxed">
+                  Rak bergulir <span className="font-mono font-bold">{autoPreview.first}</span> sampai{' '}
+                  <span className="font-mono font-bold">{autoPreview.last}</span> ({autoPreview.total} rak). Setelah{' '}
+                  <span className="font-mono font-bold">{autoPreview.last}</span> tidak ada lanjutan, staf memilih prefix lain
+                  (contoh A2). Kemasan dan SKU tetap diisi manual.
+                </p>
+
+                <button
+                  type="button"
+                  disabled={isSavingMappingMode}
+                  onClick={() => saveMappingMode(mappingMode)}
+                  className="min-h-[48px] w-full px-4 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl font-bold text-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  <Save className="w-4 h-4" aria-hidden="true" />
+                  {isSavingMappingMode ? 'Menyimpan...' : 'Simpan Konfigurasi Otomatis'}
                 </button>
               </div>
             </div>
