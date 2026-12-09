@@ -108,8 +108,8 @@ interface MainLayoutProps {
   isSyncing: boolean;
   duplicateWarning: any;
   setDuplicateWarning: (val: any) => void;
-  duplicateRejected?: { show: boolean; rackCode: string; sku: string; existingRack?: string; reason?: 'same_rack' | 'different_rack' };
-  setDuplicateRejected?: (val: { show: boolean; rackCode: string; sku: string; existingRack?: string; reason?: 'same_rack' | 'different_rack' }) => void;
+  duplicateRejected?: { show: boolean; rackCode: string; sku: string; existingRack?: string; stageLabel?: string; reason?: 'same_rack' | 'different_rack' };
+  setDuplicateRejected?: (val: { show: boolean; rackCode: string; sku: string; existingRack?: string; stageLabel?: string; reason?: 'same_rack' | 'different_rack' }) => void;
   confirmOverwrite: () => void;
   onRefresh: (config: any) => void;
   onScanClick: () => void;
@@ -433,8 +433,8 @@ const MainLayout = ({
                   </h3>
                   <p className="text-xs text-slate-600 font-medium mt-0.5">
                     {duplicateRejected.reason === 'different_rack'
-                      ? 'Barang dengan SKU ini sudah terdaftar pada koordinat rak lain.'
-                      : 'Kombinasi Lokasi Rak dan SKU ini sudah ada di sistem.'}
+                      ? `Barang dengan SKU ini sudah terdaftar pada koordinat rak lain di ${duplicateRejected.stageLabel || 'tahap ini'}.`
+                      : `Kombinasi Lokasi Rak dan SKU ini sudah ada di ${duplicateRejected.stageLabel || 'tahap ini'}.`}
                   </p>
                 </div>
               </div>
@@ -469,6 +469,12 @@ const MainLayout = ({
                     {duplicateRejected.sku}
                   </div>
                 </div>
+                <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-200">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Tahap Diperiksa:</span>
+                  <span className="font-mono font-bold text-xs bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200 text-blue-800">
+                    {duplicateRejected.stageLabel || '-'}
+                  </span>
+                </div>
               </div>
 
               <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-950 leading-relaxed space-y-1">
@@ -478,14 +484,14 @@ const MainLayout = ({
                 </div>
                 {duplicateRejected.reason === 'different_rack' ? (
                   <>
-                    <div>• Satu SKU <strong>hanya boleh terdaftar di 1 koordinat rak</strong>.</div>
-                    <div>• SKU ini sudah terdaftar pada rak <strong>{duplicateRejected.existingRack}</strong>.</div>
+                    <div>• Dalam satu tahap, satu SKU <strong>hanya boleh terdaftar di 1 koordinat rak</strong>.</div>
+                    <div>• SKU ini sudah terdaftar pada rak <strong>{duplicateRejected.existingRack}</strong> ({duplicateRejected.stageLabel || 'tahap ini'}).</div>
                     <div className="text-rose-800 font-bold pt-1">• Data ini otomatis DITOLAK dan TIDAK disimpan ke database Supabase.</div>
                   </>
                 ) : (
                   <>
                     <div>• Satu rak <strong>bisa memuat banyak SKU berbeda</strong> (tetap diizinkan).</div>
-                    <div>• Namun SKU yang <strong>sama persis</strong> tidak boleh didaftarkan ulang pada rak yang sama.</div>
+                    <div>• Namun SKU yang <strong>sama persis</strong> tidak boleh didaftarkan ulang pada rak yang sama <strong>di tahap yang sama</strong>.</div>
                     <div className="text-rose-800 font-bold pt-1">• Data ini otomatis DITOLAK dan TIDAK disimpan ke database Supabase.</div>
                   </>
                 )}
@@ -644,7 +650,6 @@ export default function App() {
   const [pickerSearch, setPickerSearch] = useState<string>('');
   const [pickerPage, setPickerPage] = useState<number>(1);
   const [pickerPageSize, setPickerPageSize] = useState<number>(50);
-  const [duplicateSkuConfig, setDuplicateSkuConfig] = useState<{ stages: string[] }>({ stages: ['inventory'] });
   const [activeMappingStage, setActiveMappingStage] = useState<MappingStage>('inventory');
   const getStageLabel = (stageKey: string) =>
     stageKey === 'inventory' ? 'Tahap 1' : `Tahap ${stageKey.replace('inventory', '')}`;
@@ -759,6 +764,7 @@ export default function App() {
     rackCode: string;
     sku: string;
     existingRack?: string;
+    stageLabel?: string;
     reason?: 'same_rack' | 'different_rack';
   }>({ show: false, rackCode: '', sku: '' });
   
@@ -1301,10 +1307,9 @@ export default function App() {
           setStageSettings(finalSettings);
         }
 
-        const { data: dupData } = await supabase.from('app_settings').select('settings').eq('id', 'duplicate_sku_config').maybeSingle();
-        if (dupData?.settings?.stages && Array.isArray(dupData.settings.stages) && dupData.settings.stages.length > 0) {
-          setDuplicateSkuConfig(dupData.settings);
-        }
+        // Catatan: laporan Duplikat SKU di dasbor operator kini mengikuti TAHAP AKTIF,
+        // bukan lagi daftar tahap dari app_settings.duplicate_sku_config (config itu
+        // tetap dipakai di Admin Panel untuk pemantauan lintas tahap).
 
         const { data: mappingStageData } = await supabase.from('app_settings').select('settings').eq('id', 'active_mapping_stage').maybeSingle();
         const savedMappingStage = mappingStageData?.settings?.stage;
@@ -1856,10 +1861,12 @@ export default function App() {
         console.error('Gagal memverifikasi tahap aktif:', stageErr);
       }
 
-      // Verifikasi 1: Cek di memori lokal (Tahap target aktif + tahap monitoring duplikat)
+      // Verifikasi 1: Cek di memori lokal — HANYA tabel tahap yang sedang aktif.
+      // Data tahap lain (mis. Tahap 1 = tabel inventory) punya tabelnya sendiri,
+      // jadi tidak boleh memblokir pemetaan di Tahap 2 (tabel inventory2) dan seterusnya.
       const targetTable = activeStageRef.current;
-      const configuredStages = duplicateSkuConfig.stages || ['inventory'];
-      const stagesToCheck = Array.from(new Set([...configuredStages, targetTable]));
+      const targetStageLabel = getStageLabel(targetTable);
+      const stagesToCheck = [targetTable];
       const stageSourcesMap: Record<string, { items: InventoryItem[]; label: string }> = {
         inventory: { items: inventory, label: 'Tahap 1' },
         inventory2: { items: inventory2, label: 'Tahap 2' },
@@ -1880,7 +1887,8 @@ export default function App() {
         resolveSku(item.sku || '').trim().toLowerCase() === resolvedSku.toLowerCase()
       );
 
-      // Verifikasi 2: Cek langsung di database Supabase pada seluruh tahap yang dicek untuk sinkronisasi multi-operator
+      // Verifikasi 2: Cek langsung di database Supabase pada tabel tahap aktif saja
+      // (sinkronisasi multi-operator, tanpa mencampur data tahap lain)
       let existingInDb: { shelf_id: string; sku: string } | null = null;
       try {
         const dbResults = await Promise.all(
@@ -1913,13 +1921,14 @@ export default function App() {
           rackCode,
           sku: resolvedSku,
           existingRack: existingShelf,
+          stageLabel: targetStageLabel,
           reason: isSameRack ? 'same_rack' : 'different_rack'
         });
 
         if (isSameRack) {
-          addToast(`Ditolak: Rak ${rackCode} dengan SKU ini sudah terdaftar!`, 'error');
+          addToast(`Ditolak: di ${targetStageLabel}, rak ${rackCode} dengan SKU ini sudah terdaftar!`, 'error');
         } else {
-          addToast(`Ditolak: SKU ini sudah terdaftar di rak lain (${existingShelf})!`, 'error');
+          addToast(`Ditolak: di ${targetStageLabel}, SKU ini sudah terdaftar di rak lain (${existingShelf})!`, 'error');
         }
         return; // STOP! JANGAN simpan ke Supabase!
       }
@@ -2300,22 +2309,22 @@ export default function App() {
 
 
   // --- Kalkulasi Duplikat SKU & ID Rak Sama SKU Beda untuk Dasbor ---
-  const duplicateDashboardItems = useMemo(() => {
-    const stages = duplicateSkuConfig.stages || ['inventory'];
-    const stageSources = [
-      { key: 'inventory', label: 'Tahap 1', items: inventory },
-      { key: 'inventory2', label: 'Tahap 2', items: inventory2 },
-      { key: 'inventory3', label: 'Tahap 3', items: inventory3 },
-      { key: 'inventory4', label: 'Tahap 4', items: inventory4 },
-      { key: 'inventory5', label: 'Tahap 5', items: inventory5 },
-    ];
-    const itemsWithStage: (InventoryItem & { _stageTable: string; _stageLabel: string })[] = [];
+  // PENTING: laporan duplikat dihitung PER TAHAP, mengikuti tahap pemetaan yang aktif.
+  // Tahap 1 = tabel inventory, Tahap 2 = tabel inventory2, dst.
+  // Rak atau SKU yang sama di tahap berbeda BUKAN duplikat karena tabelnya berbeda,
+  // jadi data antar tahap tidak boleh digabung di laporan operator.
+  const activeStageItems = useMemo(() => {
+    const stageKey = activeMappingStage;
+    const stageLabel = getStageLabel(stageKey);
+    return (stageInventorySources[stageKey] || []).map(item => ({
+      ...item,
+      _stageTable: stageKey,
+      _stageLabel: stageLabel
+    })) as (InventoryItem & { _stageTable: string; _stageLabel: string })[];
+  }, [stageInventorySources, activeMappingStage]);
 
-    for (const src of stageSources) {
-      if (stages.includes(src.key)) {
-        src.items.forEach(i => itemsWithStage.push({ ...i, _stageTable: src.key, _stageLabel: src.label }));
-      }
-    }
+  const duplicateDashboardItems = useMemo(() => {
+    const itemsWithStage = activeStageItems;
 
     const skuGroups = new Map<string, typeof itemsWithStage>();
     for (const it of itemsWithStage) {
@@ -2340,7 +2349,7 @@ export default function App() {
       if (cmp !== 0) return cmp;
       return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
     });
-  }, [duplicateSkuConfig, inventory, inventory2, inventory3, inventory4, inventory5]);
+  }, [activeStageItems]);
 
   const filteredDuplicateDashboard = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -2352,20 +2361,11 @@ export default function App() {
     );
   }, [duplicateDashboardItems, searchQuery]);
 
-  // Cek ID rak (shelfId lengkap) sama tapi SKU berbeda lintas Tahap 1 s/d 5
+  // Cek ID rak sama tapi SKU berbeda — HANYA di tahap aktif (Tahap 1 / 2 / 3 / 4 / 5).
+  // Contoh: rak B1-34 dipakai SKU A di Tahap 1 dan SKU B di Tahap 2 -> bukan duplikat,
+  // karena keduanya tersimpan di tabel berbeda. Yang dicek hanya tabrakan di tahap ini.
   const duplicateShelfDashboardItems = useMemo(() => {
-    const stageSources = [
-      { key: 'inventory', label: 'Tahap 1', items: inventory },
-      { key: 'inventory2', label: 'Tahap 2', items: inventory2 },
-      { key: 'inventory3', label: 'Tahap 3', items: inventory3 },
-      { key: 'inventory4', label: 'Tahap 4', items: inventory4 },
-      { key: 'inventory5', label: 'Tahap 5', items: inventory5 },
-    ];
-    const itemsWithStage: (InventoryItem & { _stageTable: string; _stageLabel: string })[] = [];
-
-    for (const src of stageSources) {
-      src.items.forEach(i => itemsWithStage.push({ ...i, _stageTable: src.key, _stageLabel: src.label }));
-    }
+    const itemsWithStage = activeStageItems;
 
     const shelfGroups = new Map<string, typeof itemsWithStage>();
     for (const it of itemsWithStage) {
@@ -2396,7 +2396,7 @@ export default function App() {
       if (skuCmp !== 0) return skuCmp;
       return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
     });
-  }, [inventory, inventory2, inventory3, inventory4, inventory5, skuMaster]);
+  }, [activeStageItems, skuMaster]);
 
   const filteredDuplicateShelfDashboard = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -3119,7 +3119,7 @@ export default function App() {
                         ? 'border-blue-600 text-slate-900 font-semibold' 
                         : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
                     }`}
-                    title="Tampilkan data duplikat SKU lintas rak"
+                    title={`Tampilkan duplikat SKU di ${getStageLabel(activeMappingStage)} (tabel ${activeMappingStage})`}
                   >
                     {duplicateDashboardItems.length > 0 && (
                       <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
@@ -3148,7 +3148,7 @@ export default function App() {
                         ? 'border-blue-600 text-slate-900 font-semibold' 
                         : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
                     }`}
-                    title="Cek koordinat rak sama dengan SKU berbeda di Tahap 1-5"
+                    title={`Cek koordinat rak sama dengan SKU berbeda di ${getStageLabel(activeMappingStage)} (tabel ${activeMappingStage})`}
                   >
                     {duplicateShelfDashboardItems.length > 0 && (
                       <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
@@ -3485,9 +3485,9 @@ export default function App() {
               ) : (dashboardView === 'duplicate_sku' || dashboardView === 'duplicate_shelf') ? (() => {
                 const isShelfDupMode = dashboardView === 'duplicate_shelf';
                 const dupList = isShelfDupMode ? filteredDuplicateShelfDashboard : filteredDuplicateDashboard;
-                const stageScopeText = isShelfDupMode
-                  ? 'Tahap 1 - 5'
-                  : duplicateSkuConfig.stages.map(s => s === 'inventory' ? 'Tahap 1' : `Tahap ${s.replace('inventory', '')}`).join(', ');
+                // Cakupan laporan = tahap aktif saja (Tahap 1 / 2 / 3 / 4 / 5)
+                const stageScopeText = getStageLabel(activeMappingStage);
+                const stageScopeTable = activeMappingStage;
 
                 if (dupList.length === 0) {
                   return (
@@ -3500,8 +3500,11 @@ export default function App() {
                         {searchQuery
                           ? 'Tidak ada data yang sesuai pencarian'
                           : isShelfDupMode
-                            ? 'Seluruh koordinat rak dari Tahap 1 sampai 5 hanya memiliki satu SKU'
-                            : 'Seluruh SKU di tahap terpilih berada di lokasi rak yang unik'}
+                            ? `Seluruh koordinat rak di ${stageScopeText} hanya memiliki satu SKU`
+                            : `Seluruh SKU di ${stageScopeText} berada di lokasi rak yang unik`}
+                      </p>
+                      <p className="text-slate-500 text-[11px] mt-2 font-mono">
+                        Diperiksa: {stageScopeText} (tabel {stageScopeTable})
                       </p>
                     </div>
                   );
@@ -3514,7 +3517,7 @@ export default function App() {
                         Ditemukan <strong className="font-mono font-semibold">{dupList.length}</strong>{' '}
                         {isShelfDupMode ? 'baris dengan koordinat rak sama tetapi SKU berbeda' : 'baris SKU sama di koordinat rak berbeda'}
                       </span>
-                      <span className="text-xs font-medium text-amber-900">
+                      <span className="text-xs font-medium text-amber-900" title={`Diperiksa hanya tabel ${stageScopeTable}`}>
                         {stageScopeText}
                       </span>
                     </div>
