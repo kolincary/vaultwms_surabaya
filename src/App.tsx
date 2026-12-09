@@ -581,6 +581,30 @@ const normalizeAutoMapping = (raw: any): AutoMappingConfig => {
 const formatAutoRackNumber = (value: number, pad: number) =>
   String(Math.max(0, Math.round(value))).padStart(Math.min(4, Math.max(1, pad)), '0');
 
+// Indeks rak terpakai untuk SATU tabel tahap saja
+// (Tahap 1 = inventory, Tahap 2 = inventory2, Tahap 3 = inventory3, dst).
+// Hasil: Map<prefix, Map<nomor, SKU pemilik>>.
+// Dibandingkan sebagai ANGKA supaya B1-34 dianggap sama dengan B1-034,
+// dan sengaja dihitung per tabel: data Tahap 1 tidak boleh tercampur ke Tahap 2 dan sebaliknya.
+const buildMappedSlotIndex = (items: InventoryItem[]) => {
+  const map = new Map<string, Map<number, string>>();
+  for (const item of items) {
+    const parts = String(item.shelfId || '').toUpperCase().split('-');
+    if (parts.length < 2) continue;
+    const prefix = parts[0].trim();
+    const num = parseInt(parts[1], 10);
+    if (!prefix || !Number.isFinite(num)) continue;
+    const owner = String(item.sku || '').trim();
+    const bucket = map.get(prefix);
+    if (bucket) {
+      if (!bucket.has(num)) bucket.set(num, owner);
+    } else {
+      map.set(prefix, new Map<number, string>([[num, owner]]));
+    }
+  }
+  return map;
+};
+
 export default function App() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -904,39 +928,22 @@ export default function App() {
     loadCache();
   }, []);
 
-  // Computed used sets to hide already mapped items in the Form  // Multi-Inventory Tracker
-  const usedRacks = useMemo(() => new Set([...inventory.map(i => i.shelfId), ...inventory2.map(i => i.shelfId)]), [inventory, inventory2]);
-  const usedSkus = useMemo(() => new Set([...inventory.map(i => i.sku), ...inventory2.map(i => i.sku)]), [inventory, inventory2]);
+  // Data mentah per tabel tahap: Tahap 1 = inventory, Tahap 2 = inventory2, dst.
+  const stageInventorySources = useMemo(() => ({
+    inventory,
+    inventory2,
+    inventory3,
+    inventory4,
+    inventory5
+  }), [inventory, inventory2, inventory3, inventory4, inventory5]);
 
-  // Semua rak yang sudah terpakai per prefix (mis. B1 -> { 34: 'SKU ...', 35: '...' }) di seluruh tahap.
-  // Dibandingkan sebagai ANGKA supaya B1-34 dan B1-034 dianggap slot yang sama
-  // (kalau dibandingkan sebagai teks, rak yang sudah terpakai bisa dianggap kosong sehingga nomornya dobel).
-  // Nilai map = SKU pemilik slot, dipakai untuk memberi tahu staf siapa yang menempati nomor tersebut.
-  const mappedSlotsByPrefix = useMemo(() => {
-    const map = new Map<string, Map<number, string>>();
-    const register = (items: InventoryItem[]) => {
-      for (const item of items) {
-        const parts = String(item.shelfId || '').toUpperCase().split('-');
-        if (parts.length < 2) continue;
-        const prefix = parts[0].trim();
-        const num = parseInt(parts[1], 10);
-        if (!prefix || !Number.isFinite(num)) continue;
-        const owner = String(item.sku || '').trim();
-        const bucket = map.get(prefix);
-        if (bucket) {
-          if (!bucket.has(num)) bucket.set(num, owner);
-        } else {
-          map.set(prefix, new Map<number, string>([[num, owner]]));
-        }
-      }
-    };
-    register(inventory);
-    register(inventory2);
-    register(inventory3);
-    register(inventory4);
-    register(inventory5);
-    return map;
-  }, [inventory, inventory2, inventory3, inventory4, inventory5]);
+  // Rak terpakai HANYA dari tabel tahap yang sedang aktif (target pemetaan).
+  // Jadi rak yang sudah dipakai di Tahap 2 tidak lagi mengganggu penomoran di Tahap 1,
+  // begitu juga sebaliknya. Nilai map = SKU pemilik slot untuk pesan peringatan.
+  const mappedSlotsByPrefix = useMemo(
+    () => buildMappedSlotIndex(stageInventorySources[activeMappingStage] || []),
+    [stageInventorySources, activeMappingStage]
+  );
 
   // Slot otomatis berikutnya: A1-01 -> A1-02 -> ... -> A1-3000 (berhenti, tidak lanjut ke A1-3001)
   const autoSlot = useMemo(() => {
@@ -4766,9 +4773,15 @@ export default function App() {
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
                             <RefreshCw className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-900">ID &amp; Rak Otomatis</span>
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-900 truncate">
+                              ID &amp; Rak Otomatis
+                              <span className="ml-1.5 px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200 text-[9px] font-mono align-middle">
+                                {getStageLabel(activeMappingStage)}
+                              </span>
+                            </span>
                           </div>
                           <span
+                            title={`Rak terpakai di ${getStageLabel(activeMappingStage)} (tabel ${activeMappingStage})`}
                             className={`text-[10px] font-mono font-bold px-2 py-1 rounded-md border tabular-nums shrink-0 ${
                               autoSlot.isFull
                                 ? 'bg-rose-50 text-rose-700 border-rose-200'
@@ -5025,6 +5038,8 @@ export default function App() {
                           {autoSlot.startFrom > autoMappingConfig.max && (
                             <> Mulai dari <span className="font-bold">{autoSlot.startFrom}</span> melewati batas admin, jadi batasnya ikut naik sampai <span className="font-bold">{autoSlot.max}</span>.</>
                           )}
+                          {' '}Rak terpakai dihitung dari <span className="font-bold">tabel {getStageLabel(activeMappingStage)} ({activeMappingStage})</span> saja,
+                          jadi data tahap lain tidak ikut tercampur.
                         </p>
                       </div>
                     )}
