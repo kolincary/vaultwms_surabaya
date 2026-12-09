@@ -530,6 +530,9 @@ const MainLayout = ({
   );
 };
 
+const MAPPING_STAGES = ['inventory', 'inventory2', 'inventory3', 'inventory4', 'inventory5'] as const;
+type MappingStage = (typeof MAPPING_STAGES)[number];
+
 export default function App() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -570,6 +573,9 @@ export default function App() {
   const [pickerPage, setPickerPage] = useState<number>(1);
   const [pickerPageSize, setPickerPageSize] = useState<number>(50);
   const [duplicateSkuConfig, setDuplicateSkuConfig] = useState<{ stages: string[] }>({ stages: ['inventory'] });
+  const [activeMappingStage, setActiveMappingStage] = useState<MappingStage>('inventory');
+  const getStageLabel = (stageKey: string) =>
+    stageKey === 'inventory' ? 'Tahap 1' : `Tahap ${stageKey.replace('inventory', '')}`;
   const [editingDupDashboardItem, setEditingDupDashboardItem] = useState<{
     id: string;
     shelfId: string;
@@ -918,6 +924,17 @@ export default function App() {
     }, 3000);
   };
 
+  // Tahap pemetaan aktif: ref menyimpan nilai terbaru agar scan masuk tidak pernah memakai tabel yang salah
+  const activeStageRef = useRef<MappingStage>('inventory');
+  const [realtimeStatus, setRealtimeStatus] = useState<'connecting' | 'live' | 'offline'>('connecting');
+
+  const applyRemoteMappingStage = (nextStage: MappingStage, announce = true) => {
+    if (activeStageRef.current === nextStage) return;
+    activeStageRef.current = nextStage;
+    setActiveMappingStage(nextStage);
+    if (announce) addToast(`Admin mengubah target pemetaan ke ${getStageLabel(nextStage)}`, 'info');
+  };
+
   // Auto-scroll logic to highlight the active Tahap
   useEffect(() => {
     const performScroll = () => {
@@ -1067,6 +1084,12 @@ export default function App() {
         const { data: dupData } = await supabase.from('app_settings').select('settings').eq('id', 'duplicate_sku_config').maybeSingle();
         if (dupData?.settings?.stages && Array.isArray(dupData.settings.stages) && dupData.settings.stages.length > 0) {
           setDuplicateSkuConfig(dupData.settings);
+        }
+
+        const { data: mappingStageData } = await supabase.from('app_settings').select('settings').eq('id', 'active_mapping_stage').maybeSingle();
+        const savedMappingStage = mappingStageData?.settings?.stage;
+        if (savedMappingStage && MAPPING_STAGES.includes(savedMappingStage)) {
+          applyRemoteMappingStage(savedMappingStage as MappingStage, false);
         }
       } catch (err) {
         console.error("Gagal load setting", err);
@@ -1414,10 +1437,22 @@ export default function App() {
       syncTimeout = setTimeout(() => syncInventoryOnly(), 2000);
     };
 
+    // Perubahan tahap aktif langsung diterapkan tanpa menunggu refetch penuh
+    const handleAppSettingsChange = (payload: any) => {
+      if (payload?.new?.id === 'active_mapping_stage') {
+        const nextStage = payload?.new?.settings?.stage;
+        if (nextStage && MAPPING_STAGES.includes(nextStage)) {
+          applyRemoteMappingStage(nextStage as MappingStage, true);
+        }
+        return;
+      }
+      debouncedFetchData();
+    };
+
     // Realtime persistence
     const invChannel = supabase
       .channel('db-changes')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'app_settings' }, debouncedFetchData)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'app_settings' }, handleAppSettingsChange)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'sku_all_master_new' }, debouncedFetchData)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'sku_master' }, debouncedFetchData)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'racks_master' }, debouncedFetchData)
@@ -1430,7 +1465,11 @@ export default function App() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'scan_verifications' }, debouncedSyncInventory)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'print_queue' }, () => fetchPrintQueue())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'print_history' }, () => fetchPrintHistory())
-      .subscribe();
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') setRealtimeStatus('live');
+        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') setRealtimeStatus('offline');
+        else setRealtimeStatus('connecting');
+      });
 
     return () => {
       clearTimeout(fetchTimeout);
@@ -1438,6 +1477,30 @@ export default function App() {
       supabase.removeChannel(invChannel);
     };
   }, [user?.uid, isCacheLoaded]);
+
+  // Jaring pengaman: saat realtime terputus, tahap aktif tetap dicek tiap 45 detik
+  useEffect(() => {
+    if (!user?.uid || realtimeStatus === 'live') return;
+
+    let isCancelled = false;
+    const pullActiveStage = async () => {
+      try {
+        const { data } = await supabase.from('app_settings').select('settings').eq('id', 'active_mapping_stage').maybeSingle();
+        const nextStage = data?.settings?.stage;
+        if (!isCancelled && nextStage && MAPPING_STAGES.includes(nextStage)) {
+          applyRemoteMappingStage(nextStage as MappingStage, true);
+        }
+      } catch (err) {
+        console.error('Gagal menyinkronkan tahap aktif', err);
+      }
+    };
+
+    const pollTimer = setInterval(pullActiveStage, 45000);
+    return () => {
+      isCancelled = true;
+      clearInterval(pollTimer);
+    };
+  }, [user?.uid, realtimeStatus]);
 
   const handleLogin = async () => {
     const { error } = await supabase.auth.signInWithOAuth({
@@ -1491,35 +1554,61 @@ export default function App() {
       // 1. Jika Rak sama & SKU sama: GAGAL & DITOLAK.
       // 2. Jika SKU sama & Rak beda: JUGA GAGAL & DITOLAK (1 SKU hanya boleh terdaftar pada 1 Rak).
       
-      // Verifikasi 1: Cek di memori lokal (Tahap 1 dan tahap aktif lainnya)
-      const stages = duplicateSkuConfig.stages || ['inventory'];
+      // Verifikasi 0: Ambil ulang tahap aktif dari database agar perubahan admin terbaru tidak terlewat
+      try {
+        const { data: liveStageData } = await supabase
+          .from('app_settings')
+          .select('settings')
+          .eq('id', 'active_mapping_stage')
+          .maybeSingle();
+        const liveStage = liveStageData?.settings?.stage;
+        if (liveStage && MAPPING_STAGES.includes(liveStage)) {
+          applyRemoteMappingStage(liveStage as MappingStage, false);
+        }
+      } catch (stageErr) {
+        console.error('Gagal memverifikasi tahap aktif:', stageErr);
+      }
+
+      // Verifikasi 1: Cek di memori lokal (Tahap target aktif + tahap monitoring duplikat)
+      const targetTable = activeStageRef.current;
+      const configuredStages = duplicateSkuConfig.stages || ['inventory'];
+      const stagesToCheck = Array.from(new Set([...configuredStages, targetTable]));
+      const stageSourcesMap: Record<string, { items: InventoryItem[]; label: string }> = {
+        inventory: { items: inventory, label: 'Tahap 1' },
+        inventory2: { items: inventory2, label: 'Tahap 2' },
+        inventory3: { items: inventory3, label: 'Tahap 3' },
+        inventory4: { items: inventory4, label: 'Tahap 4' },
+        inventory5: { items: inventory5, label: 'Tahap 5' },
+      };
+
       const localPool: { shelfId: string; sku: string; stageLabel: string }[] = [];
-      if (stages.includes('inventory')) inventory.forEach(i => localPool.push({ shelfId: i.shelfId, sku: i.sku, stageLabel: 'Tahap 1' }));
-      if (stages.includes('inventory2')) inventory2.forEach(i => localPool.push({ shelfId: i.shelfId, sku: i.sku, stageLabel: 'Tahap 2' }));
-      if (stages.includes('inventory3')) inventory3.forEach(i => localPool.push({ shelfId: i.shelfId, sku: i.sku, stageLabel: 'Tahap 3' }));
-      if (stages.includes('inventory4')) inventory4.forEach(i => localPool.push({ shelfId: i.shelfId, sku: i.sku, stageLabel: 'Tahap 4' }));
-      if (stages.includes('inventory5')) inventory5.forEach(i => localPool.push({ shelfId: i.shelfId, sku: i.sku, stageLabel: 'Tahap 5' }));
+      for (const stageKey of stagesToCheck) {
+        const src = stageSourcesMap[stageKey];
+        if (src) {
+          src.items.forEach(i => localPool.push({ shelfId: i.shelfId, sku: i.sku, stageLabel: src.label }));
+        }
+      }
 
       const existingInLocal = localPool.find(item => 
         resolveSku(item.sku || '').trim().toLowerCase() === resolvedSku.toLowerCase()
       );
 
-      // Verifikasi 2: Cek langsung di database Supabase untuk memastikan sinkronisasi multi-operator
+      // Verifikasi 2: Cek langsung di database Supabase pada seluruh tahap yang dicek untuk sinkronisasi multi-operator
       let existingInDb: { shelf_id: string; sku: string } | null = null;
       try {
-        const { data: dbRows, error: dbErr } = await supabase
-          .from('inventory')
-          .select('id, shelf_id, sku')
-          .ilike('sku', resolvedSku);
-
-        if (!dbErr && dbRows && dbRows.length > 0) {
-          const match = dbRows.find(row => 
-            resolveSku(row.sku || '').trim().toLowerCase() === resolvedSku.toLowerCase()
-          );
-          if (match) {
-            existingInDb = match;
-          }
-        }
+        const dbResults = await Promise.all(
+          stagesToCheck.map(async (tbl) => {
+            const { data: dbRows, error: dbErr } = await supabase
+              .from(tbl)
+              .select('id, shelf_id, sku')
+              .ilike('sku', resolvedSku);
+            if (dbErr || !dbRows) return null;
+            return dbRows.find(row =>
+              resolveSku(row.sku || '').trim().toLowerCase() === resolvedSku.toLowerCase()
+            ) || null;
+          })
+        );
+        existingInDb = dbResults.find(Boolean) || null;
       } catch (checkErr) {
         console.error('Error saat verifikasi duplikat di Supabase:', checkErr);
       }
@@ -1548,7 +1637,7 @@ export default function App() {
         return; // STOP! JANGAN simpan ke Supabase!
       }
 
-      // Save to Tahap 1 (inventory table)
+      // Save to active target stage table (e.g. inventory2 / Tahap 2)
       const newData = {
         shelf_id: rackCode,
         sku: resolvedSku,
@@ -1557,7 +1646,7 @@ export default function App() {
         sub_type: kemasanClean || null
       };
 
-      await performSave({ ...newData, _targetTable: 'inventory' });
+      await performSave({ ...newData, _targetTable: targetTable });
     } catch (error: any) {
       addToast('Gagal memverifikasi pemetaan: ' + error.message, 'error');
     }
@@ -1608,7 +1697,7 @@ export default function App() {
 
       await syncInventoryOnly();
       
-      addToast(`Rak ${cleanData.shelf_id} berhasil dipetakan!`, 'success');
+      addToast(`Rak ${cleanData.shelf_id} berhasil dipetakan ke ${getStageLabel(targetTable)}!`, 'success');
       setMappingForm({ id: '', rak: '', kemasan: '', sku: '' });
       setSkuSearch('');
       setIdSearch('');
@@ -4240,11 +4329,39 @@ export default function App() {
 
           {activeTab === 'mapping' && (
             <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="space-y-4 pb-20">
-              <div className="flex items-center justify-between px-0.5">
+              <div className="flex items-center justify-between gap-2 px-0.5">
                 <div className="flex items-center gap-2">
                   <MapPin className="text-blue-600 w-5 h-5" />
                   <h2 className="text-slate-900 font-bold text-base sm:text-lg tracking-tight">Stasiun Pemetaan</h2>
                 </div>
+                <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-blue-50 text-blue-800 border border-blue-200 tabular-nums shrink-0">
+                  Target: {getStageLabel(activeMappingStage)}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 px-0.5">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-[11px] font-bold ${
+                    realtimeStatus === 'live'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : realtimeStatus === 'connecting'
+                        ? 'bg-amber-50 text-amber-800 border-amber-200'
+                        : 'bg-red-50 text-red-800 border-red-200'
+                  }`}
+                >
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      realtimeStatus === 'live' ? 'bg-emerald-600' : realtimeStatus === 'connecting' ? 'bg-amber-500' : 'bg-red-600'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {realtimeStatus === 'live' ? 'Tersambung real-time' : realtimeStatus === 'connecting' ? 'Menyambung...' : 'Terputus'}
+                </span>
+                {realtimeStatus !== 'live' && (
+                  <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-1 rounded-md">
+                    Sinkronisasi tertunda, target tahap dicek ulang otomatis
+                  </span>
+                )}
               </div>
               
               <form onSubmit={handleSaveMapping} className="space-y-4">
@@ -4881,6 +4998,45 @@ export default function App() {
                 </div>
               </div>
 
+              {/* Tahap Tujuan Pemetaan (read-only untuk operator) */}
+              <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">Tahap Tujuan Pemetaan</span>
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-[11px] font-bold ${
+                      realtimeStatus === 'live'
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : realtimeStatus === 'connecting'
+                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                          : 'bg-red-50 text-red-800 border-red-200'
+                    }`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        realtimeStatus === 'live' ? 'bg-emerald-600' : realtimeStatus === 'connecting' ? 'bg-amber-500' : 'bg-red-600'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    {realtimeStatus === 'live' ? 'Real-time' : realtimeStatus === 'connecting' ? 'Menyambung' : 'Terputus'}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 p-3 rounded-lg bg-blue-50 border border-blue-200">
+                  <div className="min-w-0">
+                    <span className="font-mono text-sm font-bold text-blue-900 block">{getStageLabel(activeMappingStage)}</span>
+                    <span className="text-[11px] text-blue-800 block">Semua scan masuk disimpan ke tahap ini</span>
+                  </div>
+                  <span className="font-mono text-[10px] font-bold px-2 py-1 rounded bg-white text-blue-800 border border-blue-200 uppercase tracking-wider shrink-0">
+                    Dikunci Admin
+                  </span>
+                </div>
+
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  Perubahan tahap hanya dapat dilakukan admin. Halaman ini otomatis mengikuti perubahan tanpa perlu muat
+                  ulang.
+                </p>
+              </div>
+
               {/* Database & Local Cache Status */}
               <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
                 <div className="flex items-center justify-between">
@@ -5242,7 +5398,7 @@ export default function App() {
       } />
 
         {user && isAdmin && (
-          <Route path="/admin" element={<AdminPanel user={user} inventory={inventory} inventory2={inventory2} inventory3={inventory3} inventory4={inventory4} inventory5={inventory5} allInventoryMaster={allInventoryMaster} stageSettings={stageSettings} skuMaster={skuMaster} racksMaster={racksMaster} addToast={addToast} onRefresh={fetchData} />} />
+          <Route path="/admin" element={<AdminPanel user={user} inventory={inventory} inventory2={inventory2} inventory3={inventory3} inventory4={inventory4} inventory5={inventory5} allInventoryMaster={allInventoryMaster} stageSettings={stageSettings} activeMappingStage={activeMappingStage} realtimeStatus={realtimeStatus} skuMaster={skuMaster} racksMaster={racksMaster} addToast={addToast} onRefresh={fetchData} />} />
         )}
       </Routes>
 

@@ -25,7 +25,8 @@ import {
   FileSpreadsheet,
   FileText,
   Calendar,
-  History
+  History,
+  Target
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from './lib/supabase';
@@ -52,6 +53,21 @@ interface InventoryItem {
   editHistory?: any[];
 }
 
+type MappingStageKey = 'inventory' | 'inventory2' | 'inventory3' | 'inventory4' | 'inventory5';
+type RealtimeStatus = 'live' | 'connecting' | 'offline';
+
+const MAPPING_STAGE_OPTIONS: MappingStageKey[] = ['inventory', 'inventory2', 'inventory3', 'inventory4', 'inventory5'];
+
+const getStageLabel = (stageKey: string) =>
+  stageKey === 'inventory' ? 'Tahap 1' : `Tahap ${stageKey.replace('inventory', '')}`;
+
+const formatStageMoment = (value?: string | null) => {
+  if (!value) return 'Belum pernah diubah';
+  const date = new Date(value);
+  if (isNaN(date.getTime())) return 'Belum pernah diubah';
+  return date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+};
+
 interface AdminPanelProps {
   user: any;
   inventory: InventoryItem[];
@@ -63,14 +79,52 @@ interface AdminPanelProps {
   racksMaster: RackMaster[];
   allInventoryMaster: {id: string, shelfId: string, sku: string}[];
   stageSettings: {[key: string]: boolean};
+  activeMappingStage?: MappingStageKey;
+  realtimeStatus?: RealtimeStatus;
   addToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
   onRefresh: () => void;
 }
 
 const itemsPerPage = 50;
 
-export default function AdminPanel({ user, inventory = [], inventory2 = [], inventory3 = [], inventory4 = [], inventory5 = [], allInventoryMaster = [], stageSettings, skuMaster, racksMaster, addToast, onRefresh }: AdminPanelProps) {
-  const [activeSubTab, setActiveSubTab] = useState<'sku' | 'racks' | 'inventory' | 'master_all' | 'settings' | 'logs' | 'sql' | 'sku_new' | 'duplicate_sku'>('inventory');
+const SQL_HISTORY_KEY = 'vault_sql_history';
+const SQL_HISTORY_LIMIT = 25;
+const SQL_RESULT_ROW_LIMIT = 200;
+const SQL_DANGER_PATTERN = /^\s*(insert|update|delete|drop|alter|truncate|create|grant|revoke|comment|copy|vacuum)\b/i;
+
+const SQL_TEMPLATES: { label: string; query: string }[] = [
+  {
+    label: 'Tahap aktif',
+    query: "select id, settings, updated_at, updated_by from app_settings where id = 'active_mapping_stage';"
+  },
+  {
+    label: 'Jumlah per tahap',
+    query:
+      "select 'Tahap 1' as tahap, count(*) as jumlah from inventory\nunion all select 'Tahap 2', count(*) from inventory2\nunion all select 'Tahap 3', count(*) from inventory3\nunion all select 'Tahap 4', count(*) from inventory4\nunion all select 'Tahap 5', count(*) from inventory5;"
+  },
+  {
+    label: 'Log terbaru',
+    query:
+      'select created_at, user_email, action_type, table_name, record_id from activity_logs order by created_at desc limit 20;'
+  },
+  {
+    label: 'Riwayat tahap',
+    query:
+      "select created_at, user_email, old_data, new_data from activity_logs where action_type = 'UPDATE_MAPPING_STAGE' order by created_at desc limit 10;"
+  }
+];
+
+const isDangerousSql = (query: string) => {
+  const clean = query.replace(/--[^\n]*/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ');
+  return clean
+    .split(';')
+    .map(part => part.trim())
+    .filter(Boolean)
+    .some(part => SQL_DANGER_PATTERN.test(part));
+};
+
+export default function AdminPanel({ user, inventory = [], inventory2 = [], inventory3 = [], inventory4 = [], inventory5 = [], allInventoryMaster = [], stageSettings, activeMappingStage = 'inventory', realtimeStatus = 'connecting', skuMaster, racksMaster, addToast, onRefresh }: AdminPanelProps) {
+  const [activeSubTab, setActiveSubTab] = useState<'sku' | 'racks' | 'inventory' | 'master_all' | 'settings' | 'stages' | 'logs' | 'sql' | 'sku_new' | 'duplicate_sku'>('inventory');
   
   // File input refs
   const skuFileInputRef = useRef<HTMLInputElement>(null);
@@ -168,6 +222,38 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
   const [sqlQuery, setSqlQuery] = useState('');
   const [sqlResult, setSqlResult] = useState<any>(null);
   const [isSqlLoading, setIsSqlLoading] = useState(false);
+  const [sqlHistory, setSqlHistory] = useState<{ query: string; at: string }[]>([]);
+  const [sqlLastRun, setSqlLastRun] = useState<{ durationMs: number; rowCount: number | null } | null>(null);
+  const [pendingSql, setPendingSql] = useState<string | null>(null);
+  const [showSqlHistory, setShowSqlHistory] = useState(false);
+  const [sqlView, setSqlView] = useState<'table' | 'json'>('table');
+  const sqlEditorRef = useRef<HTMLTextAreaElement>(null);
+
+  React.useEffect(() => {
+    try {
+      const raw = localStorage.getItem(SQL_HISTORY_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        setSqlHistory(
+          parsed
+            .filter((item: any) => typeof item?.query === 'string' && item.query.trim())
+            .slice(0, SQL_HISTORY_LIMIT)
+        );
+      }
+    } catch (e) {
+      console.error('Gagal membaca riwayat SQL:', e);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (!pendingSql) return;
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSqlLoading) setPendingSql(null);
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [pendingSql, isSqlLoading]);
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -495,6 +581,121 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
       setSelectedMasterAll(new Set(allKeys));
     }
   };
+
+  const [selectedMappingStage, setSelectedMappingStage] = useState<MappingStageKey>(activeMappingStage);
+  const [isSavingMappingStage, setIsSavingMappingStage] = useState(false);
+  const [pendingMappingStage, setPendingMappingStage] = useState<MappingStageKey | null>(null);
+  const [stageMeta, setStageMeta] = useState<{ updatedAt: string | null; updatedBy: string | null }>({
+    updatedAt: null,
+    updatedBy: null
+  });
+  const [stageHistory, setStageHistory] = useState<any[]>([]);
+  const [isStageHistoryLoading, setIsStageHistoryLoading] = useState(false);
+
+  React.useEffect(() => {
+    setSelectedMappingStage(activeMappingStage);
+  }, [activeMappingStage]);
+
+  const loadStageMeta = async () => {
+    try {
+      const { data } = await supabase
+        .from('app_settings')
+        .select('settings, updated_at, updated_by')
+        .eq('id', 'active_mapping_stage')
+        .maybeSingle();
+      const settings = (data?.settings || {}) as any;
+      setStageMeta({
+        updatedAt: settings.updated_at || data?.updated_at || null,
+        updatedBy: settings.updated_by || data?.updated_by || null
+      });
+    } catch (e) {
+      console.error('Gagal memuat meta tahap aktif:', e);
+    }
+  };
+
+  const loadStageHistory = async () => {
+    setIsStageHistoryLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('activity_logs')
+        .select('*')
+        .eq('action_type', 'UPDATE_MAPPING_STAGE')
+        .order('created_at', { ascending: false })
+        .limit(10);
+      if (error) throw error;
+      setStageHistory(data || []);
+    } catch (e) {
+      console.error('Gagal memuat riwayat tahap:', e);
+    } finally {
+      setIsStageHistoryLoading(false);
+    }
+  };
+
+  React.useEffect(() => {
+    if (activeSubTab === 'stages') {
+      loadStageMeta();
+      loadStageHistory();
+    }
+  }, [activeSubTab]);
+
+  const applyMappingStage = async (targetStage: MappingStageKey) => {
+    const prevStage = selectedMappingStage;
+    const stamp = new Date().toISOString();
+    setIsSavingMappingStage(true);
+    setSelectedMappingStage(targetStage);
+    setPendingMappingStage(null);
+    try {
+      const { error } = await supabase.from('app_settings').upsert({
+        id: 'active_mapping_stage',
+        settings: {
+          stage: targetStage,
+          updated_at: stamp,
+          updated_by: user?.email || 'admin'
+        },
+        updated_at: stamp,
+        updated_by: user?.email || 'admin'
+      });
+      if (error) throw error;
+      await logActivity('UPDATE_MAPPING_STAGE', 'app_settings', 'active_mapping_stage', { stage: prevStage }, { stage: targetStage });
+      setStageMeta({ updatedAt: stamp, updatedBy: user?.email || 'admin' });
+      addToast(`Tujuan pemetaan semua operator diubah ke ${getStageLabel(targetStage)}`, 'success');
+      loadStageHistory();
+      onRefresh();
+    } catch (e: any) {
+      setSelectedMappingStage(prevStage);
+      addToast('Gagal mengubah tahap pemetaan aktif: ' + e.message, 'error');
+    } finally {
+      setIsSavingMappingStage(false);
+    }
+  };
+
+  const handleChangeActiveMappingStage = (targetStage: MappingStageKey) => {
+    if (targetStage === selectedMappingStage || isSavingMappingStage) return;
+    setPendingMappingStage(targetStage);
+  };
+
+  React.useEffect(() => {
+    if (!pendingMappingStage) return;
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSavingMappingStage) setPendingMappingStage(null);
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [pendingMappingStage, isSavingMappingStage]);
+
+  const stageCounts: Record<MappingStageKey, number> = {
+    inventory: inventory.length,
+    inventory2: inventory2.length,
+    inventory3: inventory3.length,
+    inventory4: inventory4.length,
+    inventory5: inventory5.length
+  };
+
+  const activeStageIndex = MAPPING_STAGE_OPTIONS.indexOf(selectedMappingStage);
+  const isLastStage = activeStageIndex >= MAPPING_STAGE_OPTIONS.length - 1;
+  const nextStageKey = isLastStage
+    ? selectedMappingStage
+    : MAPPING_STAGE_OPTIONS[activeStageIndex + 1];
 
   const handleToggleStage = async (stageKey: string, currentValue: boolean) => {
     try {
@@ -1051,22 +1252,125 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
     }
   };
 
-  const executeSql = async () => {
-    if (!sqlQuery.trim()) return;
+  const pushSqlHistory = (query: string) => {
+    const trimmed = query.trim();
+    if (!trimmed) return;
+    setSqlHistory(prev => {
+      const next = [{ query: trimmed, at: new Date().toISOString() }, ...prev.filter(item => item.query.trim() !== trimmed)].slice(
+        0,
+        SQL_HISTORY_LIMIT
+      );
+      try {
+        localStorage.setItem(SQL_HISTORY_KEY, JSON.stringify(next));
+      } catch (e) {
+        console.error('Gagal menyimpan riwayat SQL:', e);
+      }
+      return next;
+    });
+  };
+
+  const executeSql = async (queryText: string) => {
+    setPendingSql(null);
     setIsSqlLoading(true);
     setSqlResult(null);
+    setSqlLastRun(null);
+    const startedAt = performance.now();
     try {
-      // NOTE: Executing arbitrary SQL via client is risky and usually requires a custom RPC
-      // For this implementation, we assume a 'exec_sql' RPC exists or we use a fallback message
-      const { data, error } = await supabase.rpc('exec_sql', { query_text: sqlQuery });
+      const { data, error } = await supabase.rpc('exec_sql', { query_text: queryText });
       if (error) throw error;
-      setSqlResult({ success: true, data });
+      const durationMs = Math.round(performance.now() - startedAt);
+      const rowCount = Array.isArray(data) ? data.length : null;
+      setSqlResult({ success: true, data, query: queryText });
+      setSqlLastRun({ durationMs, rowCount });
+      pushSqlHistory(queryText);
+      logActivity('SQL_EXEC', 'sql_editor', `sql_${Date.now()}`, null, {
+        query: queryText.slice(0, 2000),
+        rows: rowCount,
+        duration_ms: durationMs
+      });
       addToast('Query berhasil dijalankan', 'success');
     } catch (e: any) {
-      setSqlResult({ success: false, error: e.message });
+      const durationMs = Math.round(performance.now() - startedAt);
+      setSqlResult({ success: false, error: e.message, query: queryText });
+      setSqlLastRun({ durationMs, rowCount: null });
+      pushSqlHistory(queryText);
+      logActivity('SQL_EXEC', 'sql_editor', `sql_${Date.now()}`, { query: queryText.slice(0, 2000) }, { error: e.message });
       addToast('Terjadi kesalahan SQL: ' + e.message, 'error');
     } finally {
       setIsSqlLoading(false);
+    }
+  };
+
+  const requestSqlRun = (queryOverride?: string) => {
+    const queryText = (queryOverride ?? sqlQuery).trim();
+    if (!queryText || isSqlLoading) return;
+    if (isDangerousSql(queryText)) {
+      setPendingSql(queryText);
+      return;
+    }
+    executeSql(queryText);
+  };
+
+  const runFromEditor = () => {
+    const editor = sqlEditorRef.current;
+    if (editor && editor.selectionEnd > editor.selectionStart) {
+      const selected = editor.value.slice(editor.selectionStart, editor.selectionEnd);
+      if (selected.trim()) {
+        requestSqlRun(selected);
+        return;
+      }
+    }
+    requestSqlRun();
+  };
+
+  const applySqlTemplate = (query: string) => {
+    setSqlQuery(query);
+    addToast('Template dimuat ke editor', 'info');
+  };
+
+  const sqlTable = useMemo(() => {
+    const data = sqlResult?.data;
+    if (!Array.isArray(data) || data.length === 0) return null;
+    const firstRow = data[0];
+    if (!firstRow || typeof firstRow !== 'object' || Array.isArray(firstRow)) return null;
+    const columns = Array.from(new Set(data.flatMap((row: any) => Object.keys(row || {}))));
+    return { columns, rows: data.slice(0, SQL_RESULT_ROW_LIMIT), total: data.length };
+  }, [sqlResult]);
+
+  const downloadSqlResult = (format: 'json' | 'csv' | 'xlsx') => {
+    const data = sqlResult?.data;
+    if (data === null || data === undefined) return;
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    try {
+      if (format === 'xlsx') {
+        if (!sqlTable) throw new Error('Hasil bukan tabel, gunakan format JSON');
+        exportToExcel(sqlTable.rows, `SQL_Hasil_${stamp}`, 'Hasil Query');
+      } else if (format === 'csv') {
+        if (!sqlTable) throw new Error('Hasil bukan tabel, gunakan format JSON');
+        const escapeCell = (value: any) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+        const lines = [
+          sqlTable.columns.map(escapeCell).join(','),
+          ...sqlTable.rows.map((row: any) => sqlTable.columns.map(column => escapeCell(row?.[column])).join(','))
+        ];
+        const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `SQL_Hasil_${stamp}.csv`;
+        link.click();
+        URL.revokeObjectURL(url);
+      } else {
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `SQL_Hasil_${stamp}.json`;
+        link.click();
+        URL.revokeObjectURL(url);
+      }
+      addToast(`Hasil query diunduh sebagai ${format.toUpperCase()}`, 'success');
+    } catch (e: any) {
+      addToast('Gagal mengunduh hasil: ' + e.message, 'error');
     }
   };
 
@@ -1536,11 +1840,12 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
             { id: 'inventory', label: 'Pemetaan & Ekspor' },
             { id: 'master_all', label: 'Manajemen SKU All' },
             { id: 'duplicate_sku', label: 'Duplikat SKU' },
+            { id: 'stages', label: 'Tahap' },
             { id: 'sku', label: 'SKU Master' },
             { id: 'racks', label: 'Rak Master' },
             { id: 'settings', label: 'Pengaturan' },
             { id: 'logs', label: 'Log' },
-            { id: 'sql', label: 'Terminal' },
+            { id: 'sql', label: 'SQL Editor' },
             { id: 'sku_new', label: 'SKU New' }
           ].map(tab => (
             <button 
@@ -3282,8 +3587,198 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
           </div>
         )}
 
+        {activeSubTab === 'stages' && (
+          <section className="space-y-4">
+            <div className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="w-11 h-11 bg-blue-600 text-white rounded-xl flex items-center justify-center shrink-0">
+                    <Target className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">Tahap Tujuan Pemetaan Aktif</span>
+                    <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{getStageLabel(selectedMappingStage)}</h2>
+                    <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                      Semua scan masuk dari Stasiun Pemetaan disimpan ke {getStageLabel(selectedMappingStage)}.
+                    </p>
+                  </div>
+                </div>
+                <div className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold shrink-0 self-start ${
+                  realtimeStatus === 'live'
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : realtimeStatus === 'connecting'
+                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                      : 'bg-red-50 text-red-800 border-red-200'
+                }`}>
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      realtimeStatus === 'live' ? 'bg-emerald-600' : realtimeStatus === 'connecting' ? 'bg-amber-500' : 'bg-red-600'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {realtimeStatus === 'live' ? 'Sinkron real-time' : realtimeStatus === 'connecting' ? 'Menyambung' : 'Terputus'}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                  <span className="text-slate-500 block font-medium">Diubah oleh</span>
+                  <span className="font-semibold text-slate-900 block truncate">{stageMeta.updatedBy || 'Belum tercatat'}</span>
+                </div>
+                <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                  <span className="text-slate-500 block font-medium">Waktu perubahan</span>
+                  <span className="font-semibold text-slate-900 block">{formatStageMoment(stageMeta.updatedAt)}</span>
+                </div>
+                <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                  <span className="text-slate-500 block font-medium">Data di tahap ini</span>
+                  <span className="font-mono font-bold text-slate-900 tabular-nums block">
+                    {stageCounts[selectedMappingStage].toLocaleString('id-ID')} baris
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    loadStageMeta();
+                    loadStageHistory();
+                    onRefresh();
+                    addToast('Sinkronisasi tahap diminta', 'info');
+                  }}
+                  className="min-h-[44px] flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 rounded-xl font-bold text-xs transition-colors"
+                >
+                  <History className="w-4 h-4" aria-hidden="true" />
+                  Sinkronkan Sekarang
+                </button>
+                <button
+                  type="button"
+                  disabled={isLastStage || isSavingMappingStage}
+                  onClick={() => handleChangeActiveMappingStage(nextStageKey)}
+                  className="min-h-[44px] flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl font-bold text-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  {isLastStage ? 'Sudah di tahap terakhir' : `Naik ke ${getStageLabel(nextStageKey)}`}
+                </button>
+              </div>
+            </div>
+            <div className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-sm space-y-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Pilih Tahap Tujuan</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Perubahan berlaku untuk semua operator yang sedang membuka aplikasi, tanpa perlu muat ulang halaman.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                {MAPPING_STAGE_OPTIONS.map((stageKey) => {
+                  const isActive = selectedMappingStage === stageKey;
+                  return (
+                    <button
+                      key={stageKey}
+                      type="button"
+                      disabled={isSavingMappingStage}
+                      onClick={() => handleChangeActiveMappingStage(stageKey)}
+                      aria-pressed={isActive}
+                      className={`min-h-[68px] p-3 rounded-xl border text-left transition-colors flex flex-col justify-between gap-1.5 cursor-pointer disabled:opacity-60 ${
+                        isActive
+                          ? 'bg-blue-600 text-white border-blue-600'
+                          : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1 w-full">
+                        <span className="text-xs font-bold">{getStageLabel(stageKey)}</span>
+                        {isActive && (
+                          <span className="text-[10px] font-mono font-semibold bg-white/20 text-white px-1.5 py-0.5 rounded">
+                            Aktif
+                          </span>
+                        )}
+                      </div>
+                      <span className={`font-mono text-xs tabular-nums ${isActive ? 'text-blue-100' : 'text-slate-500'}`}>
+                        {stageCounts[stageKey].toLocaleString('id-ID')} data
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {isSavingMappingStage && (
+                <p className="text-xs text-blue-700 font-semibold">Menyimpan tahap aktif...</p>
+              )}
+            </div>
+
+
+
+
+            <div className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-sm space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <History className="w-4 h-4 text-slate-500" aria-hidden="true" />
+                  <h3 className="text-sm font-bold text-slate-900">Riwayat Perubahan Tahap</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={loadStageHistory}
+                  disabled={isStageHistoryLoading}
+                  className="min-h-[44px] px-3 py-2 rounded-lg border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 disabled:opacity-50"
+                >
+                  {isStageHistoryLoading ? 'Memuat...' : 'Muat Ulang'}
+                </button>
+              </div>
+
+              {stageHistory.length === 0 ? (
+                <p className="text-xs text-slate-500 py-3">Belum ada perubahan tahap yang tercatat.</p>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {stageHistory.map((entry) => (
+                    <div key={entry.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                      <div className="min-w-0">
+                        <span className="text-xs font-semibold text-slate-900 block">
+                          {getStageLabel(entry.old_data?.stage || 'inventory')} ke {getStageLabel(entry.new_data?.stage || 'inventory')}
+                        </span>
+                        <span className="text-[11px] text-slate-500 block truncate">{entry.user_email || 'unknown'}</span>
+                      </div>
+                      <span className="text-[11px] font-mono text-slate-500 tabular-nums shrink-0">
+                        {formatStageMoment(entry.created_at)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
         {activeSubTab === 'settings' && (
           <div className="space-y-4">
+            <div className="bg-white p-5 sm:p-6 rounded-xl border border-slate-200 shadow-sm max-w-2xl mx-auto space-y-3">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 bg-blue-50 border border-blue-200 rounded-xl flex items-center justify-center text-blue-700 shrink-0">
+                  <Target className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm font-bold text-slate-900">Tahap Tujuan Pemetaan Aktif</h3>
+                  <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
+                    Input baru dari Stasiun Pemetaan disimpan ke {getStageLabel(selectedMappingStage)}. Perubahan tahap
+                    dilakukan di menu Tahap agar tersimpan di riwayat.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <span className="font-mono text-xs font-bold px-3 py-2 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 text-center sm:text-left">
+                  {getStageLabel(selectedMappingStage)} • {stageCounts[selectedMappingStage].toLocaleString('id-ID')} data
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveSubTab('stages')}
+                  className="min-h-[44px] px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2"
+                >
+                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  Buka Menu Tahap
+                </button>
+              </div>
+            </div>
+
             <div className="bg-white p-6 sm:p-8 rounded-xl border border-slate-200 shadow-sm text-center max-w-2xl mx-auto">
               <div className="w-14 h-14 bg-blue-50 border border-blue-200 rounded-xl flex items-center justify-center text-blue-700 mx-auto mb-4">
                 <Layers className="w-7 h-7" />
@@ -3477,66 +3972,303 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
         {activeSubTab === 'sql' && (
           <section className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900 border border-slate-800 p-4 sm:p-5 rounded-xl shadow-sm text-white">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900 border border-slate-800 p-4 sm:p-5 rounded-xl shadow-sm text-white">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 bg-blue-600 text-white rounded-xl flex items-center justify-center shrink-0">
                   <Terminal className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <h2 className="text-base sm:text-lg font-bold tracking-tight">Terminal SQL</h2>
-                  <p className="text-xs text-slate-300">Eksekusi perintah database langsung (Mode Admin)</p>
+                  <h2 className="text-base sm:text-lg font-bold tracking-tight">SQL Editor</h2>
+                  <p className="text-xs text-slate-300">Jalankan perintah database langsung (Mode Admin)</p>
                 </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold text-slate-300 uppercase tracking-wider px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800">
+                  Ctrl + Enter untuk jalan
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowSqlHistory(prev => !prev)}
+                  aria-expanded={showSqlHistory}
+                  className="min-h-[44px] px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold flex items-center gap-2"
+                >
+                  <History className="w-4 h-4" aria-hidden="true" />
+                  Riwayat ({sqlHistory.length})
+                </button>
               </div>
             </div>
 
             <div className="bg-slate-900 border border-slate-800 rounded-xl shadow-sm overflow-hidden flex flex-col min-h-[420px]">
               <div className="flex-1 p-4 sm:p-6 flex flex-col gap-4">
                 <div className="flex-1 min-h-[200px] relative rounded-xl overflow-hidden border border-slate-700 focus-within:border-blue-500 transition-colors">
-                  <textarea 
+                  <textarea
+                    ref={sqlEditorRef}
                     aria-label="Editor Query SQL"
                     value={sqlQuery}
                     onChange={e => setSqlQuery(e.target.value)}
-                    placeholder="-- Contoh: SELECT * FROM activity_logs LIMIT 10;&#10;-- Perhatian: Gunakan dengan hati-hati!"
+                    onKeyDown={e => {
+                      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                        e.preventDefault();
+                        runFromEditor();
+                      }
+                    }}
+                    placeholder="-- Contoh: SELECT * FROM activity_logs LIMIT 10;&#10;-- Blok sebagian teks lalu Ctrl + Enter untuk menjalankan hanya bagian itu"
                     className="w-full h-full min-h-[200px] bg-slate-950 p-4 sm:p-5 text-emerald-300 font-mono text-sm resize-y outline-none placeholder:text-slate-500"
                   />
-                  <div className="hidden sm:block absolute top-3 right-3 text-[11px] font-bold text-slate-300 uppercase tracking-wider bg-slate-900 px-3 py-1 rounded-md border border-slate-700">PostgreSQL Engine</div>
+                  <div className="hidden sm:block absolute top-3 right-3 text-[11px] font-bold text-slate-300 uppercase tracking-wider bg-slate-900 px-3 py-1 rounded-md border border-slate-700 pointer-events-none">
+                    PostgreSQL Engine
+                  </div>
+                  <div className="hidden sm:block absolute bottom-3 right-3 text-[11px] font-mono text-slate-500 bg-slate-900 px-2 py-1 rounded-md border border-slate-800 pointer-events-none">
+                    {sqlQuery.length} karakter
+                  </div>
                 </div>
 
+                <div className="space-y-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Template Cepat</span>
+                  <div className="flex flex-wrap gap-2">
+                    {SQL_TEMPLATES.map(template => (
+                      <button
+                        key={template.label}
+                        type="button"
+                        onClick={() => applySqlTemplate(template.query)}
+                        className="min-h-[40px] px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-slate-200"
+                      >
+                        {template.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {showSqlHistory && (
+                  <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        Riwayat Query ({sqlHistory.length}/{SQL_HISTORY_LIMIT})
+                      </span>
+                      {sqlHistory.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSqlHistory([]);
+                            try {
+                              localStorage.removeItem(SQL_HISTORY_KEY);
+                            } catch (e) {
+                              console.error('Gagal menghapus riwayat SQL:', e);
+                            }
+                            addToast('Riwayat query dibersihkan', 'info');
+                          }}
+                          className="text-[11px] font-bold text-red-300 hover:text-red-200 px-2 py-1 rounded border border-red-500/30 hover:bg-red-500/10"
+                        >
+                          Bersihkan
+                        </button>
+                      )}
+                    </div>
+                    {sqlHistory.length === 0 ? (
+                      <p className="text-[11px] text-slate-500">Belum ada query yang dijalankan.</p>
+                    ) : (
+                      <div className="max-h-[220px] overflow-y-auto space-y-1.5">
+                        {sqlHistory.map((item, index) => (
+                          <button
+                            key={`${item.at}-${index}`}
+                            type="button"
+                            onClick={() => {
+                              setSqlQuery(item.query);
+                              addToast('Query dari riwayat dimuat', 'info');
+                            }}
+                            className="w-full text-left px-2.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800"
+                          >
+                            <span className="font-mono text-[11px] text-slate-200 block truncate">{item.query}</span>
+                            <span className="text-[10px] font-mono text-slate-500 block">{formatStageMoment(item.at)}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {isDangerousSql(sqlQuery) && (
+                  <div className="rounded-lg border border-red-500/40 bg-red-950/40 px-3 py-2 text-[11px] font-semibold text-red-200 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>
+                      Query ini mengubah data (INSERT, UPDATE, DELETE, atau DDL). Konfirmasi tambahan diminta sebelum
+                      dijalankan.
+                    </span>
+                  </div>
+                )}
+
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-950 rounded-lg border border-slate-800">
                       <span className="w-2 h-2 bg-emerald-400 rounded-full" aria-hidden="true" />
                       <span className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Supabase Connected</span>
                     </div>
-                  </div>
-                  <button 
-                    type="button"
-                    disabled={isSqlLoading || !sqlQuery.trim()}
-                    onClick={executeSql}
-                    className="min-h-[44px] flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm active:scale-[0.98] transition-all"
-                  >
-                    {isSqlLoading ? (
-                      <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    ) : (
-                      <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+                    {sqlLastRun && (
+                      <div className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-950 rounded-lg border border-slate-800 font-mono text-[11px] text-slate-300 tabular-nums">
+                        <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                        {sqlLastRun.durationMs} ms
+                        {sqlLastRun.rowCount !== null && <span>• {sqlLastRun.rowCount} baris</span>}
+                      </div>
                     )}
-                    RUN QUERY
-                  </button>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <button
+                      type="button"
+                      disabled={isSqlLoading || !sqlQuery}
+                      onClick={() => {
+                        setSqlQuery('');
+                        setSqlResult(null);
+                        setSqlLastRun(null);
+                        sqlEditorRef.current?.focus();
+                      }}
+                      className="min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 disabled:opacity-50"
+                    >
+                      <X className="w-4 h-4" aria-hidden="true" />
+                      Kosongkan
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSqlLoading || !sqlQuery.trim()}
+                      onClick={() => requestSqlRun()}
+                      className="min-h-[44px] flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm active:scale-[0.98] transition-all"
+                    >
+                      {isSqlLoading ? (
+                        <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      ) : (
+                        <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+                      )}
+                      JALANKAN
+                    </button>
+                  </div>
                 </div>
               </div>
 
               {sqlResult && (
-                <div className="p-4 sm:p-6 bg-slate-950 border-t border-slate-800">
-                  <div className="flex items-center gap-2 mb-3">
-                    <Database className={`w-4 h-4 ${sqlResult.success ? 'text-emerald-400' : 'text-red-400'}`} aria-hidden="true" />
-                    <span className="text-xs font-bold uppercase tracking-wider text-slate-300">Hasil Output Terminal</span>
+                <div className="p-4 sm:p-6 bg-slate-950 border-t border-slate-800 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Database className={`w-4 h-4 ${sqlResult.success ? 'text-emerald-400' : 'text-red-400'}`} aria-hidden="true" />
+                      <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                        {sqlResult.success ? 'Hasil Query' : 'Query Gagal'}
+                      </span>
+                      {sqlResult.success && sqlTable && (
+                        <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                          {sqlTable.total} baris, {sqlTable.columns.length} kolom
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {sqlResult.success && sqlTable && (
+                        <div className="flex rounded-lg overflow-hidden border border-slate-700">
+                          {(['table', 'json'] as const).map(view => (
+                            <button
+                              key={view}
+                              type="button"
+                              onClick={() => setSqlView(view)}
+                              aria-pressed={sqlView === view}
+                              className={`min-h-[36px] px-3 py-1.5 text-[11px] font-bold ${
+                                sqlView === view ? 'bg-slate-700 text-white' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'
+                              }`}
+                            >
+                              {view === 'table' ? 'Tabel' : 'JSON'}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {sqlResult.success && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => downloadSqlResult('csv')}
+                            disabled={!sqlTable}
+                            className="min-h-[36px] px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-slate-200 disabled:opacity-40"
+                          >
+                            CSV
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => downloadSqlResult('xlsx')}
+                            disabled={!sqlTable}
+                            className="min-h-[36px] px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-slate-200 disabled:opacity-40"
+                          >
+                            Excel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => downloadSqlResult('json')}
+                            className="min-h-[36px] px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-slate-200"
+                          >
+                            JSON
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <pre className={`p-4 rounded-xl overflow-auto max-h-[300px] font-mono text-xs ${sqlResult.success ? 'bg-slate-900 text-slate-200 border border-slate-800' : 'bg-red-950/30 text-red-300 border border-red-500/30'}`}>
-                    {sqlResult.success 
-                      ? JSON.stringify(sqlResult.data, null, 2)
-                      : sqlResult.error
-                    }
-                  </pre>
+
+                  {!sqlResult.success ? (
+                    <pre className="p-4 rounded-xl overflow-auto max-h-[300px] font-mono text-xs bg-red-950/30 text-red-300 border border-red-500/30 whitespace-pre-wrap">
+                      {sqlResult.error}
+                    </pre>
+                  ) : sqlTable && sqlView === 'table' ? (
+                    <div className="rounded-xl overflow-hidden border border-slate-800">
+                      <div className="overflow-auto max-h-[360px]">
+                        <table className="w-full text-left text-xs">
+                          <thead className="bg-slate-900 sticky top-0">
+                            <tr>
+                              {sqlTable.columns.map(column => (
+                                <th
+                                  key={column}
+                                  className="px-3 py-2 font-mono text-[11px] font-bold text-slate-300 uppercase tracking-wider whitespace-nowrap border-b border-slate-800"
+                                >
+                                  {column}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800">
+                            {sqlTable.rows.map((row: any, rowIndex: number) => (
+                              <tr key={rowIndex} className="hover:bg-slate-900/60">
+                                {sqlTable.columns.map(column => {
+                                  const value = row?.[column];
+                                  const text =
+                                    value === null || value === undefined
+                                      ? 'null'
+                                      : typeof value === 'object'
+                                        ? JSON.stringify(value)
+                                        : String(value);
+                                  return (
+                                    <td
+                                      key={column}
+                                      title={text}
+                                      className="px-3 py-2 font-mono text-[11px] text-slate-200 whitespace-nowrap max-w-[280px] truncate"
+                                    >
+                                      {text}
+                                    </td>
+                                  );
+                                })}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      {sqlTable.total > sqlTable.rows.length && (
+                        <p className="px-3 py-2 text-[11px] text-slate-400 bg-slate-900 border-t border-slate-800">
+                          Menampilkan {sqlTable.rows.length} dari {sqlTable.total} baris. Unduh CSV atau Excel untuk data
+                          lengkap.
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <pre className="p-4 rounded-xl overflow-auto max-h-[360px] font-mono text-xs bg-slate-900 text-slate-200 border border-slate-800">
+                      {JSON.stringify(sqlResult.data, null, 2)}
+                    </pre>
+                  )}
+
+                  {sqlResult.query && (
+                    <p className="font-mono text-[11px] text-slate-500 truncate" title={sqlResult.query}>
+                      {sqlResult.query}
+                    </p>
+                  )}
                 </div>
               )}
             </div>
@@ -3897,6 +4629,109 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
           <span className="font-mono text-[11px] text-slate-300 truncate max-w-full">{user.email}</span>
         </div>
       </footer>
+
+      {pendingSql && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Konfirmasi query yang mengubah data"
+          className="fixed inset-0 z-[210] flex items-center justify-center p-4 bg-slate-900/70"
+        >
+          <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-xl border border-slate-200 space-y-4 max-h-[88vh] flex flex-col">
+            <div className="flex items-start gap-3 shrink-0">
+              <div className="w-11 h-11 bg-red-50 border border-red-200 text-red-700 rounded-xl flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-slate-900">Query Ini Mengubah Database</h3>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                  Perintah ini dapat menulis atau menghapus data permanen. Periksa kembali sebelum menjalankan.
+                </p>
+              </div>
+            </div>
+
+            <pre className="p-3 bg-slate-950 text-emerald-300 rounded-xl overflow-auto max-h-[200px] font-mono text-xs whitespace-pre-wrap">
+              {pendingSql}
+            </pre>
+
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => setPendingSql(null)}
+                disabled={isSqlLoading}
+                className="min-h-[44px] px-4 py-2 border border-slate-300 text-slate-700 rounded-xl font-bold text-xs hover:bg-slate-50 disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => executeSql(pendingSql)}
+                disabled={isSqlLoading}
+                className="min-h-[44px] px-5 py-2 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white rounded-xl font-bold text-xs disabled:opacity-50"
+              >
+                {isSqlLoading ? 'Menjalankan...' : 'Ya, Jalankan'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pendingMappingStage && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Konfirmasi perubahan tahap pemetaan"
+          className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60"
+        >
+          <div className="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-slate-200 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-11 h-11 bg-amber-50 border border-amber-200 text-amber-700 rounded-xl flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-slate-900">Ubah Tahap Tujuan Pemetaan?</h3>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                  Semua scan masuk dari Stasiun Pemetaan akan langsung disimpan ke{' '}
+                  <span className="font-bold text-slate-900">{getStageLabel(pendingMappingStage)}</span>, menggantikan{' '}
+                  <span className="font-bold text-slate-900">{getStageLabel(selectedMappingStage)}</span>. Perubahan ini
+                  berlaku untuk seluruh operator aktif.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <span className="text-slate-500 block font-medium">Tahap saat ini</span>
+                <span className="font-mono font-bold text-slate-900">{getStageLabel(selectedMappingStage)}</span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-blue-50 border border-blue-200">
+                <span className="text-blue-700 block font-medium">Tahap baru</span>
+                <span className="font-mono font-bold text-blue-900">{getStageLabel(pendingMappingStage)}</span>
+              </div>
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setPendingMappingStage(null)}
+                disabled={isSavingMappingStage}
+                className="min-h-[44px] px-4 py-2 border border-slate-300 text-slate-700 rounded-xl font-bold text-xs hover:bg-slate-50 disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => applyMappingStage(pendingMappingStage)}
+                disabled={isSavingMappingStage}
+                className="min-h-[44px] px-5 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl font-bold text-xs disabled:opacity-50"
+              >
+                {isSavingMappingStage ? 'Menyimpan...' : 'Ya, Pindahkan'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
