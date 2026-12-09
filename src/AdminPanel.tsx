@@ -714,8 +714,9 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
   const [mappingMode, setMappingMode] = useState<'manual' | 'auto'>('manual');
   const [autoForm, setAutoForm] = useState({
     prefix: 'A1',
-    start: 1,
-    max: 30,
+    // start & max disimpan sebagai teks supaya bisa dikosongkan (kosong = pakai default)
+    start: '1',
+    max: '50',
     pad: 2,
     prefixes: 'A1, A2, A3, A4, A5'
   });
@@ -735,8 +736,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
       setMappingMode(settings.mode === 'auto' ? 'auto' : 'manual');
       setAutoForm({
         prefix: typeof auto.prefix === 'string' && auto.prefix.trim() ? auto.prefix.trim().toUpperCase() : 'A1',
-        start: Number.isFinite(Number(auto.start)) ? Math.max(1, Math.round(Number(auto.start))) : 1,
-        max: Number.isFinite(Number(auto.max)) ? Math.max(1, Math.round(Number(auto.max))) : 30,
+        start: Number.isFinite(Number(auto.start)) ? String(Math.max(1, Math.round(Number(auto.start)))) : '1',
+        max: Number.isFinite(Number(auto.max)) ? String(Math.max(1, Math.round(Number(auto.max)))) : '50',
         pad: Number.isFinite(Number(auto.pad)) ? Math.min(4, Math.max(1, Math.round(Number(auto.pad)))) : 2,
         prefixes: Array.isArray(auto.prefixes) && auto.prefixes.length
           ? auto.prefixes.join(', ')
@@ -751,8 +752,9 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
   const buildAutoSettings = () => {
     const prefix = autoForm.prefix.trim().toUpperCase() || 'A1';
+    // Kolom kosong = pakai default (mulai 1, maks 50), bukan dipaksa jadi 1
     const start = Math.min(9999, Math.max(1, Math.round(Number(autoForm.start) || 1)));
-    const max = Math.min(9999, Math.max(start, Math.round(Number(autoForm.max) || start)));
+    const max = Math.min(9999, Math.max(start, Math.round(Number(autoForm.max) || Math.max(start, 50))));
     const pad = Math.min(4, Math.max(1, Math.round(Number(autoForm.pad) || 2)));
     const prefixes = Array.from(new Set([
       prefix,
@@ -794,8 +796,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
       setMappingMode(nextMode);
       setAutoForm({
         prefix: auto.prefix,
-        start: auto.start,
-        max: auto.max,
+        start: String(auto.start),
+        max: String(auto.max),
         pad: auto.pad,
         prefixes: auto.prefixes.join(', ')
       });
@@ -3967,29 +3969,25 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                   </label>
                   <label className="space-y-1">
                     <span className="text-[10px] font-bold uppercase tracking-wide text-slate-600 block">Mulai dari</span>
+                    {/* Boleh dikosongkan: kosong = mulai dari 1 */}
                     <input
-                      type="number"
-                      min={1}
-                      max={9999}
+                      type="text"
+                      inputMode="numeric"
                       value={autoForm.start}
-                      onChange={(e) => {
-                        const next = Number(e.target.value);
-                        setAutoForm(f => ({ ...f, start: Number.isFinite(next) ? Math.min(9999, Math.max(1, Math.round(next))) : 1 }));
-                      }}
+                      placeholder="1"
+                      onChange={(e) => setAutoForm(f => ({ ...f, start: e.target.value.replace(/[^\d]/g, '').slice(0, 4) }))}
                       className="w-full min-h-[44px] px-3 rounded-lg border border-slate-300 bg-white font-mono font-bold text-sm text-slate-900 outline-none focus:border-blue-500 tabular-nums"
                     />
                   </label>
                   <label className="space-y-1">
                     <span className="text-[10px] font-bold uppercase tracking-wide text-slate-600 block">Maks rak</span>
+                    {/* Boleh dikosongkan: kosong = pakai default 50 */}
                     <input
-                      type="number"
-                      min={1}
-                      max={9999}
+                      type="text"
+                      inputMode="numeric"
                       value={autoForm.max}
-                      onChange={(e) => {
-                        const next = Number(e.target.value);
-                        setAutoForm(f => ({ ...f, max: Number.isFinite(next) ? Math.min(9999, Math.max(1, Math.round(next))) : 30 }));
-                      }}
+                      placeholder="50"
+                      onChange={(e) => setAutoForm(f => ({ ...f, max: e.target.value.replace(/[^\d]/g, '').slice(0, 4) }))}
                       className="w-full min-h-[44px] px-3 rounded-lg border border-slate-300 bg-white font-mono font-bold text-sm text-slate-900 outline-none focus:border-blue-500 tabular-nums"
                     />
                   </label>
@@ -4007,6 +4005,25 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                       className="w-full min-h-[44px] px-3 rounded-lg border border-slate-300 bg-white font-mono font-bold text-sm text-slate-900 outline-none focus:border-blue-500 tabular-nums"
                     />
                   </label>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-slate-600">Maks cepat:</span>
+                  {[30, 40, 50].map((limit) => (
+                    <button
+                      key={limit}
+                      type="button"
+                      onClick={() => setAutoForm(f => ({ ...f, max: String(limit) }))}
+                      aria-pressed={autoForm.max === String(limit)}
+                      className={`min-h-[36px] px-3 rounded-lg border font-mono font-bold text-xs tabular-nums transition-colors ${
+                        autoForm.max === String(limit)
+                          ? 'bg-blue-600 text-white border-blue-600'
+                          : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                      }`}
+                    >
+                      {limit}
+                    </button>
+                  ))}
                 </div>
 
                 <label className="space-y-1 block">

@@ -12,7 +12,7 @@ VALUES (
      "auto": {
        "prefix": "A1",
        "start": 1,
-       "max": 30,
+       "max": 50,
        "pad": 2,
        "prefixes": ["A1", "A2", "A3", "A4", "A5"]
      }
@@ -41,7 +41,7 @@ SET settings = jsonb_set(
         COALESCE(settings->'auto'->'start', '1'::jsonb)
       ),
       '{auto,max}',
-      COALESCE(settings->'auto'->'max', '30'::jsonb)
+      COALESCE(settings->'auto'->'max', '50'::jsonb)
     )
 WHERE id = 'mapping_mode';
 
