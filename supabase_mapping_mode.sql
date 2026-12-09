@@ -12,7 +12,7 @@ VALUES (
      "auto": {
        "prefix": "A1",
        "start": 1,
-       "max": 50,
+       "max": 3000,
        "pad": 2,
        "prefixes": ["A1", "A2", "A3", "A4", "A5"]
      }
@@ -41,9 +41,17 @@ SET settings = jsonb_set(
         COALESCE(settings->'auto'->'start', '1'::jsonb)
       ),
       '{auto,max}',
-      COALESCE(settings->'auto'->'max', '50'::jsonb)
+      COALESCE(settings->'auto'->'max', '3000'::jsonb)
     )
 WHERE id = 'mapping_mode';
+
+-- 2b) Naikkan batas rak lama (mis. 30 / 50 / 71) ke 3000 supaya operator tidak kena "RAK PENUH"
+--     karena jumlah rak terpakai sudah melebihi batas lama. Aman dijalankan berulang.
+UPDATE public.app_settings
+SET settings = jsonb_set(settings, '{auto,max}', '3000'::jsonb)
+WHERE id = 'mapping_mode'
+  AND COALESCE(settings->'auto'->>'max', '') ~ '^[0-9]+$'
+  AND (settings->'auto'->>'max')::int < 3000;
 
 UPDATE public.app_settings
 SET settings = jsonb_set(

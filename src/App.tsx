@@ -539,7 +539,7 @@ type MappingMode = 'manual' | 'auto';
 interface AutoMappingConfig {
   prefix: string;      // contoh: A1
   start: number;       // nomor rak awal
-  max: number;         // batas nomor rak per prefix (contoh 50 -> A1-50, tidak ada A1-51)
+  max: number;         // batas nomor rak per prefix (contoh 3000 -> A1-3000, tidak ada A1-3001)
   pad: number;         // jumlah digit (2 -> 01, 02, ... 30)
   prefixes: string[];  // daftar prefix yang boleh dipilih staf (A1, A2, ...)
 }
@@ -547,7 +547,7 @@ interface AutoMappingConfig {
 const DEFAULT_AUTO_MAPPING: AutoMappingConfig = {
   prefix: 'A1',
   start: 1,
-  max: 50,
+  max: 3000,
   pad: 2,
   prefixes: ['A1', 'A2', 'A3', 'A4', 'A5']
 };
@@ -560,8 +560,8 @@ const normalizeAutoMapping = (raw: any): AutoMappingConfig => {
     return Math.min(max, Math.max(min, Math.round(num)));
   };
   const pad = toInt(src.pad, DEFAULT_AUTO_MAPPING.pad, 1, 4);
-  const start = toInt(src.start, DEFAULT_AUTO_MAPPING.start, 1, 9999);
-  const max = toInt(src.max, Math.max(start, DEFAULT_AUTO_MAPPING.max), start, 9999);
+  const start = toInt(src.start, DEFAULT_AUTO_MAPPING.start, 1, 99999);
+  const max = toInt(src.max, Math.max(start, DEFAULT_AUTO_MAPPING.max), start, 99999);
   const prefix = typeof src.prefix === 'string' && src.prefix.trim()
     ? src.prefix.trim().toUpperCase()
     : DEFAULT_AUTO_MAPPING.prefix;
@@ -908,13 +908,21 @@ export default function App() {
   const usedRacks = useMemo(() => new Set([...inventory.map(i => i.shelfId), ...inventory2.map(i => i.shelfId)]), [inventory, inventory2]);
   const usedSkus = useMemo(() => new Set([...inventory.map(i => i.sku), ...inventory2.map(i => i.sku)]), [inventory, inventory2]);
 
-  // Semua slot rak (ID-RAK) yang sudah terpakai di seluruh tahap, tanpa suffix kemasan
-  const mappedSlotSet = useMemo(() => {
-    const slots = new Set<string>();
+  // Semua nomor rak yang sudah terpakai per prefix (mis. A1 -> {1,2,3,...}) di seluruh tahap.
+  // Dibandingkan sebagai ANGKA supaya A1-1 dan A1-01 dianggap slot yang sama
+  // (kalau dibandingkan sebagai teks, rak yang sudah terpakai bisa dianggap kosong sehingga nomornya dobel).
+  const mappedSlotsByPrefix = useMemo(() => {
+    const map = new Map<string, Set<number>>();
     const register = (items: InventoryItem[]) => {
       for (const item of items) {
         const parts = String(item.shelfId || '').toUpperCase().split('-');
-        if (parts.length >= 2 && parts[0] && parts[1]) slots.add(`${parts[0]}-${parts[1]}`);
+        if (parts.length < 2) continue;
+        const prefix = parts[0].trim();
+        const num = parseInt(parts[1], 10);
+        if (!prefix || !Number.isFinite(num)) continue;
+        const bucket = map.get(prefix);
+        if (bucket) bucket.add(num);
+        else map.set(prefix, new Set<number>([num]));
       }
     };
     register(inventory);
@@ -922,10 +930,10 @@ export default function App() {
     register(inventory3);
     register(inventory4);
     register(inventory5);
-    return slots;
+    return map;
   }, [inventory, inventory2, inventory3, inventory4, inventory5]);
 
-  // Slot otomatis berikutnya: A1-01 -> A1-02 -> ... -> A1-50 (berhenti, tidak lanjut ke A1-51)
+  // Slot otomatis berikutnya: A1-01 -> A1-02 -> ... -> A1-3000 (berhenti, tidak lanjut ke A1-3001)
   const autoSlot = useMemo(() => {
     const pad = autoMappingConfig.pad || DEFAULT_AUTO_MAPPING.pad;
     const prefix = (autoPrefix || autoMappingConfig.prefix || DEFAULT_AUTO_MAPPING.prefix).toUpperCase();
@@ -936,23 +944,26 @@ export default function App() {
       const num = Number(text);
       return Number.isFinite(num) ? Math.round(num) : fallback;
     };
-    const max = Math.max(1, Math.min(9999, readNumber(autoMaxInput, autoMappingConfig.max || DEFAULT_AUTO_MAPPING.max)));
+    const requestedMax = Math.max(1, Math.min(99999, readNumber(autoMaxInput, autoMappingConfig.max || DEFAULT_AUTO_MAPPING.max)));
+    // "Mulai dari" bebas angka berapa pun: kalau staf mulai di atas batas, batasnya ikut naik
+    const startFrom = Math.max(1, Math.min(99999, readNumber(autoStartInput, autoMappingConfig.start || 1)));
+    const max = Math.max(requestedMax, startFrom);
     const buildCode = (num: number) => `${prefix}-${formatAutoRackNumber(num, pad)}`;
-    const startFrom = Math.min(max, Math.max(1, readNumber(autoStartInput, autoMappingConfig.start || 1)));
+    const usedNumbers = mappedSlotsByPrefix.get(prefix) ?? new Set<number>();
 
     let usedCount = 0;
-    for (let num = 1; num <= max; num++) {
-      if (mappedSlotSet.has(buildCode(num))) usedCount += 1;
-    }
+    usedNumbers.forEach((num) => {
+      if (num >= 1 && num <= max) usedCount += 1;
+    });
 
     let nextNumber: number | null = null;
     for (let num = startFrom; num <= max; num++) {
-      if (!mappedSlotSet.has(buildCode(num))) { nextNumber = num; break; }
+      if (!usedNumbers.has(num)) { nextNumber = num; break; }
     }
     if (nextNumber === null) {
       // Semua slot dari titik mulai sudah terpakai: cari sisa slot di bawahnya
       for (let num = 1; num < startFrom; num++) {
-        if (!mappedSlotSet.has(buildCode(num))) { nextNumber = num; break; }
+        if (!usedNumbers.has(num)) { nextNumber = num; break; }
       }
     }
 
@@ -967,7 +978,7 @@ export default function App() {
       isFull: nextNumber === null,
       buildCode
     };
-  }, [autoPrefix, autoMaxInput, autoStartInput, autoMappingConfig, mappedSlotSet]);
+  }, [autoPrefix, autoMaxInput, autoStartInput, autoMappingConfig, mappedSlotsByPrefix]);
 
   // Saran prefix lanjutan saat rak penuh: A1 -> A2
   const suggestedNextPrefix = useMemo(() => {
@@ -4787,8 +4798,8 @@ export default function App() {
                                 type="text"
                                 inputMode="numeric"
                                 value={autoStartInput}
-                                placeholder={`Otomatis (${autoSlot.startFrom})`}
-                                onChange={(e) => setAutoStartInput(e.target.value.replace(/[^\d]/g, '').slice(0, 4))}
+                                placeholder={`Mulai dari (${autoSlot.startFrom})`}
+                                onChange={(e) => setAutoStartInput(e.target.value.replace(/[^\d]/g, '').slice(0, 5))}
                                 onBlur={() => {
                                   if (autoStartInput.trim() === '') return;
                                   setAutoStartInput(String(autoSlot.startFrom));
@@ -4822,14 +4833,14 @@ export default function App() {
                           <div className="space-y-1">
                             <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-900 block">Maks rak</span>
                             <div className="relative">
-                              {/* Boleh dikosongkan: kosong = pakai batas default admin (50), bukan dipaksa jadi 1 */}
+                              {/* Boleh dikosongkan: kosong = pakai batas default admin (3000), bukan dipaksa jadi 1 */}
                               <input
                                 ref={autoMaxInputRef}
                                 type="text"
                                 inputMode="numeric"
                                 value={autoMaxInput}
                                 placeholder={`Otomatis (${autoMappingConfig.max})`}
-                                onChange={(e) => setAutoMaxInput(e.target.value.replace(/[^\d]/g, '').slice(0, 4))}
+                                onChange={(e) => setAutoMaxInput(e.target.value.replace(/[^\d]/g, '').slice(0, 5))}
                                 onBlur={() => {
                                   if (autoMaxInput.trim() === '') return;
                                   setAutoMaxInput(String(autoSlot.max));
@@ -4874,7 +4885,7 @@ export default function App() {
                           </button>
                         <div className="col-span-2 sm:col-span-4 flex flex-wrap items-center gap-1.5">
                           <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-900">Maks cepat:</span>
-                          {[30, 40, 50].map((limit) => (
+                          {[500, 1000, 3000].map((limit) => (
                             <button
                               key={limit}
                               type="button"
@@ -4913,11 +4924,14 @@ export default function App() {
                         <p className="text-[11px] text-emerald-900/80 leading-snug">
                           {autoSlot.isFull
                             ? `Semua ${autoSlot.max} slot ${autoSlot.prefix} sudah terpakai. Ganti prefix ke ${suggestedNextPrefix} untuk melanjutkan penomoran.`
-                            : `Bergulir otomatis ${autoSlot.prefix}-${formatAutoRackNumber(1, autoSlot.pad)} sampai ${autoSlot.prefix}-${formatAutoRackNumber(autoSlot.max, autoSlot.pad)}. Setelah ${autoSlot.prefix}-${formatAutoRackNumber(autoSlot.max, autoSlot.pad)} tidak ada lanjutan, jadi pilih prefix lain.`}
+                            : `Bergulir otomatis ${autoSlot.prefix}-${formatAutoRackNumber(autoSlot.startFrom, autoSlot.pad)} sampai ${autoSlot.prefix}-${formatAutoRackNumber(autoSlot.max, autoSlot.pad)}. Setelah ${autoSlot.prefix}-${formatAutoRackNumber(autoSlot.max, autoSlot.pad)} tidak ada lanjutan, jadi pilih prefix lain.`}
                         </p>
                         <p className="text-[10px] text-emerald-900/70 leading-snug">
                           Kolom <span className="font-bold">Mulai dari</span> dan <span className="font-bold">Maks rak</span> boleh
                           dikosongkan (klik ✕): kosong = otomatis pakai pengaturan admin ({autoMappingConfig.start} – {autoMappingConfig.max}).
+                          {autoSlot.startFrom > autoMappingConfig.max && (
+                            <> Mulai dari <span className="font-bold">{autoSlot.startFrom}</span> melewati batas admin, jadi batasnya ikut naik sampai <span className="font-bold">{autoSlot.max}</span>.</>
+                          )}
                         </p>
                       </div>
                     )}

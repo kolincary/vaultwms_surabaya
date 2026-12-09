@@ -716,7 +716,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
     prefix: 'A1',
     // start & max disimpan sebagai teks supaya bisa dikosongkan (kosong = pakai default)
     start: '1',
-    max: '50',
+    max: '3000',
     pad: 2,
     prefixes: 'A1, A2, A3, A4, A5'
   });
@@ -737,7 +737,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
       setAutoForm({
         prefix: typeof auto.prefix === 'string' && auto.prefix.trim() ? auto.prefix.trim().toUpperCase() : 'A1',
         start: Number.isFinite(Number(auto.start)) ? String(Math.max(1, Math.round(Number(auto.start)))) : '1',
-        max: Number.isFinite(Number(auto.max)) ? String(Math.max(1, Math.round(Number(auto.max)))) : '50',
+        max: Number.isFinite(Number(auto.max)) ? String(Math.max(1, Math.round(Number(auto.max)))) : '3000',
         pad: Number.isFinite(Number(auto.pad)) ? Math.min(4, Math.max(1, Math.round(Number(auto.pad)))) : 2,
         prefixes: Array.isArray(auto.prefixes) && auto.prefixes.length
           ? auto.prefixes.join(', ')
@@ -752,9 +752,9 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
   const buildAutoSettings = () => {
     const prefix = autoForm.prefix.trim().toUpperCase() || 'A1';
-    // Kolom kosong = pakai default (mulai 1, maks 50), bukan dipaksa jadi 1
-    const start = Math.min(9999, Math.max(1, Math.round(Number(autoForm.start) || 1)));
-    const max = Math.min(9999, Math.max(start, Math.round(Number(autoForm.max) || Math.max(start, 50))));
+    // Kolom kosong = pakai default (mulai 1, maks 3000), bukan dipaksa jadi 1
+    const start = Math.min(99999, Math.max(1, Math.round(Number(autoForm.start) || 1)));
+    const max = Math.min(99999, Math.max(start, Math.round(Number(autoForm.max) || Math.max(start, 3000))));
     const pad = Math.min(4, Math.max(1, Math.round(Number(autoForm.pad) || 2)));
     const prefixes = Array.from(new Set([
       prefix,
@@ -3975,19 +3975,19 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                       inputMode="numeric"
                       value={autoForm.start}
                       placeholder="1"
-                      onChange={(e) => setAutoForm(f => ({ ...f, start: e.target.value.replace(/[^\d]/g, '').slice(0, 4) }))}
+                      onChange={(e) => setAutoForm(f => ({ ...f, start: e.target.value.replace(/[^\d]/g, '').slice(0, 5) }))}
                       className="w-full min-h-[44px] px-3 rounded-lg border border-slate-300 bg-white font-mono font-bold text-sm text-slate-900 outline-none focus:border-blue-500 tabular-nums"
                     />
                   </label>
                   <label className="space-y-1">
                     <span className="text-[10px] font-bold uppercase tracking-wide text-slate-600 block">Maks rak</span>
-                    {/* Boleh dikosongkan: kosong = pakai default 50 */}
+                    {/* Boleh dikosongkan: kosong = pakai default 3000 */}
                     <input
                       type="text"
                       inputMode="numeric"
                       value={autoForm.max}
-                      placeholder="50"
-                      onChange={(e) => setAutoForm(f => ({ ...f, max: e.target.value.replace(/[^\d]/g, '').slice(0, 4) }))}
+                      placeholder="3000"
+                      onChange={(e) => setAutoForm(f => ({ ...f, max: e.target.value.replace(/[^\d]/g, '').slice(0, 5) }))}
                       className="w-full min-h-[44px] px-3 rounded-lg border border-slate-300 bg-white font-mono font-bold text-sm text-slate-900 outline-none focus:border-blue-500 tabular-nums"
                     />
                   </label>
@@ -4009,7 +4009,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[10px] font-bold uppercase tracking-wide text-slate-600">Maks cepat:</span>
-                  {[30, 40, 50].map((limit) => (
+                  {[500, 1000, 3000].map((limit) => (
                     <button
                       key={limit}
                       type="button"
