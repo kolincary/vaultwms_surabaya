@@ -908,11 +908,12 @@ export default function App() {
   const usedRacks = useMemo(() => new Set([...inventory.map(i => i.shelfId), ...inventory2.map(i => i.shelfId)]), [inventory, inventory2]);
   const usedSkus = useMemo(() => new Set([...inventory.map(i => i.sku), ...inventory2.map(i => i.sku)]), [inventory, inventory2]);
 
-  // Semua nomor rak yang sudah terpakai per prefix (mis. A1 -> {1,2,3,...}) di seluruh tahap.
-  // Dibandingkan sebagai ANGKA supaya A1-1 dan A1-01 dianggap slot yang sama
+  // Semua rak yang sudah terpakai per prefix (mis. B1 -> { 34: 'SKU ...', 35: '...' }) di seluruh tahap.
+  // Dibandingkan sebagai ANGKA supaya B1-34 dan B1-034 dianggap slot yang sama
   // (kalau dibandingkan sebagai teks, rak yang sudah terpakai bisa dianggap kosong sehingga nomornya dobel).
+  // Nilai map = SKU pemilik slot, dipakai untuk memberi tahu staf siapa yang menempati nomor tersebut.
   const mappedSlotsByPrefix = useMemo(() => {
-    const map = new Map<string, Set<number>>();
+    const map = new Map<string, Map<number, string>>();
     const register = (items: InventoryItem[]) => {
       for (const item of items) {
         const parts = String(item.shelfId || '').toUpperCase().split('-');
@@ -920,9 +921,13 @@ export default function App() {
         const prefix = parts[0].trim();
         const num = parseInt(parts[1], 10);
         if (!prefix || !Number.isFinite(num)) continue;
+        const owner = String(item.sku || '').trim();
         const bucket = map.get(prefix);
-        if (bucket) bucket.add(num);
-        else map.set(prefix, new Set<number>([num]));
+        if (bucket) {
+          if (!bucket.has(num)) bucket.set(num, owner);
+        } else {
+          map.set(prefix, new Map<number, string>([[num, owner]]));
+        }
       }
     };
     register(inventory);
@@ -947,35 +952,59 @@ export default function App() {
     const requestedMax = Math.max(1, Math.min(99999, readNumber(autoMaxInput, autoMappingConfig.max || DEFAULT_AUTO_MAPPING.max)));
     // "Mulai dari" bebas angka berapa pun: kalau staf mulai di atas batas, batasnya ikut naik
     const startFrom = Math.max(1, Math.min(99999, readNumber(autoStartInput, autoMappingConfig.start || 1)));
+    // Staf mengetik nomor sendiri -> nomor itu dipakai APA ADANYA (tidak digeser ke slot kosong).
+    // Kolom "Mulai dari" kosong -> otomatis lompat ke slot kosong pertama.
+    const isPinnedStart = String(autoStartInput ?? '').trim() !== '';
     const max = Math.max(requestedMax, startFrom);
     const buildCode = (num: number) => `${prefix}-${formatAutoRackNumber(num, pad)}`;
-    const usedNumbers = mappedSlotsByPrefix.get(prefix) ?? new Set<number>();
+    const usedNumbers = mappedSlotsByPrefix.get(prefix) ?? new Map<number, string>();
 
     let usedCount = 0;
-    usedNumbers.forEach((num) => {
+    usedNumbers.forEach((_sku, num) => {
       if (num >= 1 && num <= max) usedCount += 1;
     });
 
-    let nextNumber: number | null = null;
-    for (let num = startFrom; num <= max; num++) {
-      if (!usedNumbers.has(num)) { nextNumber = num; break; }
-    }
-    if (nextNumber === null) {
-      // Semua slot dari titik mulai sudah terpakai: cari sisa slot di bawahnya
-      for (let num = 1; num < startFrom; num++) {
-        if (!usedNumbers.has(num)) { nextNumber = num; break; }
+    const findFreeFrom = (from: number, until: number) => {
+      const start = Math.max(1, from);
+      for (let num = start; num <= until; num++) {
+        if (!usedNumbers.has(num)) return num;
       }
-    }
+      return null;
+    };
+    const findFreeBefore = (before: number) => {
+      for (let num = before - 1; num >= 1; num--) {
+        if (!usedNumbers.has(num)) return num;
+      }
+      for (let num = max; num > before; num--) {
+        if (!usedNumbers.has(num)) return num;
+      }
+      return null;
+    };
+
+    const firstFreeAnywhere = findFreeFrom(1, max);
+    const nextNumber: number | null = isPinnedStart ? startFrom : findFreeFrom(startFrom, max);
+    const nextIsUsed = nextNumber !== null && usedNumbers.has(nextNumber);
+    // Tombol "Lewati": slot kosong setelah nomor sekarang (kalau sudah mentok, cari di bawahnya)
+    const skipTo = nextNumber !== null
+      ? (findFreeFrom(nextNumber + 1, max) ?? findFreeBefore(nextNumber))
+      : null;
+    // Tombol "Mundur": slot kosong sebelum nomor sekarang
+    const backTo = nextNumber !== null ? findFreeBefore(nextNumber) : null;
 
     return {
       prefix,
       pad,
       max,
       startFrom,
+      isPinnedStart,
       usedCount,
       nextNumber,
       nextCode: nextNumber !== null ? buildCode(nextNumber) : '',
-      isFull: nextNumber === null,
+      nextIsUsed,
+      nextSku: nextNumber !== null ? (usedNumbers.get(nextNumber) || '') : '',
+      skipTo,
+      backTo,
+      isFull: firstFreeAnywhere === null,
       buildCode
     };
   }, [autoPrefix, autoMaxInput, autoStartInput, autoMappingConfig, mappedSlotsByPrefix]);
@@ -1773,6 +1802,13 @@ export default function App() {
         );
         return;
       }
+      if (autoSlot.nextIsUsed) {
+        addToast(
+          `Rak ${autoSlot.nextCode} sudah terpakai${autoSlot.nextSku ? ` oleh SKU ${autoSlot.nextSku}` : ''}. Tekan Lewati atau ganti angka Mulai dari.`,
+          'error'
+        );
+        return;
+      }
       if (!mappingForm.id.trim() || !mappingForm.rak.trim()) {
         addToast('Slot rak otomatis belum siap. Pilih prefix atau nomor mulai lain di panel otomatis.', 'error');
         return;
@@ -1894,8 +1930,17 @@ export default function App() {
             return parts.length >= 2 && `${parts[0]}-${parts[1]}` === slotCode;
           });
           if (rackTaken) {
-            addToast(`Rak ${slotCode} baru saja dipakai operator lain. Slot digeser otomatis.`, 'info');
             await syncInventoryOnly();
+            const takenNumber = parseInt(mappingForm.rak.trim(), 10);
+            if (String(autoStartInput ?? '').trim() !== '' && Number.isFinite(takenNumber)) {
+              applyAutoStart(takenNumber + 1);
+              addToast(
+                `Rak ${slotCode} baru saja dipakai operator lain. Nomor Mulai dari digeser ke ${takenNumber + 1}.`,
+                'info'
+              );
+            } else {
+              addToast(`Rak ${slotCode} baru saja dipakai operator lain. Slot digeser otomatis.`, 'info');
+            }
             return;
           }
         } catch (rackErr) {
@@ -1972,8 +2017,17 @@ export default function App() {
 
       if (mappingMode === 'auto') {
         // Mode otomatis: tetap di stasiun pemetaan, ID & Rak langsung bergulir ke slot berikutnya.
-        // Kolom "Mulai dari" sengaja TIDAK di-reset supaya pilihan staf tidak berubah-ubah.
+        // Kalau staf mengetik nomor sendiri ("Mulai dari"), nomor itu dipakai apa adanya untuk slot
+        // yang barusan disimpan — jadi setelah sukses nomornya WAJIB maju ke slot kosong berikutnya
+        // supaya rak yang sama tidak dipilih dua kali.
         setMappingForm(prev => ({ ...prev, kemasan: '', sku: '' }));
+        if (String(autoStartInput ?? '').trim() !== '') {
+          const savedNumber = autoSlot.nextNumber ?? autoSlot.startFrom;
+          const nextFree = autoSlot.skipTo;
+          // Maju ke slot kosong berikutnya; kalau sudah mentok di batas maks, kembalikan ke
+          // mode otomatis supaya status rak penuh/sisa slot terlihat jelas.
+          applyAutoStart(nextFree !== null && nextFree > savedNumber ? nextFree : null);
+        }
         addToast('Siap lanjut ke slot rak berikutnya. Pilih Kemasan & SKU lagi.', 'info');
       } else {
         setMappingForm({ id: '', rak: '', kemasan: '', sku: '' });
@@ -4728,23 +4782,40 @@ export default function App() {
                         <div className="flex flex-col sm:flex-row gap-2">
                           <div className="flex-1 min-w-0 rounded-xl bg-slate-900 px-3 py-2.5 text-white">
                             <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 block">Slot berikutnya</span>
-                            <span className="font-mono text-xl sm:text-2xl font-black text-amber-400 tracking-wider block truncate">
+                            <span
+                              className={`font-mono text-xl sm:text-2xl font-black tracking-wider block truncate ${
+                                autoSlot.isFull || autoSlot.nextIsUsed ? 'text-rose-400' : 'text-amber-400'
+                              }`}
+                            >
                               {autoSlot.isFull ? 'RAK PENUH' : (autoSlot.nextCode || '—')}
                             </span>
+                            {!autoSlot.isFull && (
+                              <span
+                                className={`text-[10px] font-semibold block truncate ${
+                                  autoSlot.nextIsUsed ? 'text-rose-300' : 'text-emerald-400'
+                                }`}
+                                title={autoSlot.nextIsUsed ? (autoSlot.nextSku || 'Rak sudah terpakai') : 'Slot kosong, siap dipakai'}
+                              >
+                                {autoSlot.nextIsUsed
+                                  ? `Sudah terpakai${autoSlot.nextSku ? `: ${autoSlot.nextSku}` : ''}`
+                                  : 'Kosong • siap dipakai'}
+                              </span>
+                            )}
                           </div>
                           <div className="flex sm:flex-col gap-2 shrink-0">
                             <button
                               type="button"
-                              onClick={() => applyAutoStart(Math.max(1, (autoSlot.nextNumber ?? autoSlot.startFrom) - 1))}
-                              className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-white border-2 border-emerald-200 text-emerald-900 font-bold text-xs hover:bg-emerald-100 active:scale-[0.97] transition-all flex items-center justify-center gap-1"
+                              disabled={autoSlot.backTo === null}
+                              onClick={() => { if (autoSlot.backTo !== null) applyAutoStart(autoSlot.backTo); }}
+                              className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-white border-2 border-emerald-200 text-emerald-900 font-bold text-xs hover:bg-emerald-100 active:scale-[0.97] transition-all flex items-center justify-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
                             >
                               <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                               Mundur
                             </button>
                             <button
                               type="button"
-                              disabled={autoSlot.isFull}
-                              onClick={() => applyAutoStart(Math.min(autoSlot.max, (autoSlot.nextNumber ?? autoSlot.startFrom) + 1))}
+                              disabled={autoSlot.isFull || autoSlot.skipTo === null}
+                              onClick={() => { if (autoSlot.skipTo !== null) applyAutoStart(autoSlot.skipTo); }}
                               className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-700 active:scale-[0.97] transition-all flex items-center justify-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
                             >
                               Lewati
@@ -4824,9 +4895,19 @@ export default function App() {
                                 </button>
                               )}
                             </div>
-                            {autoStartInput === '' && (
+                            {autoStartInput === '' ? (
                               <span className="text-[10px] font-semibold text-emerald-700 leading-tight block">
-                                Kosong = mulai dari {autoSlot.startFrom}
+                                Kosong = otomatis lewati rak terpakai (mulai {autoSlot.startFrom})
+                              </span>
+                            ) : (
+                              <span
+                                className={`text-[10px] font-semibold leading-tight block ${
+                                  autoSlot.nextIsUsed ? 'text-rose-600' : 'text-emerald-700'
+                                }`}
+                              >
+                                {autoSlot.nextIsUsed
+                                  ? `Nomor ${autoSlot.nextNumber} sudah terpakai`
+                                  : `Dipakai apa adanya: ${autoSlot.nextCode || '-'}`}
                               </span>
                             )}
                           </div>
@@ -4920,6 +5001,18 @@ export default function App() {
                             </button>
                           ))}
                         </div>
+
+                        {autoSlot.nextIsUsed && !autoSlot.isFull && (
+                          <p className="text-[11px] font-semibold text-rose-700 leading-snug rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-2">
+                            Nomor {autoSlot.nextNumber} di prefix {autoSlot.prefix} sudah dipakai
+                            {autoSlot.nextSku ? ` oleh SKU ${autoSlot.nextSku}` : ''}. Tekan{' '}
+                            <span className="font-bold">Lewati</span> untuk pindah ke{' '}
+                            {autoSlot.skipTo !== null
+                              ? `${autoSlot.prefix}-${formatAutoRackNumber(autoSlot.skipTo, autoSlot.pad)}`
+                              : 'slot kosong berikutnya'}
+                            , atau ketik nomor lain di kolom Mulai dari.
+                          </p>
+                        )}
 
                         <p className="text-[11px] text-emerald-900/80 leading-snug">
                           {autoSlot.isFull
@@ -5508,7 +5601,7 @@ export default function App() {
                   <button 
                     type="submit" 
                     disabled={isAutoMapping
-                      ? (autoSlot.isFull || !mappingForm.kemasan || !mappingForm.sku)
+                      ? (autoSlot.isFull || autoSlot.nextIsUsed || !mappingForm.kemasan || !mappingForm.sku)
                       : (!mappingForm.id || !mappingForm.rak || !mappingForm.kemasan || !mappingForm.sku)}
                     className="min-h-[52px] bg-blue-600 hover:bg-blue-700 active:scale-[0.98] active:bg-blue-800 text-white font-bold py-3 px-3 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100 text-xs sm:text-sm uppercase tracking-wider"
                   >
