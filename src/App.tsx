@@ -1,16 +1,16 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase } from './lib/supabase';
 import { Routes, Route, useNavigate, useLocation, Link } from 'react-router-dom';
-import { 
-  Package, 
-  Layers, 
-  Search, 
-  Plus, 
-  Trash2, 
-  Edit3, 
-  LogOut, 
-  ChevronRight, 
-  CheckCircle2, 
+import {
+  Package,
+  Layers,
+  Search,
+  Plus,
+  Trash2,
+  Edit3,
+  LogOut,
+  ChevronRight,
+  CheckCircle2,
   AlertCircle,
   AlertTriangle,
   X,
@@ -45,7 +45,7 @@ import { get as idbGet, set as idbSet } from 'idb-keyval';
 
 // --- Constants ---
 const ADMIN_EMAILS = [
-  'jgilbeth92@gmail.com', 
+  'jgilbeth92@gmail.com',
   'kalindosukses4@gmail.com',
   '952250hendryk22@gmail.com'
 ];
@@ -116,7 +116,7 @@ interface MainLayoutProps {
   onVerifyClick: () => void;
 }
 
-const MainLayout = ({ 
+const MainLayout = ({
   children, user, activeTab, setActiveTab, searchQuery, setSearchQuery, searchType, setSearchType,
   isSearchTypeOpen, setIsSearchTypeOpen,
   isDeleting, setIsDeleting, handleDelete, toasts, isAdmin, isSyncing,
@@ -165,7 +165,7 @@ const MainLayout = ({
                 <span className="text-xs font-medium text-slate-900">{user.displayName || 'Operator'}</span>
                 <span className="text-xs text-slate-500 font-mono truncate max-w-[180px]">{user.email}</span>
               </div>
-              <button 
+              <button
                 type="button"
                 onClick={() => onRefresh({ skus: true, inventory: true, racks: false })}
                 className={`min-w-[44px] min-h-[44px] rounded-lg border border-slate-200 flex items-center justify-center transition-colors ${isSyncing ? 'text-blue-600 bg-blue-50 border-blue-200' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}
@@ -190,7 +190,7 @@ const MainLayout = ({
               <div className="flex-1 min-w-0 relative flex items-center bg-slate-50 border border-slate-200 rounded-lg focus-within:bg-white focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-600/15 transition-colors">
                 {/* Search Type Selector */}
                 <div className="relative shrink-0 pl-1">
-                  <button 
+                  <button
                     type="button"
                     onClick={() => setIsSearchTypeOpen(!isSearchTypeOpen)}
                     className="min-h-[36px] flex items-center gap-1.5 bg-white hover:bg-slate-100 transition-colors rounded-md border border-slate-200 py-1.5 px-2.5 text-slate-800 font-medium text-xs"
@@ -199,12 +199,12 @@ const MainLayout = ({
                     aria-haspopup="listbox"
                   >
                     <span className="font-mono uppercase">{searchType}</span>
-                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`text-slate-500 transition-transform ${isSearchTypeOpen ? 'rotate-180' : ''}`} aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`text-slate-500 transition-transform ${isSearchTypeOpen ? 'rotate-180' : ''}`} aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
                   </button>
-                  
+
                   <AnimatePresence>
                     {isSearchTypeOpen && (
-                      <motion.div 
+                      <motion.div
                         initial={{ opacity: 0, y: -4 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -4 }}
@@ -237,13 +237,13 @@ const MainLayout = ({
                     )}
                   </AnimatePresence>
                 </div>
-                
+
                 {isSearchTypeOpen && (
                   <div className="fixed inset-0 z-40" onClick={() => setIsSearchTypeOpen(false)} />
                 )}
 
                 <Search className="w-4 h-4 text-slate-400 ml-2 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                <input 
+                <input
                   type="text"
                   aria-label={searchType === 'sku' ? "Cari kode atau nama SKU" : "Cari koordinat rak"}
                   placeholder={searchType === 'sku' ? "Cari kode atau nama SKU" : "Cari koordinat rak"}
@@ -253,7 +253,7 @@ const MainLayout = ({
                 />
 
                 {searchQuery && (
-                  <button 
+                  <button
                     type="button"
                     onClick={() => setSearchQuery('')}
                     className="min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 rounded-md mr-1 shrink-0 transition-colors"
@@ -265,7 +265,7 @@ const MainLayout = ({
                 )}
               </div>
 
-              <button 
+              <button
                 type="button"
                 onClick={onScanClick}
                 className="min-h-[44px] min-w-[44px] px-3.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg flex items-center justify-center gap-2 font-medium text-xs shrink-0 transition-colors"
@@ -289,7 +289,7 @@ const MainLayout = ({
       <nav aria-label="Navigasi Utama" className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 pb-safe sm:pb-0 sm:max-w-md sm:mx-auto sm:border sm:bottom-4 sm:rounded-2xl sm:shadow-lg">
         <div className="grid grid-cols-[1fr_auto_1fr] items-center h-16 sm:h-18 max-w-md mx-auto px-3 sm:px-4 gap-2">
           <div className="flex justify-center">
-            <button 
+            <button
               type="button"
               onClick={() => { setActiveTab('dashboard'); navigate('/'); }}
               aria-current={activeTab === 'dashboard' && location.pathname === '/' ? 'page' : undefined}
@@ -299,10 +299,10 @@ const MainLayout = ({
               <span className="text-[11px] font-bold tracking-tight">Dasbor</span>
             </button>
           </div>
-          
+
           {/* Tombol Pemetaan Besar & Nyaman untuk Jempol */}
           <div className="flex justify-center relative">
-            <button 
+            <button
               type="button"
               onClick={() => {
                 if (activeTab === 'mapping') {
@@ -312,11 +312,10 @@ const MainLayout = ({
                   setActiveTab('mapping');
                 }
               }}
-              className={`-mt-4 sm:-mt-5 h-13 sm:h-14 min-h-[52px] sm:min-h-[56px] px-5 sm:px-7 rounded-2xl font-bold text-sm tracking-wide transition-all flex items-center justify-center gap-2 shadow-md active:scale-95 border-2 border-white relative z-10 ${
-                activeTab === 'mapping' 
-                  ? 'bg-slate-900 text-white hover:bg-slate-800' 
-                  : 'bg-blue-600 text-white hover:bg-blue-700'
-              }`}
+              className={`-mt-4 sm:-mt-5 h-13 sm:h-14 min-h-[52px] sm:min-h-[56px] px-5 sm:px-7 rounded-2xl font-bold text-sm tracking-wide transition-all flex items-center justify-center gap-2 shadow-md active:scale-95 border-2 border-white relative z-10 ${activeTab === 'mapping'
+                ? 'bg-slate-900 text-white hover:bg-slate-800'
+                : 'bg-blue-600 text-white hover:bg-blue-700'
+                }`}
               aria-label={activeTab === 'mapping' ? "Tutup Pemetaan" : "Buka Stasiun Pemetaan"}
             >
               {activeTab === 'mapping' ? (
@@ -334,7 +333,7 @@ const MainLayout = ({
           </div>
 
           <div className="flex justify-center">
-            <button 
+            <button
               type="button"
               onClick={() => { setActiveTab('settings'); navigate('/'); }}
               aria-current={activeTab === 'settings' ? 'page' : undefined}
@@ -356,7 +355,7 @@ const MainLayout = ({
             aria-label="Konfirmasi hapus data"
             className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-slate-900/55"
           >
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0, scale: 0.96, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 20 }}
@@ -387,14 +386,14 @@ const MainLayout = ({
               </div>
 
               <div className="flex flex-col gap-2">
-                <button 
+                <button
                   type="button"
                   onClick={() => handleDelete(isDeleting.id)}
                   className="w-full min-h-[44px] bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-xl active:scale-[0.98] transition-all text-sm"
                 >
                   Konfirmasi Hapus
                 </button>
-                <button 
+                <button
                   type="button"
                   onClick={() => setIsDeleting(null)}
                   className="w-full min-h-[44px] py-2.5 text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-xl font-bold text-xs transition-colors"
@@ -414,7 +413,7 @@ const MainLayout = ({
             aria-label="Penolakan duplikasi rak dan SKU"
             className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-900/60"
           >
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0, scale: 0.96, y: 16 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 16 }}
@@ -497,7 +496,7 @@ const MainLayout = ({
                 )}
               </div>
 
-              <button 
+              <button
                 type="button"
                 onClick={() => setDuplicateRejected?.({ show: false, rackCode: '', sku: '' })}
                 className="w-full min-h-[44px] bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs uppercase tracking-wider py-3 px-4 rounded-xl transition-colors cursor-pointer"
@@ -513,20 +512,18 @@ const MainLayout = ({
       <div className="fixed top-24 left-1/2 -translate-x-1/2 z-[110] pointer-events-none flex flex-col items-center w-[85%] max-w-sm">
         <AnimatePresence>
           {toasts.map(toast => (
-            <motion.div 
+            <motion.div
               key={toast.id}
               initial={{ opacity: 0, y: -40, scale: 0.9 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -20, scale: 0.9 }}
-              className={`px-5 py-3.5 rounded-xl shadow-2xl flex items-center gap-3 w-full border ${
-                toast.type === 'success' ? 'bg-emerald-900 border-emerald-500 text-white' : 
+              className={`px-5 py-3.5 rounded-xl shadow-2xl flex items-center gap-3 w-full border ${toast.type === 'success' ? 'bg-emerald-900 border-emerald-500 text-white' :
                 toast.type === 'error' ? 'bg-red-900 border-red-500 text-white' : 'bg-slate-800 border-slate-600 text-white'
-              }`}
+                }`}
             >
-              <div className={`w-3.5 h-3.5 rounded-full flex-shrink-0 ${
-                toast.type === 'success' ? 'bg-emerald-400' : 
+              <div className={`w-3.5 h-3.5 rounded-full flex-shrink-0 ${toast.type === 'success' ? 'bg-emerald-400' :
                 toast.type === 'error' ? 'bg-red-400' : 'bg-slate-400'
-              }`} />
+                }`} />
               <p className="text-[13px] font-bold tracking-tight">{toast.message}</p>
             </motion.div>
           ))}
@@ -621,8 +618,8 @@ export default function App() {
   const [inventory3, setInventory3] = useState<InventoryItem[]>([]);
   const [inventory4, setInventory4] = useState<InventoryItem[]>([]);
   const [inventory5, setInventory5] = useState<InventoryItem[]>([]);
-  const [allInventoryMaster, setAllInventoryMaster] = useState<{id: string, shelfId: string, sku: string}[]>([]);
-  const [stageSettings, setStageSettings] = useState<{[key: string]: boolean}>({
+  const [allInventoryMaster, setAllInventoryMaster] = useState<{ id: string, shelfId: string, sku: string }[]>([]);
+  const [stageSettings, setStageSettings] = useState<{ [key: string]: boolean }>({
     all_master: true, inventory: false, inventory2: false, inventory3: false, inventory4: false, inventory5: false, verifications: true
   });
   const [dashboardView, setDashboardView] = useState<'inventory' | 'inventory2' | 'inventory3' | 'inventory4' | 'inventory5' | 'all_master' | 'verifications' | 'duplicate_sku' | 'duplicate_shelf' | 'print_sku'>('all_master');
@@ -650,6 +647,8 @@ export default function App() {
   const [pickerSearch, setPickerSearch] = useState<string>('');
   const [pickerPage, setPickerPage] = useState<number>(1);
   const [pickerPageSize, setPickerPageSize] = useState<number>(50);
+  // Begitu operator memilih tahap sendiri, picker berhenti mengikuti tahap aktif admin
+  const pickerStageManualRef = useRef(false);
   const [activeMappingStage, setActiveMappingStage] = useState<MappingStage>('inventory');
   const getStageLabel = (stageKey: string) =>
     stageKey === 'inventory' ? 'Tahap 1' : `Tahap ${stageKey.replace('inventory', '')}`;
@@ -701,7 +700,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchType, setSearchType] = useState<'sku' | 'rak'>('sku');
   const [isSearchTypeOpen, setIsSearchTypeOpen] = useState(false);
-  
+
   const extractSKU = (query: string): string => {
     if (query) {
       if (query.includes('\t')) {
@@ -716,11 +715,11 @@ export default function App() {
     }
     return query;
   };
-  
+
   const handleSetSearchQuery = (query: string) => {
     setSearchQuery(extractSKU(query));
   };
-  
+
   useEffect(() => {
     if (dashboardView === 'all_master' && !stageSettings.all_master) {
       // Tab tahap non-aktif disembunyikan, jadi selalu kembali ke tahap pemetaan aktif
@@ -746,6 +745,19 @@ export default function App() {
     setDashboardView(activeMappingStage);
   }, [activeMappingStage]);
 
+  // Picker Cetak SKU ikut tahap pemetaan aktif secara real time.
+  // Begitu operator memilih tahap sendiri, pilihan manual itu yang dipakai
+  // sampai ia keluar dari sub-tab picker.
+  useEffect(() => {
+    if (printSubTab !== 'picker') {
+      pickerStageManualRef.current = false;
+      return;
+    }
+    if (pickerStageManualRef.current) return;
+    setPickerStage(activeMappingStage);
+    setPickerPage(1);
+  }, [activeMappingStage, printSubTab]);
+
   const [activeTab, setActiveTab] = useState<'dashboard' | 'mapping' | 'settings'>('dashboard');
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [isDeleting, setIsDeleting] = useState<InventoryItem | null>(null);
@@ -767,7 +779,7 @@ export default function App() {
     stageLabel?: string;
     reason?: 'same_rack' | 'different_rack';
   }>({ show: false, rackCode: '', sku: '' });
-  
+
   // Preset Kemasan / Tipe Sub-Rak Populer
   const KEMASAN_PRESETS: { value: string; note?: string }[] = [
     { value: 'BOX' },
@@ -798,7 +810,7 @@ export default function App() {
     sku: ''
   });
   const [scannerMode, setScannerMode] = useState<'none' | 'search' | 'verify'>('none');
-  const [verifyData, setVerifyData] = useState<{sku: string, shelfId: string, isManual?: boolean} | null>(null);
+  const [verifyData, setVerifyData] = useState<{ sku: string, shelfId: string, isManual?: boolean } | null>(null);
   const [skuVerificationMaster, setSkuVerificationMaster] = useState<string[]>([]);
   const [manualVerifyForm, setManualVerifyForm] = useState({ sku: '', part1: '', part2: '', part3: '', part4: '', rackStatus: 'ASSIGNED' as 'ASSIGNED' | 'BARANG_BARU' | 'BELUM_ADA_RAK' });
   const [verifications, setVerifications] = useState<ScanVerification[]>([]);
@@ -879,7 +891,7 @@ export default function App() {
       else setSelectionMode(null);
     }
   };
-  
+
   const [idSearch, setIdSearch] = useState('');
   const [rakSearch, setRakSearch] = useState('');
   const [kemasanSearch, setKemasanSearch] = useState('');
@@ -899,7 +911,7 @@ export default function App() {
           idbGet('vault_cache_inventory4'),
           idbGet('vault_cache_inventory5')
         ]);
-        
+
         const skuLookup = new Map<string, string>();
         if (cachedSkus && Array.isArray(cachedSkus)) {
           setSkuMaster(cachedSkus);
@@ -1227,7 +1239,7 @@ export default function App() {
     // 2. Auth State Change Listener
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (localStorage.getItem('vault_is_dev') === 'true') return; // Don't override dev mode
-      
+
       if (session) {
         setUser({
           uid: session.user.id,
@@ -1252,7 +1264,7 @@ export default function App() {
       const { count, error: countErr } = await supabase
         .from(tableName)
         .select('*', { count: 'exact', head: true });
-        
+
       if (countErr || count === null || count === 0) {
         const { data, error } = await supabase.from(tableName).select('*').limit(1000);
         return error ? [] : data || [];
@@ -1261,7 +1273,7 @@ export default function App() {
       const results: any[] = [];
       const limit = 1000;
       const totalChunks = Math.ceil(count / limit);
-      
+
       for (let i = 0; i < totalChunks; i += 5) {
         const promises = [];
         for (let j = 0; j < 5 && i + j < totalChunks; j++) {
@@ -1275,7 +1287,7 @@ export default function App() {
           }
           promises.push(query);
         }
-        
+
         const chunkResponses = await Promise.all(promises);
         for (const res of chunkResponses) {
           if (res.error) throw res.error;
@@ -1331,19 +1343,19 @@ export default function App() {
         let allMasterData: any[] = [];
         let page = 0;
         let hasMore = true;
-        
+
         while (hasMore) {
           const { data, error } = await supabase
             .from('sku_all_master_new')
             .select('*')
             .order('created_at', { ascending: false })
             .range(page * 1000, (page + 1) * 1000 - 1);
-            
+
           if (error) {
             console.error("Gagal load master data:", error);
             break;
           }
-          
+
           if (data && data.length > 0) {
             allMasterData = [...allMasterData, ...data];
             if (data.length < 1000) {
@@ -1588,7 +1600,7 @@ export default function App() {
         await idbSet('vault_cache_inventory', formatted);
         autoCorrectNumericRows('inventory', inv1Data);
       }
-      
+
       if (inv2Data) {
         const formatted2 = inv2Data.map(item => ({
           id: item.id,
@@ -1836,16 +1848,16 @@ export default function App() {
 
     try {
       const kemasanClean = mappingForm.kemasan.trim().toUpperCase();
-      const rackCode = kemasanClean 
+      const rackCode = kemasanClean
         ? `${mappingForm.id.trim()}-${mappingForm.rak.trim()}-${kemasanClean}`.toUpperCase()
         : `${mappingForm.id.trim()}-${mappingForm.rak.trim()}`.toUpperCase();
-      
+
       const resolvedSku = resolveSku(mappingForm.sku).trim();
 
       // ATURAN VALIDASI DUPLIKASI GUDANG:
       // 1. Jika Rak sama & SKU sama: GAGAL & DITOLAK.
       // 2. Jika SKU sama & Rak beda: JUGA GAGAL & DITOLAK (1 SKU hanya boleh terdaftar pada 1 Rak).
-      
+
       // Verifikasi 0: Ambil ulang tahap aktif dari database agar perubahan admin terbaru tidak terlewat
       try {
         const { data: liveStageData } = await supabase
@@ -1883,7 +1895,7 @@ export default function App() {
         }
       }
 
-      const existingInLocal = localPool.find(item => 
+      const existingInLocal = localPool.find(item =>
         resolveSku(item.sku || '').trim().toLowerCase() === resolvedSku.toLowerCase()
       );
 
@@ -1908,8 +1920,8 @@ export default function App() {
         console.error('Error saat verifikasi duplikat di Supabase:', checkErr);
       }
 
-      const existingMatch = existingInLocal 
-        ? { shelf_id: existingInLocal.shelfId, sku: existingInLocal.sku } 
+      const existingMatch = existingInLocal
+        ? { shelf_id: existingInLocal.shelfId, sku: existingInLocal.sku }
         : existingInDb;
 
       if (existingMatch) {
@@ -1998,7 +2010,7 @@ export default function App() {
         const oldItem4 = inventory4.find(i => i.id === existingId);
         const oldItem5 = inventory5.find(i => i.id === existingId);
         const oldItem = oldItem1 || oldItem2 || oldItem3 || oldItem4 || oldItem5;
-        
+
         const { error: updateErr } = await supabase
           .from(targetTable)
           .update({
@@ -2009,21 +2021,21 @@ export default function App() {
           })
           .eq('id', existingId);
         error = updateErr;
-        
+
         await logActivity('UPDATE', targetTable, cleanData.shelf_id, oldItem, { ...oldItem, sku: cleanData.sku, user_email: user?.email });
       } else {
         const { error: insertErr } = await supabase
           .from(targetTable) // Save to the specified target table
           .insert(cleanData);
         error = insertErr;
-        
+
         await logActivity('INSERT', targetTable, cleanData.shelf_id, null, cleanData);
       }
 
       if (error) throw error;
 
       await syncInventoryOnly();
-      
+
       addToast(`Rak ${cleanData.shelf_id} berhasil dipetakan ke ${getStageLabel(targetTable)}!`, 'success');
       setSkuSearch('');
       setIdSearch('');
@@ -2072,7 +2084,7 @@ export default function App() {
 
       const { error } = await supabase.from(targetTable).delete().eq('id', id);
       if (error) throw error;
-      
+
       await logActivity('DELETE', targetTable, oldItem?.shelfId || id, oldItem, null);
 
       // Force instant UI refresh
@@ -2081,7 +2093,7 @@ export default function App() {
       if (oldItem3) setInventory3(prev => prev.filter(i => i.id !== id));
       if (oldItem4) setInventory4(prev => prev.filter(i => i.id !== id));
       if (oldItem5) setInventory5(prev => prev.filter(i => i.id !== id));
-      
+
       addToast('Item dihapus dari inventaris.', 'success');
       setIsDeleting(null);
     } catch (error: any) {
@@ -2097,7 +2109,7 @@ export default function App() {
 
       if (verifyData.isManual) {
         finalSku = manualVerifyForm.sku;
-        
+
         if (!finalSku) {
           addToast('SKU tidak boleh kosong', 'error');
           return;
@@ -2106,12 +2118,12 @@ export default function App() {
         if (manualVerifyForm.rackStatus === 'ASSIGNED') {
           const p1 = manualVerifyForm.part1.trim();
           const p2 = manualVerifyForm.part2.trim();
-          
+
           if (!p1 || !p2) {
             addToast('Lokasi rak (ID dan Rak) tidak lengkap', 'error');
             return;
           }
-          
+
           finalShelfId = `${p1}-${p2}`.toUpperCase();
         } else {
           finalShelfId = '';
@@ -2130,7 +2142,7 @@ export default function App() {
       addToast(`Verifikasi berhasil disimpan!${statusLabel}`, 'success');
       setVerifyData(null);
       setManualVerifyForm({ sku: '', part1: '', part2: '', part3: '', part4: '', rackStatus: 'ASSIGNED' });
-      fetchData(); 
+      fetchData();
     } catch (e: any) {
       addToast('Gagal menyimpan verifikasi: ' + e.message, 'error');
     }
@@ -2139,11 +2151,11 @@ export default function App() {
   // Custom Dashboard Complex Sorting function
   const sortCoordData = (data: InventoryItem[], sortType: 'date' | 'rak' | 'rak_desc' | 'kolom' | 'level') => {
     if (sortType === 'date') return data; // Default from DB is already ordered by date descending
-    
+
     return [...data].sort((a, b) => {
       const partsA = (a.shelfId || '').split('-');
       const partsB = (b.shelfId || '').split('-');
-      
+
       const lorongA = parseInt(partsA[0]) || 0;
       const lorongB = parseInt(partsB[0]) || 0;
       const areaA = partsA[1] || '';
@@ -2162,7 +2174,7 @@ export default function App() {
         if (kolomA !== kolomB) return (kolomA - kolomB) * modifier;
         return (levelA - levelB) * modifier;
       }
-      
+
       if (sortType === 'kolom') {
         // Priority: Kolom -> Lorong -> Area -> Level
         if (kolomA !== kolomB) return kolomA - kolomB;
@@ -2354,7 +2366,7 @@ export default function App() {
   const filteredDuplicateDashboard = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     if (!q) return duplicateDashboardItems;
-    return duplicateDashboardItems.filter(item => 
+    return duplicateDashboardItems.filter(item =>
       (item.sku || '').toLowerCase().includes(q) ||
       (item.shelfId || '').toLowerCase().includes(q) ||
       (item.userEmail || '').toLowerCase().includes(q)
@@ -2451,7 +2463,7 @@ export default function App() {
     }
 
     const kemasanClean = editDupDashboardForm.kemasanPart.trim().toUpperCase();
-    const newShelf = kemasanClean 
+    const newShelf = kemasanClean
       ? `${editDupDashboardForm.idPart.trim()}-${editDupDashboardForm.rakPart.trim()}-${kemasanClean}`.toUpperCase()
       : `${editDupDashboardForm.idPart.trim()}-${editDupDashboardForm.rakPart.trim()}`.toUpperCase();
     const newSku = editDupDashboardForm.sku.trim();
@@ -2505,7 +2517,7 @@ export default function App() {
   const findShelfForSku = (targetSku: string): string => {
     const clean = targetSku.trim().toLowerCase();
     if (!clean) return '-';
-    
+
     const m1 = inventory.find(i => resolveSku(i.sku || '').trim().toLowerCase() === clean);
     if (m1?.shelfId) return m1.shelfId;
     const m2 = inventory2.find(i => resolveSku(i.sku || '').trim().toLowerCase() === clean);
@@ -2734,7 +2746,7 @@ export default function App() {
   const filteredPrintQueue = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     if (!q) return printQueue;
-    return printQueue.filter(item => 
+    return printQueue.filter(item =>
       (item.sku || '').toLowerCase().includes(q) ||
       (item.shelf_id || '').toLowerCase().includes(q)
     );
@@ -2748,6 +2760,15 @@ export default function App() {
     const start = (safePrintPage - 1) * printPageSize;
     return filteredPrintQueue.slice(start, start + printPageSize);
   }, [filteredPrintQueue, safePrintPage, printPageSize]);
+
+  // Cetak memakai SELURUH antrean terfilter, bukan hanya halaman yang tampil
+  const allPrintLeftColumn = useMemo(() => {
+    return filteredPrintQueue.slice(0, Math.ceil(filteredPrintQueue.length / 2));
+  }, [filteredPrintQueue]);
+
+  const allPrintRightColumn = useMemo(() => {
+    return filteredPrintQueue.slice(Math.ceil(filteredPrintQueue.length / 2));
+  }, [filteredPrintQueue]);
 
   const leftColumnQueue = useMemo(() => {
     return pagedPrintQueue.slice(0, Math.ceil(pagedPrintQueue.length / 2));
@@ -2794,33 +2815,36 @@ export default function App() {
   };
 
   // --- Stage Item Picker Helpers (Pilih SKU satu-per-satu dari Tahap 1 - 5) ---
-  const pickerAvailableItems = useMemo(() => {
-    let list: { id: string; shelf_id: string; sku: string; stage: string }[] = [];
-    if (pickerStage === 'inventory') {
-      list = inventory.map(item => ({ id: `inv1_${item.id}`, shelf_id: item.shelfId || '-', sku: item.sku || '-', stage: 'Tahap 1' }));
-    } else if (pickerStage === 'inventory2') {
-      list = inventory2.map(item => ({ id: `inv2_${item.id}`, shelf_id: item.shelfId || '-', sku: item.sku || '-', stage: 'Tahap 2' }));
-    } else if (pickerStage === 'inventory3') {
-      list = inventory3.map(item => ({ id: `inv3_${item.id}`, shelf_id: item.shelfId || '-', sku: item.sku || '-', stage: 'Tahap 3' }));
-    } else if (pickerStage === 'inventory4') {
-      list = inventory4.map(item => ({ id: `inv4_${item.id}`, shelf_id: item.shelfId || '-', sku: item.sku || '-', stage: 'Tahap 4' }));
-    } else if (pickerStage === 'inventory5') {
-      list = inventory5.map(item => ({ id: `inv5_${item.id}`, shelf_id: item.shelfId || '-', sku: item.sku || '-', stage: 'Tahap 5' }));
-    } else {
-      const l1 = inventory.map(i => ({ id: `inv1_${i.id}`, shelf_id: i.shelfId || '-', sku: i.sku || '-', stage: 'Tahap 1' }));
-      const l2 = inventory2.map(i => ({ id: `inv2_${i.id}`, shelf_id: i.shelfId || '-', sku: i.sku || '-', stage: 'Tahap 2' }));
-      const l3 = inventory3.map(i => ({ id: `inv3_${i.id}`, shelf_id: i.shelfId || '-', sku: i.sku || '-', stage: 'Tahap 3' }));
-      const l4 = inventory4.map(i => ({ id: `inv4_${i.id}`, shelf_id: i.shelfId || '-', sku: i.sku || '-', stage: 'Tahap 4' }));
-      const l5 = inventory5.map(i => ({ id: `inv5_${i.id}`, shelf_id: i.shelfId || '-', sku: i.sku || '-', stage: 'Tahap 5' }));
-      list = [...l1, ...l2, ...l3, ...l4, ...l5];
-    }
-    return list;
-  }, [pickerStage, inventory, inventory2, inventory3, inventory4, inventory5]);
+  type PickerItem = { id: string; shelf_id: string; sku: string; stage: string };
+
+  // Semua baris dari Tahap 1-5 beserta peta id -> baris.
+  // Peta ini dipakai saat menambah ke antrean supaya pilihan dari tahap/halaman lain tetap terbaca.
+  const allPickerItems = useMemo<PickerItem[]>(() => {
+    const l1 = inventory.map(item => ({ id: `inv1_${item.id}`, shelf_id: item.shelfId || '-', sku: item.sku || '-', stage: 'Tahap 1' }));
+    const l2 = inventory2.map(item => ({ id: `inv2_${item.id}`, shelf_id: item.shelfId || '-', sku: item.sku || '-', stage: 'Tahap 2' }));
+    const l3 = inventory3.map(item => ({ id: `inv3_${item.id}`, shelf_id: item.shelfId || '-', sku: item.sku || '-', stage: 'Tahap 3' }));
+    const l4 = inventory4.map(item => ({ id: `inv4_${item.id}`, shelf_id: item.shelfId || '-', sku: item.sku || '-', stage: 'Tahap 4' }));
+    const l5 = inventory5.map(item => ({ id: `inv5_${item.id}`, shelf_id: item.shelfId || '-', sku: item.sku || '-', stage: 'Tahap 5' }));
+    return [...l1, ...l2, ...l3, ...l4, ...l5];
+  }, [inventory, inventory2, inventory3, inventory4, inventory5]);
+
+  const pickerItemById = useMemo(() => {
+    const map = new Map<string, PickerItem>();
+    allPickerItems.forEach(item => map.set(item.id, item));
+    return map;
+  }, [allPickerItems]);
+
+  const pickerAvailableItems = useMemo<PickerItem[]>(() => {
+    if (pickerStage === 'all') return allPickerItems;
+    return allPickerItems.filter(item => item.id.startsWith(
+      pickerStage === 'inventory' ? 'inv1_' : `inv${pickerStage.replace('inventory', '')}_`
+    ));
+  }, [pickerStage, allPickerItems]);
 
   const filteredPickerItems = useMemo(() => {
     const q = pickerSearch.toLowerCase().trim();
     if (!q) return pickerAvailableItems;
-    return pickerAvailableItems.filter(item => 
+    return pickerAvailableItems.filter(item =>
       (item.sku || '').toLowerCase().includes(q) ||
       (item.shelf_id || '').toLowerCase().includes(q)
     );
@@ -2830,9 +2854,26 @@ export default function App() {
   const safePickerPage = Math.min(Math.max(1, pickerPage), totalPickerPages);
 
   const pagedPickerItems = useMemo(() => {
+    if (pickerPageSize >= 99999) return filteredPickerItems;
     const start = (safePickerPage - 1) * pickerPageSize;
     return filteredPickerItems.slice(start, start + pickerPageSize);
   }, [filteredPickerItems, safePickerPage, pickerPageSize]);
+
+  // Berapa banyak hasil filter (semua halaman) yang sudah terpilih
+  const selectedFilteredCount = useMemo(
+    () => filteredPickerItems.reduce((acc, item) => acc + (pickerSelectedIds.has(item.id) ? 1 : 0), 0),
+    [filteredPickerItems, pickerSelectedIds]
+  );
+  const isAllFilteredSelected = filteredPickerItems.length > 0 && selectedFilteredCount === filteredPickerItems.length;
+  const isSomeFilteredSelected = selectedFilteredCount > 0 && selectedFilteredCount < filteredPickerItems.length;
+  const pagedAllSelected = pagedPickerItems.length > 0 && pagedPickerItems.every(i => pickerSelectedIds.has(i.id));
+  const pickerSelectAllRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (pickerSelectAllRef.current) {
+      pickerSelectAllRef.current.indeterminate = isSomeFilteredSelected;
+    }
+  }, [isSomeFilteredSelected]);
 
   // Check if an SKU is already in printQueue
   const printQueueSkuSet = useMemo(() => {
@@ -2860,27 +2901,67 @@ export default function App() {
     }
   };
 
-  // Tambahkan semua yang dicentang dari picker ke print_queue
+  // Tambahkan semua yang dicentang dari picker ke print_queue.
+  // Pilihan dibaca dari peta id gabungan Tahap 1-5, jadi SKU dari halaman lain tetap ikut.
   const handleAddSelectedFromPicker = async () => {
     if (pickerSelectedIds.size === 0) {
       addToast('Pilih setidaknya 1 SKU terlebih dahulu.', 'error');
       return;
     }
 
-    const selectedItems = pickerAvailableItems.filter(it => pickerSelectedIds.has(it.id));
-    if (selectedItems.length === 0) return;
+    const selectedItems: PickerItem[] = [];
+    pickerSelectedIds.forEach(id => {
+      const item = pickerItemById.get(id);
+      if (item) selectedItems.push(item);
+    });
+    if (selectedItems.length === 0) {
+      setPickerSelectedIds(new Set());
+      addToast('Pilihan tidak lagi tersedia di data tahap. Silakan pilih ulang.', 'error');
+      return;
+    }
 
-    try {
-      const toInsert = selectedItems.map(it => ({
+    // SKU yang sudah ada di antrean tidak dikirim ulang
+    const seenInQueue = new Set(printQueueSkuSet);
+    const toInsert: { shelf_id: string; sku: string; created_by: string }[] = [];
+    let skippedDuplicate = 0;
+    selectedItems.forEach(it => {
+      const key = (it.sku || '').toLowerCase().trim();
+      if (seenInQueue.has(key)) {
+        skippedDuplicate += 1;
+        return;
+      }
+      seenInQueue.add(key);
+      toInsert.push({
         shelf_id: it.shelf_id,
         sku: it.sku,
         created_by: user?.email || 'staf'
-      }));
+      });
+    });
 
-      const { error } = await supabase.from('print_queue').insert(toInsert);
-      if (error) throw error;
+    if (toInsert.length === 0) {
+      addToast(
+        `Tidak ada SKU baru. ${skippedDuplicate} SKU terpilih sudah ada di antrean cetak.`,
+        'info'
+      );
+      setPickerSelectedIds(new Set());
+      return;
+    }
 
-      addToast(`Berhasil menambahkan ${toInsert.length} SKU terpilih ke antrean cetak!`, 'success');
+    try {
+      // Insert per 500 baris supaya permintaan tidak terlalu besar
+      const CHUNK = 500;
+      for (let i = 0; i < toInsert.length; i += CHUNK) {
+        const { error } = await supabase.from('print_queue').insert(toInsert.slice(i, i + CHUNK));
+        if (error) throw error;
+      }
+
+      const skippedNote = skippedDuplicate > 0
+        ? ` ${skippedDuplicate} SKU dilewati karena sudah ada di antrean.`
+        : '';
+      addToast(
+        `Berhasil menambahkan ${toInsert.length} SKU terpilih ke antrean cetak.${skippedNote}`,
+        'success'
+      );
       setPickerSelectedIds(new Set());
       setPrintSubTab('queue');
       fetchPrintQueue();
@@ -2901,10 +2982,24 @@ export default function App() {
     });
   };
 
+  // Pilih / batal pilih SELURUH hasil filter (semua halaman), bukan hanya halaman yang tampil
+  const handleSelectAllFilteredPicker = () => {
+    setPickerSelectedIds(prev => {
+      const next = new Set(prev);
+      if (filteredPickerItems.length > 0 && filteredPickerItems.every(i => next.has(i.id))) {
+        filteredPickerItems.forEach(i => next.delete(i.id));
+      } else {
+        filteredPickerItems.forEach(i => next.add(i.id));
+      }
+      return next;
+    });
+  };
+
+  // Pilih / batal pilih hanya baris di halaman yang sedang tampil
   const handleSelectAllCurrentPickerPage = () => {
     setPickerSelectedIds(prev => {
       const next = new Set(prev);
-      const allSelected = pagedPickerItems.every(i => next.has(i.id));
+      const allSelected = pagedPickerItems.length > 0 && pagedPickerItems.every(i => next.has(i.id));
       if (allSelected) {
         pagedPickerItems.forEach(i => next.delete(i.id));
       } else {
@@ -2914,11 +3009,19 @@ export default function App() {
     });
   };
 
+  const handleClearPickerSelection = () => setPickerSelectedIds(new Set());
+
+  const handlePickStage = (stage: 'inventory' | 'inventory2' | 'inventory3' | 'inventory4' | 'inventory5' | 'all') => {
+    pickerStageManualRef.current = true;
+    setPickerStage(stage);
+    setPickerPage(1);
+  };
+
   const filteredSkus = useMemo(() => {
     const q = skuSearch.toLowerCase().trim();
     let list = skuMaster;
     if (q) {
-      list = skuMaster.filter(s => 
+      list = skuMaster.filter(s =>
         (s.description && s.description.toLowerCase().includes(q)) ||
         (s.skuCode && s.skuCode.toLowerCase().includes(q))
       );
@@ -2965,7 +3068,7 @@ export default function App() {
   if (!user) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-slate-50 p-4 sm:p-6">
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           className="bg-white p-6 sm:p-8 rounded-2xl shadow-md border border-slate-200 max-w-sm w-full text-center"
@@ -2977,7 +3080,7 @@ export default function App() {
           <p className="text-slate-600 mb-7 leading-relaxed text-sm">
             Sistem pencarian SKU gudang berbasis pemindaian QR dan Barcode Rak. Masuk untuk mengakses database.
           </p>
-          <button 
+          <button
             type="button"
             onClick={handleLogin}
             className="w-full min-h-[48px] bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 px-4 rounded-xl transition-all active:scale-[0.98] flex items-center justify-center gap-2.5 text-sm"
@@ -2994,452 +3097,386 @@ export default function App() {
   return (
     <>
       <Routes>
-      <Route path="/" element={
-        <MainLayout 
-          user={user} 
-          activeTab={activeTab} 
-          setActiveTab={setActiveTab} 
-          searchQuery={searchQuery} 
-          setSearchQuery={handleSetSearchQuery}
-          searchType={searchType}
-          setSearchType={setSearchType}
-          isSearchTypeOpen={isSearchTypeOpen}
-          setIsSearchTypeOpen={setIsSearchTypeOpen}
-          isDeleting={isDeleting}
-          setIsDeleting={setIsDeleting}
-          handleDelete={handleDelete}
-          toasts={toasts}
-          isAdmin={isAdmin}
-          isSyncing={isSyncing}
-          duplicateWarning={duplicateWarning}
-          setDuplicateWarning={setDuplicateWarning}
-          duplicateRejected={duplicateRejected}
-          setDuplicateRejected={setDuplicateRejected}
-          confirmOverwrite={confirmOverwrite}
-          onRefresh={fetchData}
-          onScanClick={() => setScannerMode('search')}
-          onVerifyClick={() => setScannerMode('verify')}
-        >
-          {scannerMode !== 'none' && (
-            <BarcodeScanner 
-              onScan={(code) => {
-                const extractedSku = extractSKU(code);
-                if (scannerMode === 'search') {
-                  React.startTransition(() => {
-                    handleSetSearchQuery(code);
-                  });
-                  setScannerMode('none');
-                  addToast(`Berhasil scan: ${extractedSku}`, 'success');
-                } else if (scannerMode === 'verify') {
-                  setScannerMode('none');
-                  const foundItem = allInventoryMaster.find(item => item.sku === extractedSku);
-                  if (foundItem) {
-                    setVerifyData({ sku: foundItem.sku, shelfId: foundItem.shelfId });
-                    addToast(`SKU ditemukan, silakan konfirmasi`, 'success');
-                  } else {
-                    setVerifyData({ sku: extractedSku, shelfId: '', isManual: true });
-                    setManualVerifyForm(prev => ({ ...prev, sku: extractedSku }));
-                    addToast(`SKU ${extractedSku} tidak ditemukan, masuk mode manual`, 'info');
+        <Route path="/" element={
+          <MainLayout
+            user={user}
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            searchQuery={searchQuery}
+            setSearchQuery={handleSetSearchQuery}
+            searchType={searchType}
+            setSearchType={setSearchType}
+            isSearchTypeOpen={isSearchTypeOpen}
+            setIsSearchTypeOpen={setIsSearchTypeOpen}
+            isDeleting={isDeleting}
+            setIsDeleting={setIsDeleting}
+            handleDelete={handleDelete}
+            toasts={toasts}
+            isAdmin={isAdmin}
+            isSyncing={isSyncing}
+            duplicateWarning={duplicateWarning}
+            setDuplicateWarning={setDuplicateWarning}
+            duplicateRejected={duplicateRejected}
+            setDuplicateRejected={setDuplicateRejected}
+            confirmOverwrite={confirmOverwrite}
+            onRefresh={fetchData}
+            onScanClick={() => setScannerMode('search')}
+            onVerifyClick={() => setScannerMode('verify')}
+          >
+            {scannerMode !== 'none' && (
+              <BarcodeScanner
+                onScan={(code) => {
+                  const extractedSku = extractSKU(code);
+                  if (scannerMode === 'search') {
+                    React.startTransition(() => {
+                      handleSetSearchQuery(code);
+                    });
+                    setScannerMode('none');
+                    addToast(`Berhasil scan: ${extractedSku}`, 'success');
+                  } else if (scannerMode === 'verify') {
+                    setScannerMode('none');
+                    const foundItem = allInventoryMaster.find(item => item.sku === extractedSku);
+                    if (foundItem) {
+                      setVerifyData({ sku: foundItem.sku, shelfId: foundItem.shelfId });
+                      addToast(`SKU ditemukan, silakan konfirmasi`, 'success');
+                    } else {
+                      setVerifyData({ sku: extractedSku, shelfId: '', isManual: true });
+                      setManualVerifyForm(prev => ({ ...prev, sku: extractedSku }));
+                      addToast(`SKU ${extractedSku} tidak ditemukan, masuk mode manual`, 'info');
+                    }
                   }
-                }
-              }}
-              onClose={() => setScannerMode('none')}
-            />
-          )}
-          {activeTab === 'dashboard' && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.15, ease: [0.22, 1, 0.36, 1] }}
-              className="space-y-4"
-            >
-              {/* Bar Tab Tahap Gudang */}
-              <div className="border-b border-slate-200 flex items-center justify-between gap-2">
-                <div 
-                  ref={tabContainerRef}
-                  role="tablist"
-                  aria-label="Filter Tahap Gudang"
-                  className="flex items-center gap-1 overflow-x-auto no-scrollbar scroll-smooth flex-1 min-w-0"
-                >
-                  {stageSettings.all_master && (
-                    <button 
-                      type="button"
-                      role="tab"
-                      aria-selected={dashboardView === 'all_master'}
-                      onClick={() => setDashboardView('all_master')}
-                      data-active={dashboardView === 'all_master'}
-                      className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${
-                        dashboardView === 'all_master' 
-                          ? 'border-blue-600 text-slate-900 font-semibold' 
-                          : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
-                      }`}
-                    >
-                      <span>Semua data</span>
-                      <span className={`font-mono tabular-nums text-xs ${dashboardView === 'all_master' ? 'text-slate-900' : 'text-slate-500'}`}>
-                        {allInventoryMaster.length}
-                      </span>
-                    </button>
-                  )}
-                  {/* Hanya tab tahap aktif (target pemetaan) yang ditampilkan */}
-                  {activeMappingStage === 'inventory' && (
-                    <button 
-                      style={{ order: activeMappingStage === 'inventory' ? -1 : 0 }}
-                      type="button"
-                      role="tab"
-                      aria-selected={dashboardView === 'inventory'}
-                      onClick={() => setDashboardView('inventory')}
-                      data-active={dashboardView === 'inventory'}
-                      className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${
-                        dashboardView === 'inventory' 
-                          ? 'border-blue-600 text-slate-900 font-semibold' 
-                          : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
-                      }`}
-                    >
-                      <span>Tahap 1</span>
-                      <span className={`font-mono tabular-nums text-xs ${dashboardView === 'inventory' ? 'text-slate-900' : 'text-slate-500'}`}>
-                        {inventory.length}
-                      </span>
-                      {activeMappingStage === 'inventory' && (
-                        <span className="px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 text-[10px] font-semibold uppercase tracking-wide">
-                          Tujuan
-                        </span>
-                      )}
-                    </button>
-                  )}
-
-                  {/* Tab Duplikat SKU */}
-                  <button 
-                    type="button"
-                    role="tab"
-                    aria-selected={dashboardView === 'duplicate_sku'}
-                    onClick={() => setDashboardView('duplicate_sku')}
-                    data-active={dashboardView === 'duplicate_sku'}
-                    className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${
-                      dashboardView === 'duplicate_sku' 
-                        ? 'border-blue-600 text-slate-900 font-semibold' 
-                        : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
-                    }`}
-                    title={`Tampilkan duplikat SKU di ${getStageLabel(activeMappingStage)} (tabel ${activeMappingStage})`}
+                }}
+                onClose={() => setScannerMode('none')}
+              />
+            )}
+            {activeTab === 'dashboard' && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.15, ease: [0.22, 1, 0.36, 1] }}
+                className="space-y-4"
+              >
+                {/* Bar Tab Tahap Gudang */}
+                <div className="border-b border-slate-200 flex items-center justify-between gap-2">
+                  <div
+                    ref={tabContainerRef}
+                    role="tablist"
+                    aria-label="Filter Tahap Gudang"
+                    className="flex items-center gap-1 overflow-x-auto no-scrollbar scroll-smooth flex-1 min-w-0"
                   >
-                    {duplicateDashboardItems.length > 0 && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+                    {stageSettings.all_master && (
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={dashboardView === 'all_master'}
+                        onClick={() => setDashboardView('all_master')}
+                        data-active={dashboardView === 'all_master'}
+                        className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${dashboardView === 'all_master'
+                          ? 'border-blue-600 text-slate-900 font-semibold'
+                          : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
+                          }`}
+                      >
+                        <span>Semua data</span>
+                        <span className={`font-mono tabular-nums text-xs ${dashboardView === 'all_master' ? 'text-slate-900' : 'text-slate-500'}`}>
+                          {allInventoryMaster.length}
+                        </span>
+                      </button>
                     )}
-                    <span>Duplikat SKU</span>
-                    <span className={`font-mono tabular-nums text-xs ${
-                      dashboardView === 'duplicate_sku'
+                    {/* Hanya tab tahap aktif (target pemetaan) yang ditampilkan */}
+                    {activeMappingStage === 'inventory' && (
+                      <button
+                        style={{ order: activeMappingStage === 'inventory' ? -1 : 0 }}
+                        type="button"
+                        role="tab"
+                        aria-selected={dashboardView === 'inventory'}
+                        onClick={() => setDashboardView('inventory')}
+                        data-active={dashboardView === 'inventory'}
+                        className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${dashboardView === 'inventory'
+                          ? 'border-blue-600 text-slate-900 font-semibold'
+                          : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
+                          }`}
+                      >
+                        <span>Tahap 1</span>
+                        <span className={`font-mono tabular-nums text-xs ${dashboardView === 'inventory' ? 'text-slate-900' : 'text-slate-500'}`}>
+                          {inventory.length}
+                        </span>
+                        {activeMappingStage === 'inventory' && (
+                          <span className="px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 text-[10px] font-semibold uppercase tracking-wide">
+                            Tujuan
+                          </span>
+                        )}
+                      </button>
+                    )}
+
+                    {/* Tab Duplikat SKU */}
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={dashboardView === 'duplicate_sku'}
+                      onClick={() => setDashboardView('duplicate_sku')}
+                      data-active={dashboardView === 'duplicate_sku'}
+                      className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${dashboardView === 'duplicate_sku'
+                        ? 'border-blue-600 text-slate-900 font-semibold'
+                        : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
+                        }`}
+                      title={`Tampilkan duplikat SKU di ${getStageLabel(activeMappingStage)} (tabel ${activeMappingStage})`}
+                    >
+                      {duplicateDashboardItems.length > 0 && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>Duplikat SKU</span>
+                      <span className={`font-mono tabular-nums text-xs ${dashboardView === 'duplicate_sku'
                         ? 'text-slate-900'
                         : duplicateDashboardItems.length > 0
                           ? 'text-amber-700 font-medium'
                           : 'text-slate-500'
-                    }`}>
-                      {duplicateDashboardItems.length}
-                    </span>
-                  </button>
+                        }`}>
+                        {duplicateDashboardItems.length}
+                      </span>
+                    </button>
 
-                  {/* Tab Duplikat ID (Koordinat rak sama, SKU berbeda) */}
-                  <button 
-                    type="button"
-                    role="tab"
-                    aria-selected={dashboardView === 'duplicate_shelf'}
-                    onClick={() => setDashboardView('duplicate_shelf')}
-                    data-active={dashboardView === 'duplicate_shelf'}
-                    className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${
-                      dashboardView === 'duplicate_shelf' 
-                        ? 'border-blue-600 text-slate-900 font-semibold' 
+                    {/* Tab Duplikat ID (Koordinat rak sama, SKU berbeda) */}
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={dashboardView === 'duplicate_shelf'}
+                      onClick={() => setDashboardView('duplicate_shelf')}
+                      data-active={dashboardView === 'duplicate_shelf'}
+                      className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${dashboardView === 'duplicate_shelf'
+                        ? 'border-blue-600 text-slate-900 font-semibold'
                         : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
-                    }`}
-                    title={`Cek koordinat rak sama dengan SKU berbeda di ${getStageLabel(activeMappingStage)} (tabel ${activeMappingStage})`}
-                  >
-                    {duplicateShelfDashboardItems.length > 0 && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
-                    )}
-                    <span>Duplikat ID</span>
-                    <span className={`font-mono tabular-nums text-xs ${
-                      dashboardView === 'duplicate_shelf'
+                        }`}
+                      title={`Cek koordinat rak sama dengan SKU berbeda di ${getStageLabel(activeMappingStage)} (tabel ${activeMappingStage})`}
+                    >
+                      {duplicateShelfDashboardItems.length > 0 && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>Duplikat ID</span>
+                      <span className={`font-mono tabular-nums text-xs ${dashboardView === 'duplicate_shelf'
                         ? 'text-slate-900'
                         : duplicateShelfDashboardItems.length > 0
                           ? 'text-amber-700 font-medium'
                           : 'text-slate-500'
-                    }`}>
-                      {duplicateShelfDashboardItems.length}
-                    </span>
-                  </button>
+                        }`}>
+                        {duplicateShelfDashboardItems.length}
+                      </span>
+                    </button>
 
-                  {/* Tab Cetak SKU */}
-                  <button 
-                    type="button"
-                    role="tab"
-                    aria-selected={dashboardView === 'print_sku'}
-                    onClick={() => setDashboardView('print_sku')}
-                    data-active={dashboardView === 'print_sku'}
-                    className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${
-                      dashboardView === 'print_sku' 
-                        ? 'border-blue-600 text-slate-900 font-semibold' 
+                    {/* Tab Cetak SKU */}
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={dashboardView === 'print_sku'}
+                      onClick={() => setDashboardView('print_sku')}
+                      data-active={dashboardView === 'print_sku'}
+                      className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${dashboardView === 'print_sku'
+                        ? 'border-blue-600 text-slate-900 font-semibold'
                         : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
-                    }`}
-                    title="Daftar SKU yang akan dicetak"
-                  >
-                    <span>Cetak SKU</span>
-                    <span className={`font-mono tabular-nums text-xs ${dashboardView === 'print_sku' ? 'text-slate-900' : 'text-slate-500'}`}>
-                      {printQueue.length}
-                    </span>
-                  </button>
+                        }`}
+                      title="Daftar SKU yang akan dicetak"
+                    >
+                      <span>Cetak SKU</span>
+                      <span className={`font-mono tabular-nums text-xs ${dashboardView === 'print_sku' ? 'text-slate-900' : 'text-slate-500'}`}>
+                        {printQueue.length}
+                      </span>
+                    </button>
 
-                  {/* Tautan eksternal cetak di samping tab Cetak SKU */}
-                  <a 
-                    href="https://rad-lokum-ced507.netlify.app/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-600 hover:text-blue-700 transition-colors whitespace-nowrap cursor-pointer"
-                    title="Buka https://rad-lokum-ced507.netlify.app/ di tab baru"
-                  >
-                    <span>Buka Link Cetak</span>
-                    <ExternalLink className="w-3.5 h-3.5 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
-                  </a>
+                    {/* Tautan eksternal cetak di samping tab Cetak SKU */}
+                    <a
+                      href="https://rad-lokum-ced507.netlify.app/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-600 hover:text-blue-700 transition-colors whitespace-nowrap cursor-pointer"
+                      title="Buka https://rad-lokum-ced507.netlify.app/ di tab baru"
+                    >
+                      <span>Buka Link Cetak</span>
+                      <ExternalLink className="w-3.5 h-3.5 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
+                    </a>
 
-                  {activeMappingStage === 'inventory2' && (
-                    <button 
-                      style={{ order: activeMappingStage === 'inventory2' ? -1 : 0 }}
-                      type="button"
-                      role="tab"
-                      aria-selected={dashboardView === 'inventory2'}
-                      onClick={() => setDashboardView('inventory2')}
-                      data-active={dashboardView === 'inventory2'}
-                      className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${
-                        dashboardView === 'inventory2' 
-                          ? 'border-blue-600 text-slate-900 font-semibold' 
+                    {activeMappingStage === 'inventory2' && (
+                      <button
+                        style={{ order: activeMappingStage === 'inventory2' ? -1 : 0 }}
+                        type="button"
+                        role="tab"
+                        aria-selected={dashboardView === 'inventory2'}
+                        onClick={() => setDashboardView('inventory2')}
+                        data-active={dashboardView === 'inventory2'}
+                        className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${dashboardView === 'inventory2'
+                          ? 'border-blue-600 text-slate-900 font-semibold'
                           : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
-                      }`}
-                    >
-                      <span>Tahap 2</span>
-                      <span className={`font-mono tabular-nums text-xs ${dashboardView === 'inventory2' ? 'text-slate-900' : 'text-slate-500'}`}>
-                        {inventory2.length}
-                      </span>
-                      {activeMappingStage === 'inventory2' && (
-                        <span className="px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 text-[10px] font-semibold uppercase tracking-wide">
-                          Tujuan
+                          }`}
+                      >
+                        <span>Tahap 2</span>
+                        <span className={`font-mono tabular-nums text-xs ${dashboardView === 'inventory2' ? 'text-slate-900' : 'text-slate-500'}`}>
+                          {inventory2.length}
                         </span>
-                      )}
-                    </button>
-                  )}
-                  {activeMappingStage === 'inventory3' && (
-                    <button 
-                      style={{ order: activeMappingStage === 'inventory3' ? -1 : 0 }}
-                      type="button"
-                      role="tab"
-                      aria-selected={dashboardView === 'inventory3'}
-                      onClick={() => setDashboardView('inventory3')}
-                      data-active={dashboardView === 'inventory3'}
-                      className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${
-                        dashboardView === 'inventory3' 
-                          ? 'border-blue-600 text-slate-900 font-semibold' 
+                        {activeMappingStage === 'inventory2' && (
+                          <span className="px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 text-[10px] font-semibold uppercase tracking-wide">
+                            Tujuan
+                          </span>
+                        )}
+                      </button>
+                    )}
+                    {activeMappingStage === 'inventory3' && (
+                      <button
+                        style={{ order: activeMappingStage === 'inventory3' ? -1 : 0 }}
+                        type="button"
+                        role="tab"
+                        aria-selected={dashboardView === 'inventory3'}
+                        onClick={() => setDashboardView('inventory3')}
+                        data-active={dashboardView === 'inventory3'}
+                        className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${dashboardView === 'inventory3'
+                          ? 'border-blue-600 text-slate-900 font-semibold'
                           : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
-                      }`}
-                    >
-                      <span>Tahap 3</span>
-                      <span className={`font-mono tabular-nums text-xs ${dashboardView === 'inventory3' ? 'text-slate-900' : 'text-slate-500'}`}>
-                        {inventory3.length}
-                      </span>
-                      {activeMappingStage === 'inventory3' && (
-                        <span className="px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 text-[10px] font-semibold uppercase tracking-wide">
-                          Tujuan
+                          }`}
+                      >
+                        <span>Tahap 3</span>
+                        <span className={`font-mono tabular-nums text-xs ${dashboardView === 'inventory3' ? 'text-slate-900' : 'text-slate-500'}`}>
+                          {inventory3.length}
                         </span>
-                      )}
-                    </button>
-                  )}
-                  {activeMappingStage === 'inventory4' && (
-                    <button 
-                      style={{ order: activeMappingStage === 'inventory4' ? -1 : 0 }}
-                      type="button"
-                      role="tab"
-                      aria-selected={dashboardView === 'inventory4'}
-                      onClick={() => setDashboardView('inventory4')}
-                      data-active={dashboardView === 'inventory4'}
-                      className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${
-                        dashboardView === 'inventory4' 
-                          ? 'border-blue-600 text-slate-900 font-semibold' 
+                        {activeMappingStage === 'inventory3' && (
+                          <span className="px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 text-[10px] font-semibold uppercase tracking-wide">
+                            Tujuan
+                          </span>
+                        )}
+                      </button>
+                    )}
+                    {activeMappingStage === 'inventory4' && (
+                      <button
+                        style={{ order: activeMappingStage === 'inventory4' ? -1 : 0 }}
+                        type="button"
+                        role="tab"
+                        aria-selected={dashboardView === 'inventory4'}
+                        onClick={() => setDashboardView('inventory4')}
+                        data-active={dashboardView === 'inventory4'}
+                        className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${dashboardView === 'inventory4'
+                          ? 'border-blue-600 text-slate-900 font-semibold'
                           : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
-                      }`}
-                    >
-                      <span>Tahap 4</span>
-                      <span className={`font-mono tabular-nums text-xs ${dashboardView === 'inventory4' ? 'text-slate-900' : 'text-slate-500'}`}>
-                        {inventory4.length}
-                      </span>
-                      {activeMappingStage === 'inventory4' && (
-                        <span className="px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 text-[10px] font-semibold uppercase tracking-wide">
-                          Tujuan
+                          }`}
+                      >
+                        <span>Tahap 4</span>
+                        <span className={`font-mono tabular-nums text-xs ${dashboardView === 'inventory4' ? 'text-slate-900' : 'text-slate-500'}`}>
+                          {inventory4.length}
                         </span>
-                      )}
-                    </button>
-                  )}
-                  {activeMappingStage === 'inventory5' && (
-                    <button 
-                      style={{ order: activeMappingStage === 'inventory5' ? -1 : 0 }}
-                      type="button"
-                      role="tab"
-                      aria-selected={dashboardView === 'inventory5'}
-                      onClick={() => setDashboardView('inventory5')}
-                      data-active={dashboardView === 'inventory5'}
-                      className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${
-                        dashboardView === 'inventory5' 
-                          ? 'border-blue-600 text-slate-900 font-semibold' 
+                        {activeMappingStage === 'inventory4' && (
+                          <span className="px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 text-[10px] font-semibold uppercase tracking-wide">
+                            Tujuan
+                          </span>
+                        )}
+                      </button>
+                    )}
+                    {activeMappingStage === 'inventory5' && (
+                      <button
+                        style={{ order: activeMappingStage === 'inventory5' ? -1 : 0 }}
+                        type="button"
+                        role="tab"
+                        aria-selected={dashboardView === 'inventory5'}
+                        onClick={() => setDashboardView('inventory5')}
+                        data-active={dashboardView === 'inventory5'}
+                        className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${dashboardView === 'inventory5'
+                          ? 'border-blue-600 text-slate-900 font-semibold'
                           : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
-                      }`}
-                    >
-                      <span>Tahap 5</span>
-                      <span className={`font-mono tabular-nums text-xs ${dashboardView === 'inventory5' ? 'text-slate-900' : 'text-slate-500'}`}>
-                        {inventory5.length}
-                      </span>
-                      {activeMappingStage === 'inventory5' && (
-                        <span className="px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 text-[10px] font-semibold uppercase tracking-wide">
-                          Tujuan
+                          }`}
+                      >
+                        <span>Tahap 5</span>
+                        <span className={`font-mono tabular-nums text-xs ${dashboardView === 'inventory5' ? 'text-slate-900' : 'text-slate-500'}`}>
+                          {inventory5.length}
                         </span>
-                      )}
-                    </button>
-                  )}
-                  {stageSettings.verifications && (
-                    <button 
-                      type="button"
-                      role="tab"
-                      aria-selected={dashboardView === 'verifications'}
-                      onClick={() => setDashboardView('verifications')}
-                      data-active={dashboardView === 'verifications'}
-                      className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${
-                        dashboardView === 'verifications' 
-                          ? 'border-blue-600 text-slate-900 font-semibold' 
+                        {activeMappingStage === 'inventory5' && (
+                          <span className="px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 text-[10px] font-semibold uppercase tracking-wide">
+                            Tujuan
+                          </span>
+                        )}
+                      </button>
+                    )}
+                    {stageSettings.verifications && (
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={dashboardView === 'verifications'}
+                        onClick={() => setDashboardView('verifications')}
+                        data-active={dashboardView === 'verifications'}
+                        className={`shrink-0 min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs sm:text-sm border-b-2 transition-colors whitespace-nowrap ${dashboardView === 'verifications'
+                          ? 'border-blue-600 text-slate-900 font-semibold'
                           : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium'
-                      }`}
-                    >
-                      <span>Verifikasi Staff</span>
-                      <span className={`font-mono tabular-nums text-xs ${dashboardView === 'verifications' ? 'text-slate-900' : 'text-slate-500'}`}>
-                        {verifications.length}
-                      </span>
-                    </button>
+                          }`}
+                      >
+                        <span>Verifikasi Staff</span>
+                        <span className={`font-mono tabular-nums text-xs ${dashboardView === 'verifications' ? 'text-slate-900' : 'text-slate-500'}`}>
+                          {verifications.length}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <h2 className="text-sm font-semibold text-slate-900">
+                    {dashboardView === 'all_master'
+                      ? 'Master data barang'
+                      : dashboardView === 'verifications'
+                        ? 'Riwayat verifikasi rak'
+                        : dashboardView === 'duplicate_sku'
+                          ? 'Duplikat SKU lintas rak'
+                          : dashboardView === 'duplicate_shelf'
+                            ? 'ID rak sama, SKU berbeda'
+                            : dashboardView === 'print_sku'
+                              ? 'Antrean cetak label SKU'
+                              : 'Inventaris gudang'}
+                  </h2>
+                  {dashboardView !== 'all_master' && (
+                    <div className="relative w-full sm:w-auto">
+                      <select
+                        aria-label="Urutkan daftar data"
+                        value={dashboardSort}
+                        onChange={(e: any) => setDashboardSort(e.target.value)}
+                        className="appearance-none w-full sm:w-auto min-h-[40px] bg-white text-slate-700 outline-none text-xs font-medium pl-3 pr-8 py-2 rounded-lg cursor-pointer focus:ring-2 focus:ring-blue-600/15 border border-slate-200"
+                      >
+                        <option value="date">Urutan: Terbaru</option>
+                        <option value="rak">Lorong & Area (A-Z)</option>
+                        <option value="rak_desc">Lorong & Area (Z-A)</option>
+                        <option value="kolom">Kolom (ID Barang)</option>
+                        <option value="level">Level (Lantai)</option>
+                      </select>
+                      <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-500" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+                      </div>
+                    </div>
                   )}
                 </div>
-              </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-slate-900">
-                  {dashboardView === 'all_master'
-                    ? 'Master data barang'
-                    : dashboardView === 'verifications'
-                      ? 'Riwayat verifikasi rak'
-                      : dashboardView === 'duplicate_sku'
-                        ? 'Duplikat SKU lintas rak'
-                        : dashboardView === 'duplicate_shelf'
-                          ? 'ID rak sama, SKU berbeda'
-                          : dashboardView === 'print_sku'
-                            ? 'Antrean cetak label SKU'
-                            : 'Inventaris gudang'}
-                </h2>
-                {dashboardView !== 'all_master' && (
-                  <div className="relative w-full sm:w-auto">
-                    <select
-                      aria-label="Urutkan daftar data"
-                      value={dashboardSort}
-                      onChange={(e: any) => setDashboardSort(e.target.value)}
-                      className="appearance-none w-full sm:w-auto min-h-[40px] bg-white text-slate-700 outline-none text-xs font-medium pl-3 pr-8 py-2 rounded-lg cursor-pointer focus:ring-2 focus:ring-blue-600/15 border border-slate-200"
-                    >
-                      <option value="date">Urutan: Terbaru</option>
-                      <option value="rak">Lorong & Area (A-Z)</option>
-                      <option value="rak_desc">Lorong & Area (Z-A)</option>
-                      <option value="kolom">Kolom (ID Barang)</option>
-                      <option value="level">Level (Lantai)</option>
-                    </select>
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-500" aria-hidden="true">
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {dashboardView === 'all_master' ? (
-                <div className="space-y-3">
-                  {filteredMaster.length === 1 && searchQuery.trim() !== '' ? (
-                    <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                      <div className="space-y-2 flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-mono tabular-nums text-xl sm:text-2xl font-semibold text-amber-400 bg-slate-800 px-3 py-1 rounded-md border border-slate-700">
-                            {filteredMaster[0].shelfId}
-                          </span>
-                          <span className="text-xs font-medium text-emerald-300">
-                            Cocok tepat
-                          </span>
-                        </div>
-                        <h3 className="text-base sm:text-lg font-medium text-white break-words">
-                          {resolveSku(filteredMaster[0].sku)}
-                        </h3>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button 
-                          type="button"
-                          onClick={() => {
-                            navigator.clipboard.writeText(`${filteredMaster[0].shelfId} - ${resolveSku(filteredMaster[0].sku)}`);
-                            addToast('Disalin ke clipboard', 'success');
-                          }}
-                          className="min-h-[44px] px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-100 font-medium text-xs rounded-lg border border-slate-700 transition-colors"
-                        >
-                          Salin
-                        </button>
-                        <button 
-                          type="button"
-                          onClick={() => { 
-                            const parts = (filteredMaster[0].shelfId || '').split('-');
-                            let idPart = '';
-                            let rakPart = '';
-                            let kemasanPart = '';
-                            if (parts.length >= 3) {
-                              idPart = parts[0] || '';
-                              rakPart = parts[1] || '';
-                              kemasanPart = parts.slice(2).join('-');
-                            } else if (parts.length === 2) {
-                              idPart = parts[0] || '';
-                              rakPart = parts[1] || '';
-                              kemasanPart = '';
-                            } else {
-                              idPart = parts[0] || '';
-                              rakPart = '';
-                              kemasanPart = '';
-                            }
-                            const realSku = resolveSku(filteredMaster[0].sku);
-                            setMappingForm({ 
-                              id: idPart,
-                              rak: rakPart,
-                              kemasan: kemasanPart,
-                              sku: realSku 
-                            });
-                            setActiveTab('mapping'); 
-                            setSkuSearch(realSku); 
-                          }} 
-                          className="min-h-[44px] px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs rounded-lg transition-colors flex items-center gap-1.5"
-                        >
-                          <Edit3 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
-                          <span>Edit pemetaan</span>
-                        </button>
-                      </div>
-                    </div>
-                  ) : filteredMaster.length > 0 ? (
-                    <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
-                      {filteredMaster.map((item) => (
-                        <div 
-                          key={item.id} 
-                          onClick={() => setSearchQuery(resolveSku(item.sku) || item.shelfId)}
-                          className="px-4 py-3 hover:bg-slate-50 transition-colors cursor-pointer flex items-center justify-between gap-3"
-                        >
-                          <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
-                            <span className="font-mono tabular-nums bg-slate-100 text-slate-900 font-medium text-xs px-2.5 py-1 rounded-md border border-slate-200 w-fit sm:w-36 shrink-0">
-                              {item.shelfId}
+                {dashboardView === 'all_master' ? (
+                  <div className="space-y-3">
+                    {filteredMaster.length === 1 && searchQuery.trim() !== '' ? (
+                      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="space-y-2 flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono tabular-nums text-xl sm:text-2xl font-semibold text-amber-400 bg-slate-800 px-3 py-1 rounded-md border border-slate-700">
+                              {filteredMaster[0].shelfId}
                             </span>
-                            <h3 className="text-sm font-medium text-slate-900 leading-snug break-words min-w-0">
-                              {resolveSku(item.sku)}
-                            </h3>
+                            <span className="text-xs font-medium text-emerald-300">
+                              Cocok tepat
+                            </span>
                           </div>
-                          <button 
+                          <h3 className="text-base sm:text-lg font-medium text-white break-words">
+                            {resolveSku(filteredMaster[0].sku)}
+                          </h3>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
                             type="button"
-                            onClick={(e) => { 
-                              e.stopPropagation();
-                              const parts = (item.shelfId || '').split('-');
+                            onClick={() => {
+                              navigator.clipboard.writeText(`${filteredMaster[0].shelfId} - ${resolveSku(filteredMaster[0].sku)}`);
+                              addToast('Disalin ke clipboard', 'success');
+                            }}
+                            className="min-h-[44px] px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-100 font-medium text-xs rounded-lg border border-slate-700 transition-colors"
+                          >
+                            Salin
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const parts = (filteredMaster[0].shelfId || '').split('-');
                               let idPart = '';
                               let rakPart = '';
                               let kemasanPart = '';
@@ -3456,1183 +3493,43 @@ export default function App() {
                                 rakPart = '';
                                 kemasanPart = '';
                               }
-                              const realSku = resolveSku(item.sku);
-                              setMappingForm({ 
+                              const realSku = resolveSku(filteredMaster[0].sku);
+                              setMappingForm({
                                 id: idPart,
                                 rak: rakPart,
                                 kemasan: kemasanPart,
-                                sku: realSku 
+                                sku: realSku
                               });
-                              setActiveTab('mapping'); 
-                              setSkuSearch(realSku); 
-                            }} 
-                            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-blue-700 rounded-lg hover:bg-slate-100 transition-colors shrink-0"
-                            title="Edit Pemetaan"
-                            aria-label={`Edit pemetaan ${item.shelfId}`}
+                              setActiveTab('mapping');
+                              setSkuSearch(realSku);
+                            }}
+                            className="min-h-[44px] px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs rounded-lg transition-colors flex items-center gap-1.5"
                           >
                             <Edit3 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                            <span>Edit pemetaan</span>
                           </button>
                         </div>
-                      ))}
-                    </div>
-                  ) : null}
-                  {filteredMaster.length === 0 && (
-                    <div className="bg-white text-center p-8 text-slate-600 font-medium text-xs border border-dashed border-slate-300 rounded-xl">
-                      {searchQuery ? `Tidak ada master data yang cocok dengan "${searchQuery}"` : 'Belum ada master data'}
-                    </div>
-                  )}
-                </div>
-              ) : (dashboardView === 'duplicate_sku' || dashboardView === 'duplicate_shelf') ? (() => {
-                const isShelfDupMode = dashboardView === 'duplicate_shelf';
-                const dupList = isShelfDupMode ? filteredDuplicateShelfDashboard : filteredDuplicateDashboard;
-                // Cakupan laporan = tahap aktif saja (Tahap 1 / 2 / 3 / 4 / 5)
-                const stageScopeText = getStageLabel(activeMappingStage);
-                const stageScopeTable = activeMappingStage;
-
-                if (dupList.length === 0) {
-                  return (
-                    <div className="bg-white rounded-xl p-10 text-center border border-slate-200">
-                      <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto mb-3" strokeWidth={1.5} aria-hidden="true" />
-                      <p className="text-slate-900 text-sm font-medium">
-                        {isShelfDupMode ? 'Tidak ada ID rak dengan SKU berbeda' : 'Tidak ada duplikat SKU'}
-                      </p>
-                      <p className="text-slate-500 text-xs mt-1">
-                        {searchQuery
-                          ? 'Tidak ada data yang sesuai pencarian'
-                          : isShelfDupMode
-                            ? `Seluruh koordinat rak di ${stageScopeText} hanya memiliki satu SKU`
-                            : `Seluruh SKU di ${stageScopeText} berada di lokasi rak yang unik`}
-                      </p>
-                      <p className="text-slate-500 text-[11px] mt-2 font-mono">
-                        Diperiksa: {stageScopeText} (tabel {stageScopeTable})
-                      </p>
-                    </div>
-                  );
-                }
-
-                return (
-                  <div className="space-y-3">
-                    <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between text-xs gap-2">
-                      <span className="text-amber-950 font-medium tabular-nums">
-                        Ditemukan <strong className="font-mono font-semibold">{dupList.length}</strong>{' '}
-                        {isShelfDupMode ? 'baris dengan koordinat rak sama tetapi SKU berbeda' : 'baris SKU sama di koordinat rak berbeda'}
-                      </span>
-                      <span className="text-xs font-medium text-amber-900" title={`Diperiksa hanya tabel ${stageScopeTable}`}>
-                        {stageScopeText}
-                      </span>
-                    </div>
-
-                    {/* Tampilan Desktop: Tabel 3 Kolom Utama */}
-                    <div className="hidden md:block bg-white rounded-xl border border-slate-200 overflow-x-auto">
-                      <table className="w-full text-left text-sm">
-                        <thead>
-                          <tr className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-600">
-                            <th className="px-4 py-3 w-1/4">Koordinat rak</th>
-                            <th className="px-4 py-3 w-2/5">SKU terisi</th>
-                            <th className="px-4 py-3 w-1/4">Penginput</th>
-                            <th className="px-4 py-3 text-right w-24">Aksi</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {dupList.slice(0, 100).map((item) => {
-                            const historyList = Array.isArray(item.editHistory) ? item.editHistory : [];
-                            const lastEdit = historyList.length > 0 ? historyList[0] : null;
-
-                            return (
-                              <tr key={`${item._stageTable}-${item.id}`} className="hover:bg-slate-50 transition-colors">
-                                <td className="px-4 py-3 align-top">
-                                  <div className="flex flex-col gap-1">
-                                    <span className="font-mono tabular-nums font-medium text-xs bg-slate-100 text-slate-900 border border-slate-200 px-2.5 py-1 rounded-md inline-block w-fit">
-                                      {item.shelfId}
-                                    </span>
-                                    <span className="text-xs text-slate-500">
-                                      {item._stageLabel}
-                                    </span>
-                                  </div>
-                                </td>
-                                <td className="px-4 py-3 align-top">
-                                  <div className="text-sm font-medium text-slate-900 leading-snug break-words">
-                                    {resolveSku(item.sku)}
-                                  </div>
-                                </td>
-                                <td className="px-4 py-3 align-top">
-                                  <div className="space-y-1">
-                                    <div className="text-xs font-mono text-slate-800 break-all">
-                                      {item.userEmail || '-'}
-                                    </div>
-                                    <div className="text-xs text-slate-500 font-mono tabular-nums">
-                                      {item.timestamp ? new Intl.DateTimeFormat('id-ID', {
-                                        day: '2-digit', month: 'short',
-                                        hour: '2-digit', minute: '2-digit'
-                                      }).format(new Date(item.timestamp)) : '-'}
-                                    </div>
-                                    {lastEdit && (
-                                      <div className="inline-flex items-center gap-1 text-xs text-emerald-700 font-medium" title={`Sebelumnya diinput oleh: ${lastEdit.previous_user}`}>
-                                        <History className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                                        <span>Diedit: {lastEdit.edited_by}</span>
-                                      </div>
-                                    )}
-                                  </div>
-                                </td>
-                                <td className="px-4 py-3 align-top text-right">
-                                  <div className="flex items-center justify-end gap-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => openEditDupDashboard(item)}
-                                      className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500 hover:text-blue-700 hover:bg-slate-100 rounded-lg transition-colors"
-                                      title="Edit / Revisi Pemetaan"
-                                      aria-label={`Edit pemetaan ${item.shelfId}`}
-                                    >
-                                      <Edit3 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setIsDeleting(item)}
-                                      className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"
-                                      title="Hapus Baris Ini"
-                                      aria-label={`Hapus pemetaan ${item.shelfId}`}
-                                    >
-                                      <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
-                                    </button>
-                                  </div>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    {/* Tampilan Mobile: Daftar Ledger Rapi */}
-                    <div className="md:hidden bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
-                      {dupList.slice(0, 100).map((item) => {
-                        const historyList = Array.isArray(item.editHistory) ? item.editHistory : [];
-                        const lastEdit = historyList.length > 0 ? historyList[0] : null;
-
-                        return (
-                          <div 
-                            key={`${item._stageTable}-${item.id}`} 
-                            className="p-4 hover:bg-slate-50 transition-colors space-y-2"
+                      </div>
+                    ) : filteredMaster.length > 0 ? (
+                      <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+                        {filteredMaster.map((item) => (
+                          <div
+                            key={item.id}
+                            onClick={() => setSearchQuery(resolveSku(item.sku) || item.shelfId)}
+                            className="px-4 py-3 hover:bg-slate-50 transition-colors cursor-pointer flex items-center justify-between gap-3"
                           >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="flex-1 min-w-0 space-y-1.5">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="font-mono tabular-nums bg-slate-100 text-slate-900 font-medium text-xs px-2.5 py-0.5 rounded-md border border-slate-200">
-                                    {item.shelfId}
-                                  </span>
-                                  <span className="text-xs text-slate-600">
-                                    {item._stageLabel}
-                                  </span>
-                                </div>
-                                <h3 className="text-sm font-medium text-slate-900 leading-snug break-words">
-                                  {resolveSku(item.sku)}
-                                </h3>
-                              </div>
-
-                              <div className="flex items-center gap-1 shrink-0">
-                                <button 
-                                  type="button"
-                                  onClick={() => openEditDupDashboard(item)}
-                                  className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-blue-700 rounded-lg hover:bg-slate-100"
-                                  title="Edit / Revisi Pemetaan"
-                                  aria-label={`Edit pemetaan ${item.shelfId}`}
-                                >
-                                  <Edit3 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
-                                </button>
-                                <button 
-                                  type="button"
-                                  onClick={() => setIsDeleting(item)} 
-                                  className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-rose-700 rounded-lg hover:bg-rose-50" 
-                                  title="Hapus Data"
-                                  aria-label={`Hapus pemetaan ${item.shelfId}`}
-                                >
-                                  <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
-                                </button>
-                              </div>
-                            </div>
-
-                            <div className="flex flex-wrap items-center justify-between text-xs text-slate-500 gap-1.5">
-                              <span className="font-mono tabular-nums">
-                                {item.timestamp ? new Intl.DateTimeFormat('id-ID', { hour: 'numeric', minute: 'numeric', day: '2-digit', month: 'short' }).format(new Date(item.timestamp)) : '-'}
+                            <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
+                              <span className="font-mono tabular-nums bg-slate-100 text-slate-900 font-medium text-xs px-2.5 py-1 rounded-md border border-slate-200 w-fit sm:w-36 shrink-0">
+                                {item.shelfId}
                               </span>
-                              <div className="flex items-center gap-2 flex-wrap">
-                                {lastEdit && (
-                                  <span className="inline-flex items-center gap-1 text-xs text-emerald-700 font-medium" title={`Sebelumnya diinput oleh: ${lastEdit.previous_user}`}>
-                                    <History className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
-                                    <span>Diedit: {lastEdit.edited_by}</span>
-                                  </span>
-                                )}
-                                <span className="truncate max-w-[180px] font-mono text-slate-700">
-                                  {item.userEmail}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {dupList.length > 100 && (
-                      <p className="text-center text-xs text-slate-600 font-medium py-3 bg-white rounded-xl border border-slate-200 tabular-nums">
-                        Menampilkan 100 dari {dupList.length} data terindikasi
-                      </p>
-                    )}
-                  </div>
-                );
-              })() : dashboardView === 'print_sku' ? (
-                <div className="space-y-4">
-                  {/* Sub-Tab Navigation & Action Toolbar */}
-                  <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3 no-print">
-                    <div className="flex flex-col gap-3">
-                      {/* Sub-Tab: Antrean vs Pilih dari Tahap vs Riwayat */}
-                      <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto no-scrollbar">
-                        <button
-                          type="button"
-                          onClick={() => setPrintSubTab('queue')}
-                          className={`min-h-[40px] shrink-0 px-3 py-2 rounded-md text-xs font-medium transition-colors flex items-center gap-2 ${
-                            printSubTab === 'queue'
-                              ? 'bg-white text-slate-900 border border-slate-200 font-semibold'
-                              : 'text-slate-600 hover:text-slate-900'
-                          }`}
-                        >
-                          <List className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
-                          <span>Daftar siap cetak</span>
-                          <span className="font-mono tabular-nums text-xs text-slate-500">
-                            {printQueue.length}
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setPrintSubTab('picker')}
-                          className={`min-h-[40px] shrink-0 px-3 py-2 rounded-md text-xs font-medium transition-colors flex items-center gap-2 ${
-                            printSubTab === 'picker'
-                              ? 'bg-white text-slate-900 border border-slate-200 font-semibold'
-                              : 'text-slate-600 hover:text-slate-900'
-                          }`}
-                        >
-                          <Plus className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
-                          <span>Pilih dari Tahap 1-5</span>
-                          {pickerSelectedIds.size > 0 && (
-                            <span className="px-1.5 py-0.5 rounded text-xs font-mono tabular-nums bg-blue-50 text-blue-700 font-medium">
-                              {pickerSelectedIds.size} dipilih
-                            </span>
-                          )}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setPrintSubTab('history')}
-                          className={`min-h-[40px] shrink-0 px-3 py-2 rounded-md text-xs font-medium transition-colors flex items-center gap-2 ${
-                            printSubTab === 'history'
-                              ? 'bg-white text-slate-900 border border-slate-200 font-semibold'
-                              : 'text-slate-600 hover:text-slate-900'
-                          }`}
-                        >
-                          <History className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
-                          <span>Riwayat sesi cetak</span>
-                          <span className="font-mono tabular-nums text-xs text-slate-500">
-                            {printHistory.length}
-                          </span>
-                        </button>
-                      </div>
-
-                      {/* Action Buttons Toolbar for Print Queue */}
-                      {printSubTab === 'queue' && (
-                        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setPrintSubTab('picker')}
-                            className="col-span-2 sm:col-span-1 min-h-[44px] px-4 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                          >
-                            <Plus className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
-                            <span>Pilih dari Tahap 1-5</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setShowAddPrintModal(true)}
-                            className="min-h-[44px] px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                            title="Input / tempel daftar SKU manual"
-                          >
-                            <FileText className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
-                            <span>Input manual</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleCopyAllPrintText}
-                            disabled={filteredPrintQueue.length === 0}
-                            className="min-h-[44px] px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-40 cursor-pointer"
-                            title="Salin seluruh data dari semua pagination ke clipboard"
-                          >
-                            <Copy className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
-                            <span>Salin semua</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleExportPrintQueue}
-                            disabled={filteredPrintQueue.length === 0}
-                            className="min-h-[44px] px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-40 cursor-pointer"
-                            title="Ekspor seluruh data antrean ke Excel"
-                          >
-                            <Download className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
-                            <span>Ekspor Excel</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => window.print()}
-                            disabled={filteredPrintQueue.length === 0}
-                            className="min-h-[44px] px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-40 cursor-pointer"
-                            title="Cetak langsung (layout 2 kolom)"
-                          >
-                            <Printer className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
-                            <span>Cetak</span>
-                          </button>
-                          <a
-                            href="https://rad-lokum-ced507.netlify.app/"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="min-h-[44px] px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                            title="Buka https://rad-lokum-ced507.netlify.app/ di tab baru"
-                          >
-                            <ExternalLink className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
-                            <span>Link cetak</span>
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => setShowResetConfirmModal(true)}
-                            disabled={printQueue.length === 0}
-                            className="col-span-2 sm:col-span-1 min-h-[44px] px-3 py-2 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-40 cursor-pointer"
-                            title="Bersihkan antrean dan arsipkan ke Riwayat Cetak"
-                          >
-                            <RotateCcw className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
-                            <span>Reset antrean</span>
-                          </button>
-                        </div>
-                      )}
-
-                      {/* Action Buttons Toolbar for Stage Picker */}
-                      {printSubTab === 'picker' && (
-                        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={handleAddSelectedFromPicker}
-                            disabled={pickerSelectedIds.size === 0}
-                            className="min-h-[44px] px-4 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-40 cursor-pointer"
-                          >
-                            <Plus className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
-                            <span>Masukkan {pickerSelectedIds.size > 0 ? `${pickerSelectedIds.size} SKU terpilih` : 'SKU'} ke antrean</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setPrintSubTab('queue')}
-                            className="min-h-[44px] px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-medium flex items-center justify-center gap-2 cursor-pointer"
-                          >
-                            <span>Kembali ke antrean ({printQueue.length})</span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* SUB-TAB 1: DAFTAR SIAP CETAK (ANTREAN AKTIF) */}
-                  {printSubTab === 'queue' && (
-                    filteredPrintQueue.length === 0 ? (
-                      <div className="bg-white rounded-xl p-8 sm:p-10 text-center border border-slate-200 space-y-3">
-                        <Printer className="w-8 h-8 text-slate-400 mx-auto" strokeWidth={1.5} aria-hidden="true" />
-                        <div>
-                          <p className="text-slate-900 text-sm font-medium">Antrean cetak kosong</p>
-                          <p className="text-slate-500 text-xs mt-1 max-w-md mx-auto">
-                            {searchQuery ? 'Tidak ada SKU dalam antrean yang sesuai pencarian' : 'Pilih dari data Tahap 1-5 atau tempel daftar SKU secara manual'}
-                          </p>
-                        </div>
-                        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => setPrintSubTab('picker')}
-                            className="min-h-[44px] px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-medium inline-flex items-center gap-2 hover:bg-blue-700 transition-colors cursor-pointer"
-                          >
-                            <Plus className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
-                            <span>Pilih dari Tahap 1-5 ({inventory.length})</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setShowAddPrintModal(true)}
-                            className="min-h-[44px] px-4 py-2 bg-white text-slate-700 border border-slate-200 rounded-lg text-xs font-medium inline-flex items-center gap-2 hover:bg-slate-50 transition-colors cursor-pointer"
-                          >
-                            <FileText className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
-                            <span>Input manual</span>
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="space-y-3 print-area">
-                        {/* Header Banner info */}
-                        <div className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between text-xs gap-2 no-print">
-                          <span className="text-slate-600 tabular-nums">
-                            Menampilkan <strong className="font-mono font-semibold text-slate-900">{pagedPrintQueue.length}</strong> dari <strong className="font-mono font-semibold text-slate-900">{filteredPrintQueue.length}</strong> SKU siap cetak
-                          </span>
-                          <span className="text-xs font-medium text-blue-700">
-                            Antrean aktif
-                          </span>
-                        </div>
-
-                        {/* DESKTOP VIEW: TABEL 2 KOLOM (KIRI & KANAN) */}
-                        <div className="hidden md:grid md:grid-cols-2 gap-4 print-grid">
-                          {/* Tabel Kolom Kiri */}
-                          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                            <table className="w-full text-left text-sm border-collapse">
-                              <thead>
-                                <tr className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-600">
-                                  <th className="px-3 py-2.5 w-12 text-center">No</th>
-                                  <th className="px-3 py-2.5 w-1/3">Koordinat rak</th>
-                                  <th className="px-3 py-2.5">SKU</th>
-                                  <th className="px-2 py-2.5 w-12 text-center no-print">Aksi</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-slate-100 text-xs">
-                                {leftColumnQueue.map((item, idx) => {
-                                  const realIdx = (safePrintPage - 1) * printPageSize + idx + 1;
-                                  return (
-                                    <tr key={item.id} className="hover:bg-slate-50 transition-colors">
-                                      <td className="px-3 py-2.5 text-center font-mono tabular-nums text-slate-500">
-                                        {realIdx}
-                                      </td>
-                                      <td className="px-3 py-2.5 align-middle">
-                                        <span className="font-mono tabular-nums font-medium text-xs bg-slate-100 text-slate-900 border border-slate-200 px-2 py-0.5 rounded-md inline-block">
-                                          {item.shelf_id || '-'}
-                                        </span>
-                                      </td>
-                                      <td className="px-3 py-2.5 align-middle font-medium text-slate-900 break-words">
-                                        {item.sku}
-                                      </td>
-                                      <td className="px-2 py-2 text-center align-middle no-print">
-                                        <button
-                                          type="button"
-                                          onClick={() => handleDeletePrintQueueItem(item.id)}
-                                          className="w-8 h-8 inline-flex items-center justify-center text-slate-400 hover:text-rose-700 hover:bg-rose-50 rounded-md transition-colors cursor-pointer"
-                                          title="Hapus dari antrean cetak"
-                                          aria-label={`Hapus ${item.sku} dari antrean cetak`}
-                                        >
-                                          <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
-                                        </button>
-                                      </td>
-                                    </tr>
-                                  );
-                                })}
-                              </tbody>
-                            </table>
-                          </div>
-
-                          {/* Tabel Kolom Kanan */}
-                          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                            <table className="w-full text-left text-sm border-collapse">
-                              <thead>
-                                <tr className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-600">
-                                  <th className="px-3 py-2.5 w-12 text-center">No</th>
-                                  <th className="px-3 py-2.5 w-1/3">Koordinat rak</th>
-                                  <th className="px-3 py-2.5">SKU</th>
-                                  <th className="px-2 py-2.5 w-12 text-center no-print">Aksi</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-slate-100 text-xs">
-                                {rightColumnQueue.map((item, idx) => {
-                                  const realIdx = (safePrintPage - 1) * printPageSize + leftColumnQueue.length + idx + 1;
-                                  return (
-                                    <tr key={item.id} className="hover:bg-slate-50 transition-colors">
-                                      <td className="px-3 py-2.5 text-center font-mono tabular-nums text-slate-500">
-                                        {realIdx}
-                                      </td>
-                                      <td className="px-3 py-2.5 align-middle">
-                                        <span className="font-mono tabular-nums font-medium text-xs bg-slate-100 text-slate-900 border border-slate-200 px-2 py-0.5 rounded-md inline-block">
-                                          {item.shelf_id || '-'}
-                                        </span>
-                                      </td>
-                                      <td className="px-3 py-2.5 align-middle font-medium text-slate-900 break-words">
-                                        {item.sku}
-                                      </td>
-                                      <td className="px-2 py-2 text-center align-middle no-print">
-                                        <button
-                                          type="button"
-                                          onClick={() => handleDeletePrintQueueItem(item.id)}
-                                          className="w-8 h-8 inline-flex items-center justify-center text-slate-400 hover:text-rose-700 hover:bg-rose-50 rounded-md transition-colors cursor-pointer"
-                                          title="Hapus dari antrean cetak"
-                                          aria-label={`Hapus ${item.sku} dari antrean cetak`}
-                                        >
-                                          <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
-                                        </button>
-                                      </td>
-                                    </tr>
-                                  );
-                                })}
-                              </tbody>
-                            </table>
-                          </div>
-                        </div>
-
-                        {/* MOBILE VIEW: TABEL 1 KOLOM BERSIH */}
-                        <div className="md:hidden bg-white rounded-xl border border-slate-200 overflow-hidden no-print">
-                          <table className="w-full text-left text-xs">
-                            <thead>
-                              <tr className="bg-slate-50 border-b border-slate-200 font-medium text-slate-600">
-                                <th className="px-3 py-2.5 w-10 text-center">No</th>
-                                <th className="px-3 py-2.5 w-24">Rak</th>
-                                <th className="px-3 py-2.5">SKU</th>
-                                <th className="px-2 py-2.5 w-11 text-center"><span className="sr-only">Aksi</span></th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100">
-                              {pagedPrintQueue.map((item, idx) => {
-                                const realIdx = (safePrintPage - 1) * printPageSize + idx + 1;
-                                return (
-                                  <tr key={item.id} className="hover:bg-slate-50">
-                                    <td className="px-3 py-2.5 text-center font-mono tabular-nums text-slate-500 align-middle">
-                                      {realIdx}
-                                    </td>
-                                    <td className="px-3 py-2.5 align-middle">
-                                      <span className="font-mono tabular-nums font-medium text-xs bg-slate-100 text-slate-900 border border-slate-200 px-2 py-0.5 rounded-md inline-block">
-                                        {item.shelf_id || '-'}
-                                      </span>
-                                    </td>
-                                    <td className="px-3 py-2.5 align-middle font-medium text-slate-900 break-words">
-                                      {item.sku}
-                                    </td>
-                                    <td className="px-1 py-1.5 text-center align-middle">
-                                      <button
-                                        type="button"
-                                        onClick={() => handleDeletePrintQueueItem(item.id)}
-                                        aria-label={`Hapus ${item.sku} dari antrean cetak`}
-                                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer"
-                                      >
-                                        <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
-                                      </button>
-                                    </td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                          </table>
-                        </div>
-
-                        {/* PAGINATION TOOLBAR */}
-                        {filteredPrintQueue.length > 50 && (
-                          <div className="bg-white p-3 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs no-print">
-                            <div className="flex flex-wrap items-center gap-2 text-slate-600">
-                              <span>Tampilkan</span>
-                              <select
-                                aria-label="Jumlah data per halaman"
-                                value={printPageSize}
-                                onChange={(e) => {
-                                  setPrintPageSize(Number(e.target.value));
-                                  setPrintPage(1);
-                                }}
-                                className="min-h-[44px] border border-slate-200 rounded-lg px-2.5 py-1 text-xs bg-white font-medium text-slate-800"
-                              >
-                                <option value={50}>50 per hal</option>
-                                <option value={100}>100 per hal</option>
-                                <option value={200}>200 per hal</option>
-                                <option value={99999}>Tampilkan Semua ({filteredPrintQueue.length})</option>
-                              </select>
-                              <span className="text-slate-300 hidden sm:inline">|</span>
-                              <span className="tabular-nums">
-                                Hal <span className="text-slate-900 font-semibold">{safePrintPage}</span> / <span className="text-slate-900 font-semibold">{totalPrintPages}</span> ({filteredPrintQueue.length} SKU)
-                              </span>
-                            </div>
-
-                            <div className="flex items-center justify-center sm:justify-end gap-2 tabular-nums">
-                              <button
-                                type="button"
-                                disabled={safePrintPage <= 1}
-                                onClick={() => setPrintPage(1)}
-                                className="min-w-[44px] min-h-[44px] px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
-                                title="Halaman pertama"
-                                aria-label="Halaman pertama"
-                              >
-                                «
-                              </button>
-                              <button
-                                type="button"
-                                disabled={safePrintPage <= 1}
-                                onClick={() => setPrintPage(p => Math.max(1, p - 1))}
-                                className="min-h-[44px] px-3 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
-                                title="Halaman sebelumnya"
-                              >
-                                ‹ Prev
-                              </button>
-                              <span className="px-2.5 py-1.5 font-mono font-medium text-slate-800 bg-slate-100 rounded-md tabular-nums">
-                                {safePrintPage} / {totalPrintPages}
-                              </span>
-                              <button
-                                type="button"
-                                disabled={safePrintPage >= totalPrintPages}
-                                onClick={() => setPrintPage(p => Math.min(totalPrintPages, p + 1))}
-                                className="min-h-[44px] px-3 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
-                                title="Halaman selanjutnya"
-                              >
-                                Next ›
-                              </button>
-                              <button
-                                type="button"
-                                disabled={safePrintPage >= totalPrintPages}
-                                onClick={() => setPrintPage(totalPrintPages)}
-                                className="min-w-[44px] min-h-[44px] px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
-                                title="Halaman terakhir"
-                                aria-label="Halaman terakhir"
-                              >
-                                »
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )
-                  )}
-
-                  {/* SUB-TAB 2: PILIH DARI DATA TAHAP (PILIH SATU PER SATU DARI TAHAP 1, 2, DST) */}
-                  {printSubTab === 'picker' && (
-                    <div className="space-y-3">
-                      {/* Filter Tahap & Live Search Bar */}
-                      <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          {/* Tahap Selector */}
-                          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg">
-                            <button
-                              type="button"
-                              onClick={() => { setPickerStage('inventory'); setPickerPage(1); }}
-                              className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${
-                                pickerStage === 'inventory' ? 'bg-white text-slate-900 font-semibold border border-slate-200' : 'text-slate-600 hover:text-slate-900'
-                              }`}
-                            >
-                              <span>Tahap 1</span>
-                              <span className={`font-mono text-xs tabular-nums ${pickerStage === 'inventory' ? 'text-blue-600' : 'text-slate-500'}`}>
-                                {inventory.length}
-                              </span>
-                            </button>
-
-                            {inventory2.length > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => { setPickerStage('inventory2'); setPickerPage(1); }}
-                                className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${
-                                  pickerStage === 'inventory2' ? 'bg-white text-slate-900 font-semibold border border-slate-200' : 'text-slate-600 hover:text-slate-900'
-                                }`}
-                              >
-                                <span>Tahap 2</span>
-                                <span className={`font-mono text-xs tabular-nums ${pickerStage === 'inventory2' ? 'text-blue-600' : 'text-slate-500'}`}>
-                                  {inventory2.length}
-                                </span>
-                              </button>
-                            )}
-
-                            {inventory3.length > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => { setPickerStage('inventory3'); setPickerPage(1); }}
-                                className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${
-                                  pickerStage === 'inventory3' ? 'bg-white text-slate-900 font-semibold border border-slate-200' : 'text-slate-600 hover:text-slate-900'
-                                }`}
-                              >
-                                <span>Tahap 3</span>
-                                <span className={`font-mono text-xs tabular-nums ${pickerStage === 'inventory3' ? 'text-blue-600' : 'text-slate-500'}`}>
-                                  {inventory3.length}
-                                </span>
-                              </button>
-                            )}
-
-                            {inventory4.length > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => { setPickerStage('inventory4'); setPickerPage(1); }}
-                                className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${
-                                  pickerStage === 'inventory4' ? 'bg-white text-slate-900 font-semibold border border-slate-200' : 'text-slate-600 hover:text-slate-900'
-                                }`}
-                              >
-                                <span>Tahap 4</span>
-                                <span className={`font-mono text-xs tabular-nums ${pickerStage === 'inventory4' ? 'text-blue-600' : 'text-slate-500'}`}>
-                                  {inventory4.length}
-                                </span>
-                              </button>
-                            )}
-
-                            {inventory5.length > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => { setPickerStage('inventory5'); setPickerPage(1); }}
-                                className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${
-                                  pickerStage === 'inventory5' ? 'bg-white text-slate-900 font-semibold border border-slate-200' : 'text-slate-600 hover:text-slate-900'
-                                }`}
-                              >
-                                <span>Tahap 5</span>
-                                <span className={`font-mono text-xs tabular-nums ${pickerStage === 'inventory5' ? 'text-blue-600' : 'text-slate-500'}`}>
-                                  {inventory5.length}
-                                </span>
-                              </button>
-                            )}
-
-                            <button
-                              type="button"
-                              onClick={() => { setPickerStage('all'); setPickerPage(1); }}
-                              className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${
-                                pickerStage === 'all' ? 'bg-white text-slate-900 font-semibold border border-slate-200' : 'text-slate-600 hover:text-slate-900'
-                              }`}
-                            >
-                              <span>Semua Tahap</span>
-                              <span className={`font-mono text-xs tabular-nums ${pickerStage === 'all' ? 'text-blue-600' : 'text-slate-500'}`}>
-                                {inventory.length + inventory2.length + inventory3.length + inventory4.length + inventory5.length}
-                              </span>
-                            </button>
-                          </div>
-
-                          {/* Quick Live Search Bar */}
-                          <div className="relative w-full sm:w-72 shrink-0">
-                            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} aria-hidden="true" />
-                            <input
-                              type="text"
-                              aria-label="Cari SKU atau Rak untuk dicetak"
-                              value={pickerSearch}
-                              onChange={(e) => {
-                                setPickerSearch(e.target.value);
-                                setPickerPage(1);
-                              }}
-                              placeholder="Cari SKU atau kode rak"
-                              className="w-full min-h-[44px] pl-9 pr-10 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-colors"
-                            />
-                            {pickerSearch && (
-                              <button
-                                type="button"
-                                aria-label="Hapus pencarian picker"
-                                onClick={() => { setPickerSearch(''); setPickerPage(1); }}
-                                className="min-w-[40px] min-h-[40px] flex items-center justify-center absolute right-1 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 cursor-pointer"
-                              >
-                                <X className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Selection status and bulk action */}
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={handleSelectAllCurrentPickerPage}
-                              className="min-h-[44px] px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg text-xs transition-colors cursor-pointer"
-                            >
-                              {pagedPickerItems.every(i => pickerSelectedIds.has(i.id)) ? 'Batal Pilih Halaman Ini' : 'Pilih Semua Halaman Ini'}
-                            </button>
-                            {pickerSelectedIds.size > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => setPickerSelectedIds(new Set())}
-                                className="min-h-[44px] px-2.5 py-1.5 text-slate-600 hover:text-rose-700 text-xs font-medium underline cursor-pointer"
-                              >
-                                Kosongkan Pilihan ({pickerSelectedIds.size})
-                              </button>
-                            )}
-                            <span className="text-slate-600 tabular-nums">
-                              Ditemukan <span className="text-slate-900 font-semibold">{filteredPickerItems.length}</span> data
-                            </span>
-                          </div>
-
-                          {pickerSelectedIds.size > 0 && (
-                            <button
-                              type="button"
-                              onClick={handleAddSelectedFromPicker}
-                              className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                            >
-                              <Plus className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
-                              <span>Masukkan {pickerSelectedIds.size} SKU Terpilih ke Antrean Cetak</span>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* MOBILE VIEW: Daftar Picker (Tanpa Horizontal Overflow) */}
-                      <div className="md:hidden">
-                        {pagedPickerItems.length === 0 ? (
-                          <div className="bg-white rounded-xl border border-dashed border-slate-300 p-8 text-center text-slate-600 text-xs font-medium">
-                            Tidak ada data yang sesuai pencarian "{pickerSearch}"
-                          </div>
-                        ) : (
-                          <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
-                            {pagedPickerItems.map((item, idx) => {
-                              const realIdx = (safePickerPage - 1) * pickerPageSize + idx + 1;
-                              const isChecked = pickerSelectedIds.has(item.id);
-                              const isAlreadyInQueue = printQueueSkuSet.has((item.sku || '').toLowerCase().trim());
-
-                              return (
-                                <div
-                                  key={item.id}
-                                  className={`p-3 transition-colors space-y-2 ${
-                                    isChecked
-                                      ? 'bg-blue-50/70'
-                                      : isAlreadyInQueue
-                                        ? 'bg-slate-50/80'
-                                        : 'bg-white'
-                                  }`}
-                                >
-                                  <div className="flex items-start gap-2">
-                                    <label className="min-w-[44px] min-h-[44px] -ml-2 -mt-1.5 flex items-center justify-center shrink-0 cursor-pointer">
-                                      <input
-                                        type="checkbox"
-                                        aria-label={`Pilih ${item.sku}`}
-                                        checked={isChecked}
-                                        onChange={() => handleTogglePickerSelect(item.id)}
-                                        className="w-5 h-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                                      />
-                                    </label>
-                                    <div className="flex-1 min-w-0">
-                                      <div className="flex items-center gap-2 flex-wrap mb-1">
-                                        <span className="font-mono text-xs text-slate-400 tabular-nums">#{realIdx}</span>
-                                        <span className="font-mono font-semibold text-xs bg-slate-100 text-slate-900 border border-slate-200 px-2 py-0.5 rounded-md tabular-nums">
-                                          {item.shelf_id}
-                                        </span>
-                                        <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-50 text-slate-600 border border-slate-200">
-                                          {item.stage}
-                                        </span>
-                                      </div>
-                                      <p className="text-sm font-semibold text-slate-900 break-words leading-snug">
-                                        {item.sku}
-                                      </p>
-                                    </div>
-                                  </div>
-                                  <div className="flex justify-end pl-9">
-                                    {isAlreadyInQueue ? (
-                                      <span className="min-h-[36px] inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-lg">
-                                        <CheckCircle2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
-                                        <span>Sudah di Antrean</span>
-                                      </span>
-                                    ) : (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleAddSingleFromPicker(item)}
-                                        className="w-full min-h-[44px] px-3 py-2 bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 font-medium text-xs rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                                      >
-                                        <Plus className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
-                                        <span>Pilih Cetak</span>
-                                      </button>
-                                    )}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* DESKTOP VIEW: Tabel Data Tahap untuk Dipilih */}
-                      <div className="hidden md:block bg-white rounded-xl border border-slate-200 overflow-x-auto">
-                        <table className="w-full text-left text-xs border-collapse">
-                          <thead>
-                            <tr className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-600 text-xs">
-                              <th className="px-3 py-2.5 w-10 text-center">
-                                <input
-                                  type="checkbox"
-                                  aria-label="Pilih semua di halaman ini"
-                                  checked={pagedPickerItems.length > 0 && pagedPickerItems.every(i => pickerSelectedIds.has(i.id))}
-                                  onChange={handleSelectAllCurrentPickerPage}
-                                  className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                                />
-                              </th>
-                              <th className="px-3 py-2.5 w-12 text-center">No</th>
-                              <th className="px-3 py-2.5 w-36 sm:w-44">Koordinat Rak</th>
-                              <th className="px-3 py-2.5">SKU Terisi</th>
-                              <th className="px-3 py-2.5 w-24">Tahap</th>
-                              <th className="px-3 py-2.5 w-36 text-center">Aksi</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {pagedPickerItems.length === 0 ? (
-                              <tr>
-                                <td colSpan={6} className="px-4 py-10 text-center text-slate-600 font-medium">
-                                  Tidak ada data yang sesuai pencarian "{pickerSearch}"
-                                </td>
-                              </tr>
-                            ) : (
-                              pagedPickerItems.map((item, idx) => {
-                                const realIdx = (safePickerPage - 1) * pickerPageSize + idx + 1;
-                                const isChecked = pickerSelectedIds.has(item.id);
-                                const isAlreadyInQueue = printQueueSkuSet.has((item.sku || '').toLowerCase().trim());
-
-                                return (
-                                  <tr
-                                    key={item.id}
-                                    className={`transition-colors ${
-                                      isChecked
-                                        ? 'bg-blue-50/70'
-                                        : isAlreadyInQueue
-                                          ? 'bg-slate-50/70'
-                                          : 'hover:bg-slate-50/70'
-                                    }`}
-                                  >
-                                    <td className="px-3 py-2.5 text-center">
-                                      <input
-                                        type="checkbox"
-                                        aria-label={`Pilih ${item.sku}`}
-                                        checked={isChecked}
-                                        onChange={() => handleTogglePickerSelect(item.id)}
-                                        className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                                      />
-                                    </td>
-                                    <td className="px-3 py-2.5 text-center font-mono text-slate-500 tabular-nums">
-                                      {realIdx}
-                                    </td>
-                                    <td className="px-3 py-2.5 align-middle">
-                                      <span className="font-mono font-semibold text-xs bg-slate-100 text-slate-900 border border-slate-200 px-2 py-0.5 rounded-md inline-block tabular-nums">
-                                        {item.shelf_id}
-                                      </span>
-                                    </td>
-                                    <td className="px-3 py-2.5 align-middle font-medium text-slate-900 break-words">
-                                      {item.sku}
-                                    </td>
-                                    <td className="px-3 py-2.5 align-middle">
-                                      <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-50 text-slate-600 border border-slate-200">
-                                        {item.stage}
-                                      </span>
-                                    </td>
-                                    <td className="px-3 py-2.5 text-center align-middle">
-                                      {isAlreadyInQueue ? (
-                                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
-                                          <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
-                                          <span>Di Antrean</span>
-                                        </span>
-                                      ) : (
-                                        <button
-                                          type="button"
-                                          onClick={() => handleAddSingleFromPicker(item)}
-                                          className="min-h-[36px] px-3 py-1 bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 hover:border-blue-300 font-medium text-xs rounded-lg transition-colors flex items-center justify-center gap-1.5 mx-auto cursor-pointer"
-                                          title="Tambahkan SKU ini ke antrean cetak"
-                                        >
-                                          <Plus className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
-                                          <span>Pilih Cetak</span>
-                                        </button>
-                                      )}
-                                    </td>
-                                  </tr>
-                                );
-                              })
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
-
-                      {/* Pagination for Picker */}
-                      {filteredPickerItems.length > pickerPageSize && (
-                        <div className="bg-white p-3 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                          <div className="flex flex-wrap items-center gap-2 text-slate-600">
-                            <span>Tampilkan</span>
-                            <select
-                              aria-label="Jumlah data picker per halaman"
-                              value={pickerPageSize}
-                              onChange={(e) => {
-                                setPickerPageSize(Number(e.target.value));
-                                setPickerPage(1);
-                              }}
-                              className="min-h-[44px] border border-slate-200 rounded-lg px-2.5 py-1 text-xs bg-white font-medium text-slate-800"
-                            >
-                              <option value={25}>25 per hal</option>
-                              <option value={50}>50 per hal</option>
-                              <option value={100}>100 per hal</option>
-                            </select>
-                            <span className="text-slate-300 hidden sm:inline">|</span>
-                            <span className="tabular-nums">
-                              Hal <span className="text-slate-900 font-semibold">{safePickerPage}</span> / <span className="text-slate-900 font-semibold">{totalPickerPages}</span> ({filteredPickerItems.length} SKU)
-                            </span>
-                          </div>
-
-                          <div className="flex items-center justify-center sm:justify-end gap-2 tabular-nums">
-                            <button
-                              type="button"
-                              disabled={safePickerPage <= 1}
-                              onClick={() => setPickerPage(1)}
-                              aria-label="Halaman pertama"
-                              className="min-w-[44px] min-h-[44px] px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
-                            >
-                              «
-                            </button>
-                            <button
-                              type="button"
-                              disabled={safePickerPage <= 1}
-                              onClick={() => setPickerPage(p => Math.max(1, p - 1))}
-                              className="min-h-[44px] px-3 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
-                            >
-                              ‹ Prev
-                            </button>
-                            <span className="px-2.5 py-1.5 font-mono font-medium text-slate-800 bg-slate-100 rounded-md tabular-nums">
-                              {safePickerPage} / {totalPickerPages}
-                            </span>
-                            <button
-                              type="button"
-                              disabled={safePickerPage >= totalPickerPages}
-                              onClick={() => setPickerPage(p => Math.min(totalPickerPages, p + 1))}
-                              className="min-h-[44px] px-3 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
-                            >
-                              Next ›
-                            </button>
-                            <button
-                              type="button"
-                              disabled={safePickerPage >= totalPickerPages}
-                              onClick={() => setPickerPage(totalPickerPages)}
-                              aria-label="Halaman terakhir"
-                              className="min-w-[44px] min-h-[44px] px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
-                            >
-                              »
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  {printSubTab === 'history' && (
-                    printHistory.length === 0 ? (
-                      <div className="bg-white rounded-xl p-10 text-center border border-dashed border-slate-300 space-y-2">
-                        <History className="w-8 h-8 text-slate-400 mx-auto" strokeWidth={1.5} aria-hidden="true" />
-                        <p className="text-slate-900 text-sm font-semibold">Belum Ada Riwayat Cetak</p>
-                        <p className="text-slate-500 text-xs max-w-md mx-auto">
-                          Saat antrean direset, daftar cetak tersimpan otomatis lengkap dengan tanggal dan waktu cetak
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <span className="text-slate-700 tabular-nums">
-                            Tersimpan <span className="font-mono font-semibold text-slate-900">{printHistory.length}</span> sesi riwayat cetak
-                          </span>
-                          <span className="text-xs text-slate-500">
-                            Dapat dipulihkan ke antrean aktif kapan saja
-                          </span>
-                        </div>
-
-                        <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
-                          {printHistory.map((session) => (
-                            <div
-                              key={session.id}
-                              className="p-4 hover:bg-slate-50/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                            >
-                              <div className="space-y-1 min-w-0">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <h4 className="font-semibold text-sm text-slate-900">{session.title}</h4>
-                                  <span className="font-mono text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-md tabular-nums">
-                                    {session.total_items} SKU
-                                  </span>
-                                </div>
-                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 tabular-nums">
-                                  <span className="flex items-center gap-1 font-mono">
-                                    <Clock className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.5} aria-hidden="true" />
-                                    {new Date(session.created_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                                  </span>
-                                  {session.created_by && (
-                                    <span className="truncate max-w-[200px] font-mono text-slate-500">
-                                      Oleh: {session.created_by}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-
-                              <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0 w-full sm:w-auto">
-                                <button
-                                  type="button"
-                                  onClick={() => setPreviewHistorySession(session)}
-                                  className="min-h-[44px] px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium transition-colors cursor-pointer text-center"
-                                >
-                                  Lihat Detail
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleRestoreHistoryToQueue(session)}
-                                  className="min-h-[44px] px-3 py-2 bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                                  title="Muat ulang seluruh SKU dari sesi ini ke antrean aktif untuk dicetak ulang"
-                                >
-                                  <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
-                                  <span>Print Ulang</span>
-                                </button>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )
-                  )}
-                </div>
-              ) : dashboardView === 'verifications' ? (
-                filteredVerifications.length === 0 ? (
-                  <div className="bg-white rounded-xl p-10 text-center border border-slate-200">
-                    <ShieldCheck className="w-8 h-8 text-slate-400 mx-auto mb-3" strokeWidth={1.5} aria-hidden="true" />
-                    <p className="text-slate-600 text-xs font-medium">Tidak ada riwayat verifikasi</p>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
-                      {filteredVerifications.slice(0, 50).map((item) => (
-                        <div key={item.id} className="px-4 py-3 hover:bg-slate-50 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                          <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
-                            <span className="font-mono tabular-nums bg-emerald-50 text-emerald-800 font-medium text-xs px-2.5 py-1 rounded-md border border-emerald-200 w-fit sm:w-36 shrink-0">
-                              {item.shelf_id}
-                            </span>
-                            <h3 className="text-sm font-medium text-slate-900 leading-snug break-words min-w-0">
-                              {resolveSku(item.sku)}
-                            </h3>
-                          </div>
-                          <div className="flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-500 shrink-0">
-                            <span className="font-mono tabular-nums">
-                              {item.scanned_at ? new Intl.DateTimeFormat('id-ID', { hour: 'numeric', minute: 'numeric', hour12: false, day: '2-digit', month: 'short' }).format(new Date(item.scanned_at)) : 'Baru saja'}
-                            </span>
-                            <span className="truncate max-w-[150px] font-mono">{item.user_email}</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    {filteredVerifications.length > 50 && (
-                      <p className="text-center text-xs text-slate-600 font-medium py-3 bg-white rounded-xl border border-slate-200 tabular-nums">
-                        Menampilkan 50 dari {filteredVerifications.length} hasil
-                      </p>
-                    )}
-                  </div>
-                )
-              ) : (
-                (dashboardView === 'inventory' ? filteredInventory : 
-                 dashboardView === 'inventory2' ? filteredInventory2 : 
-                 dashboardView === 'inventory3' ? filteredInventory3 : 
-                 dashboardView === 'inventory4' ? filteredInventory4 : filteredInventory5).length === 0 ? (
-                  <div className="bg-white rounded-xl p-10 text-center border border-slate-200">
-                    <Package className="w-8 h-8 text-slate-400 mx-auto mb-3" strokeWidth={1.5} aria-hidden="true" />
-                    <p className="text-slate-600 text-xs font-medium">Tidak ada data inventaris ditemukan</p>
-                    <button 
-                      type="button"
-                      onClick={() => setActiveTab('mapping')} 
-                      className="mt-3 min-h-[44px] px-4 py-2 inline-flex items-center text-blue-700 font-medium text-xs hover:text-blue-800 hover:underline"
-                    >
-                      Mulai pemetaan
-                    </button>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
-                      {(dashboardView === 'inventory' ? filteredInventory : 
-                       dashboardView === 'inventory2' ? filteredInventory2 : 
-                       dashboardView === 'inventory3' ? filteredInventory3 : 
-                       dashboardView === 'inventory4' ? filteredInventory4 : filteredInventory5).slice(0, 50).map((item) => (
-                        <div key={item.id} className="px-4 py-3 hover:bg-slate-50 transition-colors flex items-start sm:items-center justify-between gap-3">
-                          <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
-                            <span className="font-mono tabular-nums bg-blue-50/70 text-blue-900 font-medium text-xs px-2.5 py-1 rounded-md border border-blue-200/80 w-fit sm:w-36 shrink-0">
-                              {item.shelfId}
-                            </span>
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <h3 className="text-sm font-medium text-slate-900 leading-snug break-words">
+                              <h3 className="text-sm font-medium text-slate-900 leading-snug break-words min-w-0">
                                 {resolveSku(item.sku)}
                               </h3>
-                              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500">
-                                <span className="font-mono tabular-nums">Qty {item.qty}</span>
-                                <span className="font-mono tabular-nums">
-                                  {item.timestamp ? new Intl.DateTimeFormat('id-ID', { hour: 'numeric', minute: 'numeric', hour12: false }).format(new Date(item.timestamp)) : 'Menyinkronkan'}
-                                </span>
-                                <span className="truncate max-w-[180px] font-mono">{item.userEmail}</span>
-                              </div>
                             </div>
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button 
+                            <button
                               type="button"
-                              onClick={() => { 
+                              onClick={(e) => {
+                                e.stopPropagation();
                                 const parts = (item.shelfId || '').split('-');
                                 let idPart = '';
                                 let rakPart = '';
@@ -4651,1408 +3548,2675 @@ export default function App() {
                                   kemasanPart = '';
                                 }
                                 const realSku = resolveSku(item.sku);
-                                setMappingForm({ 
+                                setMappingForm({
                                   id: idPart,
                                   rak: rakPart,
                                   kemasan: kemasanPart,
-                                  sku: realSku 
+                                  sku: realSku
                                 });
-                                setActiveTab('mapping'); 
-                                setSkuSearch(realSku); 
-                              }} 
-                              className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-blue-700 rounded-lg hover:bg-slate-100 transition-colors"
+                                setActiveTab('mapping');
+                                setSkuSearch(realSku);
+                              }}
+                              className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-blue-700 rounded-lg hover:bg-slate-100 transition-colors shrink-0"
                               title="Edit Pemetaan"
                               aria-label={`Edit pemetaan ${item.shelfId}`}
                             >
                               <Edit3 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                             </button>
-                            <button 
-                              type="button"
-                              onClick={() => setIsDeleting(item)} 
-                              className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-rose-700 rounded-lg hover:bg-rose-50 transition-colors" 
-                              title="Hapus Data"
-                              aria-label={`Hapus pemetaan ${item.shelfId}`}
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                    {filteredMaster.length === 0 && (
+                      <div className="bg-white text-center p-8 text-slate-600 font-medium text-xs border border-dashed border-slate-300 rounded-xl">
+                        {searchQuery ? `Tidak ada master data yang cocok dengan "${searchQuery}"` : 'Belum ada master data'}
+                      </div>
+                    )}
+                  </div>
+                ) : (dashboardView === 'duplicate_sku' || dashboardView === 'duplicate_shelf') ? (() => {
+                  const isShelfDupMode = dashboardView === 'duplicate_shelf';
+                  const dupList = isShelfDupMode ? filteredDuplicateShelfDashboard : filteredDuplicateDashboard;
+                  // Cakupan laporan = tahap aktif saja (Tahap 1 / 2 / 3 / 4 / 5)
+                  const stageScopeText = getStageLabel(activeMappingStage);
+                  const stageScopeTable = activeMappingStage;
+
+                  if (dupList.length === 0) {
+                    return (
+                      <div className="bg-white rounded-xl p-10 text-center border border-slate-200">
+                        <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto mb-3" strokeWidth={1.5} aria-hidden="true" />
+                        <p className="text-slate-900 text-sm font-medium">
+                          {isShelfDupMode ? 'Tidak ada ID rak dengan SKU berbeda' : 'Tidak ada duplikat SKU'}
+                        </p>
+                        <p className="text-slate-500 text-xs mt-1">
+                          {searchQuery
+                            ? 'Tidak ada data yang sesuai pencarian'
+                            : isShelfDupMode
+                              ? `Seluruh koordinat rak di ${stageScopeText} hanya memiliki satu SKU`
+                              : `Seluruh SKU di ${stageScopeText} berada di lokasi rak yang unik`}
+                        </p>
+                        <p className="text-slate-500 text-[11px] mt-2 font-mono">
+                          Diperiksa: {stageScopeText} (tabel {stageScopeTable})
+                        </p>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className="space-y-3">
+                      <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between text-xs gap-2">
+                        <span className="text-amber-950 font-medium tabular-nums">
+                          Ditemukan <strong className="font-mono font-semibold">{dupList.length}</strong>{' '}
+                          {isShelfDupMode ? 'baris dengan koordinat rak sama tetapi SKU berbeda' : 'baris SKU sama di koordinat rak berbeda'}
+                        </span>
+                        <span className="text-xs font-medium text-amber-900" title={`Diperiksa hanya tabel ${stageScopeTable}`}>
+                          {stageScopeText}
+                        </span>
+                      </div>
+
+                      {/* Tampilan Desktop: Tabel 3 Kolom Utama */}
+                      <div className="hidden md:block bg-white rounded-xl border border-slate-200 overflow-x-auto">
+                        <table className="w-full text-left text-sm">
+                          <thead>
+                            <tr className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-600">
+                              <th className="px-4 py-3 w-1/4">Koordinat rak</th>
+                              <th className="px-4 py-3 w-2/5">SKU terisi</th>
+                              <th className="px-4 py-3 w-1/4">Penginput</th>
+                              <th className="px-4 py-3 text-right w-24">Aksi</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {dupList.slice(0, 100).map((item) => {
+                              const historyList = Array.isArray(item.editHistory) ? item.editHistory : [];
+                              const lastEdit = historyList.length > 0 ? historyList[0] : null;
+
+                              return (
+                                <tr key={`${item._stageTable}-${item.id}`} className="hover:bg-slate-50 transition-colors">
+                                  <td className="px-4 py-3 align-top">
+                                    <div className="flex flex-col gap-1">
+                                      <span className="font-mono tabular-nums font-medium text-xs bg-slate-100 text-slate-900 border border-slate-200 px-2.5 py-1 rounded-md inline-block w-fit">
+                                        {item.shelfId}
+                                      </span>
+                                      <span className="text-xs text-slate-500">
+                                        {item._stageLabel}
+                                      </span>
+                                    </div>
+                                  </td>
+                                  <td className="px-4 py-3 align-top">
+                                    <div className="text-sm font-medium text-slate-900 leading-snug break-words">
+                                      {resolveSku(item.sku)}
+                                    </div>
+                                  </td>
+                                  <td className="px-4 py-3 align-top">
+                                    <div className="space-y-1">
+                                      <div className="text-xs font-mono text-slate-800 break-all">
+                                        {item.userEmail || '-'}
+                                      </div>
+                                      <div className="text-xs text-slate-500 font-mono tabular-nums">
+                                        {item.timestamp ? new Intl.DateTimeFormat('id-ID', {
+                                          day: '2-digit', month: 'short',
+                                          hour: '2-digit', minute: '2-digit'
+                                        }).format(new Date(item.timestamp)) : '-'}
+                                      </div>
+                                      {lastEdit && (
+                                        <div className="inline-flex items-center gap-1 text-xs text-emerald-700 font-medium" title={`Sebelumnya diinput oleh: ${lastEdit.previous_user}`}>
+                                          <History className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                                          <span>Diedit: {lastEdit.edited_by}</span>
+                                        </div>
+                                      )}
+                                    </div>
+                                  </td>
+                                  <td className="px-4 py-3 align-top text-right">
+                                    <div className="flex items-center justify-end gap-1">
+                                      <button
+                                        type="button"
+                                        onClick={() => openEditDupDashboard(item)}
+                                        className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500 hover:text-blue-700 hover:bg-slate-100 rounded-lg transition-colors"
+                                        title="Edit / Revisi Pemetaan"
+                                        aria-label={`Edit pemetaan ${item.shelfId}`}
+                                      >
+                                        <Edit3 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setIsDeleting(item)}
+                                        className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"
+                                        title="Hapus Baris Ini"
+                                        aria-label={`Hapus pemetaan ${item.shelfId}`}
+                                      >
+                                        <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {/* Tampilan Mobile: Daftar Ledger Rapi */}
+                      <div className="md:hidden bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+                        {dupList.slice(0, 100).map((item) => {
+                          const historyList = Array.isArray(item.editHistory) ? item.editHistory : [];
+                          const lastEdit = historyList.length > 0 ? historyList[0] : null;
+
+                          return (
+                            <div
+                              key={`${item._stageTable}-${item.id}`}
+                              className="p-4 hover:bg-slate-50 transition-colors space-y-2"
                             >
-                              <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex-1 min-w-0 space-y-1.5">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="font-mono tabular-nums bg-slate-100 text-slate-900 font-medium text-xs px-2.5 py-0.5 rounded-md border border-slate-200">
+                                      {item.shelfId}
+                                    </span>
+                                    <span className="text-xs text-slate-600">
+                                      {item._stageLabel}
+                                    </span>
+                                  </div>
+                                  <h3 className="text-sm font-medium text-slate-900 leading-snug break-words">
+                                    {resolveSku(item.sku)}
+                                  </h3>
+                                </div>
+
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditDupDashboard(item)}
+                                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-blue-700 rounded-lg hover:bg-slate-100"
+                                    title="Edit / Revisi Pemetaan"
+                                    aria-label={`Edit pemetaan ${item.shelfId}`}
+                                  >
+                                    <Edit3 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setIsDeleting(item)}
+                                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-rose-700 rounded-lg hover:bg-rose-50"
+                                    title="Hapus Data"
+                                    aria-label={`Hapus pemetaan ${item.shelfId}`}
+                                  >
+                                    <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center justify-between text-xs text-slate-500 gap-1.5">
+                                <span className="font-mono tabular-nums">
+                                  {item.timestamp ? new Intl.DateTimeFormat('id-ID', { hour: 'numeric', minute: 'numeric', day: '2-digit', month: 'short' }).format(new Date(item.timestamp)) : '-'}
+                                </span>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  {lastEdit && (
+                                    <span className="inline-flex items-center gap-1 text-xs text-emerald-700 font-medium" title={`Sebelumnya diinput oleh: ${lastEdit.previous_user}`}>
+                                      <History className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+                                      <span>Diedit: {lastEdit.edited_by}</span>
+                                    </span>
+                                  )}
+                                  <span className="truncate max-w-[180px] font-mono text-slate-700">
+                                    {item.userEmail}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {dupList.length > 100 && (
+                        <p className="text-center text-xs text-slate-600 font-medium py-3 bg-white rounded-xl border border-slate-200 tabular-nums">
+                          Menampilkan 100 dari {dupList.length} data terindikasi
+                        </p>
+                      )}
+                    </div>
+                  );
+                })() : dashboardView === 'print_sku' ? (
+                  <div className="space-y-4">
+                    {/* Sub-Tab Navigation & Action Toolbar */}
+                    <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3 no-print">
+                      <div className="flex flex-col gap-3">
+                        {/* Sub-Tab: Antrean vs Pilih dari Tahap vs Riwayat */}
+                        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto no-scrollbar">
+                          <button
+                            type="button"
+                            onClick={() => setPrintSubTab('queue')}
+                            className={`min-h-[40px] shrink-0 px-3 py-2 rounded-md text-xs font-medium transition-colors flex items-center gap-2 ${printSubTab === 'queue'
+                              ? 'bg-white text-slate-900 border border-slate-200 font-semibold'
+                              : 'text-slate-600 hover:text-slate-900'
+                              }`}
+                          >
+                            <List className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
+                            <span>Daftar siap cetak</span>
+                            <span className="font-mono tabular-nums text-xs text-slate-500">
+                              {printQueue.length}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setPrintSubTab('picker')}
+                            className={`min-h-[40px] shrink-0 px-3 py-2 rounded-md text-xs font-medium transition-colors flex items-center gap-2 ${printSubTab === 'picker'
+                              ? 'bg-white text-slate-900 border border-slate-200 font-semibold'
+                              : 'text-slate-600 hover:text-slate-900'
+                              }`}
+                          >
+                            <Plus className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
+                            <span>Pilih dari Tahap 1-5</span>
+                            {pickerSelectedIds.size > 0 && (
+                              <span className="px-1.5 py-0.5 rounded text-xs font-mono tabular-nums bg-blue-50 text-blue-700 font-medium">
+                                {pickerSelectedIds.size} dipilih
+                              </span>
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setPrintSubTab('history')}
+                            className={`min-h-[40px] shrink-0 px-3 py-2 rounded-md text-xs font-medium transition-colors flex items-center gap-2 ${printSubTab === 'history'
+                              ? 'bg-white text-slate-900 border border-slate-200 font-semibold'
+                              : 'text-slate-600 hover:text-slate-900'
+                              }`}
+                          >
+                            <History className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
+                            <span>Riwayat sesi cetak</span>
+                            <span className="font-mono tabular-nums text-xs text-slate-500">
+                              {printHistory.length}
+                            </span>
+                          </button>
+                        </div>
+
+                        {/* Action Buttons Toolbar for Print Queue */}
+                        {printSubTab === 'queue' && (
+                          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setPrintSubTab('picker')}
+                              className="col-span-2 sm:col-span-1 min-h-[44px] px-4 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                            >
+                              <Plus className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                              <span>Pilih dari Tahap 1-5</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setShowAddPrintModal(true)}
+                              className="min-h-[44px] px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                              title="Input / tempel daftar SKU manual"
+                            >
+                              <FileText className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
+                              <span>Input manual</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleCopyAllPrintText}
+                              disabled={filteredPrintQueue.length === 0}
+                              className="min-h-[44px] px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-40 cursor-pointer"
+                              title="Salin seluruh data dari semua pagination ke clipboard"
+                            >
+                              <Copy className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
+                              <span>Salin semua</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleExportPrintQueue}
+                              disabled={filteredPrintQueue.length === 0}
+                              className="min-h-[44px] px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-40 cursor-pointer"
+                              title="Ekspor seluruh data antrean ke Excel"
+                            >
+                              <Download className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
+                              <span>Ekspor Excel</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => window.print()}
+                              disabled={filteredPrintQueue.length === 0}
+                              className="min-h-[44px] px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-40 cursor-pointer"
+                              title={`Cetak ${filteredPrintQueue.length} SKU dari seluruh halaman (layout 2 kolom)`}
+                            >
+                              <Printer className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                              <span>Cetak</span>
+                            </button>
+                            <a
+                              href="https://rad-lokum-ced507.netlify.app/"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="min-h-[44px] px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                              title="Buka https://rad-lokum-ced507.netlify.app/ di tab baru"
+                            >
+                              <ExternalLink className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
+                              <span>Link cetak</span>
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => setShowResetConfirmModal(true)}
+                              disabled={printQueue.length === 0}
+                              className="col-span-2 sm:col-span-1 min-h-[44px] px-3 py-2 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-40 cursor-pointer"
+                              title="Bersihkan antrean dan arsipkan ke Riwayat Cetak"
+                            >
+                              <RotateCcw className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                              <span>Reset antrean</span>
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Action Buttons Toolbar for Stage Picker */}
+                        {printSubTab === 'picker' && (
+                          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={handleAddSelectedFromPicker}
+                              disabled={pickerSelectedIds.size === 0}
+                              className="min-h-[44px] px-4 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-40 cursor-pointer"
+                            >
+                              <Plus className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                              <span>Masukkan {pickerSelectedIds.size > 0 ? `${pickerSelectedIds.size} SKU terpilih` : 'SKU'} ke antrean</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPrintSubTab('queue')}
+                              className="min-h-[44px] px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-medium flex items-center justify-center gap-2 cursor-pointer"
+                            >
+                              <span>Kembali ke antrean ({printQueue.length})</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* SUB-TAB 1: DAFTAR SIAP CETAK (ANTREAN AKTIF) */}
+                    {printSubTab === 'queue' && (
+                      filteredPrintQueue.length === 0 ? (
+                        <div className="bg-white rounded-xl p-8 sm:p-10 text-center border border-slate-200 space-y-3">
+                          <Printer className="w-8 h-8 text-slate-400 mx-auto" strokeWidth={1.5} aria-hidden="true" />
+                          <div>
+                            <p className="text-slate-900 text-sm font-medium">Antrean cetak kosong</p>
+                            <p className="text-slate-500 text-xs mt-1 max-w-md mx-auto">
+                              {searchQuery ? 'Tidak ada SKU dalam antrean yang sesuai pencarian' : 'Pilih dari data Tahap 1-5 atau tempel daftar SKU secara manual'}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => setPrintSubTab('picker')}
+                              className="min-h-[44px] px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-medium inline-flex items-center gap-2 hover:bg-blue-700 transition-colors cursor-pointer"
+                            >
+                              <Plus className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                              <span>Pilih dari Tahap 1-5 ({inventory.length})</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setShowAddPrintModal(true)}
+                              className="min-h-[44px] px-4 py-2 bg-white text-slate-700 border border-slate-200 rounded-lg text-xs font-medium inline-flex items-center gap-2 hover:bg-slate-50 transition-colors cursor-pointer"
+                            >
+                              <FileText className="w-4 h-4 text-slate-500" strokeWidth={1.5} aria-hidden="true" />
+                              <span>Input manual</span>
                             </button>
                           </div>
                         </div>
-                      ))}
-                    </div>
-                    
-                    {(dashboardView === 'inventory' ? filteredInventory : 
-                     dashboardView === 'inventory2' ? filteredInventory2 : 
-                     dashboardView === 'inventory3' ? filteredInventory3 : 
-                     dashboardView === 'inventory4' ? filteredInventory4 : filteredInventory5).length > 50 && (
-                      <p className="text-center text-xs text-slate-600 font-medium py-3 bg-white rounded-xl border border-slate-200 tabular-nums">
-                        Menampilkan 50 dari {(dashboardView === 'inventory' ? filteredInventory : dashboardView === 'inventory2' ? filteredInventory2 : dashboardView === 'inventory3' ? filteredInventory3 : dashboardView === 'inventory4' ? filteredInventory4 : filteredInventory5).length} hasil
-                      </p>
+                      ) : (
+                        <div className="space-y-3 print-area">
+                          {/* Header Banner info */}
+                          <div className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between text-xs gap-2 no-print">
+                            <span className="text-slate-600 tabular-nums">
+                              Menampilkan <strong className="font-mono font-semibold text-slate-900">{pagedPrintQueue.length}</strong> dari <strong className="font-mono font-semibold text-slate-900">{filteredPrintQueue.length}</strong> SKU siap cetak
+                            </span>
+                            <span className="text-xs font-medium text-blue-700">
+                              Antrean aktif
+                            </span>
+                          </div>
+
+                          {/* KHUSUS CETAK: SELURUH ANTREAN TERFILTER, SEMUA HALAMAN */}
+                          <div className="print-only">
+                            <div className="print-header">
+                              <span>Antrean Cetak SKU</span>
+                              <span>
+                                {filteredPrintQueue.length} SKU
+                                {searchQuery ? ` · filter "${searchQuery}"` : ''}
+                                {' · '}{new Date().toLocaleDateString('id-ID')}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="print-only print-grid">
+                            <div>
+                              <table className="w-full text-left text-sm border-collapse">
+                                <thead>
+                                  <tr className="border-b border-slate-300 text-xs font-medium text-slate-600">
+                                    <th className="px-3 py-2 w-12 text-center">No</th>
+                                    <th className="px-3 py-2 w-1/3">Koordinat rak</th>
+                                    <th className="px-3 py-2">SKU</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 text-xs">
+                                  {allPrintLeftColumn.map((item, idx) => (
+                                    <tr key={`print-left-${item.id}`}>
+                                      <td className="px-3 py-1.5 text-center font-mono tabular-nums text-slate-500">
+                                        {idx + 1}
+                                      </td>
+                                      <td className="px-3 py-1.5 font-mono tabular-nums">
+                                        {item.shelf_id || '-'}
+                                      </td>
+                                      <td className="px-3 py-1.5 font-medium break-words">{item.sku}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                            <div>
+                              <table className="w-full text-left text-sm border-collapse">
+                                <thead>
+                                  <tr className="border-b border-slate-300 text-xs font-medium text-slate-600">
+                                    <th className="px-3 py-2 w-12 text-center">No</th>
+                                    <th className="px-3 py-2 w-1/3">Koordinat rak</th>
+                                    <th className="px-3 py-2">SKU</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 text-xs">
+                                  {allPrintRightColumn.map((item, idx) => (
+                                    <tr key={`print-right-${item.id}`}>
+                                      <td className="px-3 py-1.5 text-center font-mono tabular-nums text-slate-500">
+                                        {allPrintLeftColumn.length + idx + 1}
+                                      </td>
+                                      <td className="px-3 py-1.5 font-mono tabular-nums">
+                                        {item.shelf_id || '-'}
+                                      </td>
+                                      <td className="px-3 py-1.5 font-medium break-words">{item.sku}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+
+                          {/* DESKTOP VIEW: TABEL 2 KOLOM (KIRI & KANAN) */}
+                          <div className="hidden md:grid md:grid-cols-2 gap-4 screen-only">
+                            {/* Tabel Kolom Kiri */}
+                            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                              <table className="w-full text-left text-sm border-collapse">
+                                <thead>
+                                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-600">
+                                    <th className="px-3 py-2.5 w-12 text-center">No</th>
+                                    <th className="px-3 py-2.5 w-1/3">Koordinat rak</th>
+                                    <th className="px-3 py-2.5">SKU</th>
+                                    <th className="px-2 py-2.5 w-12 text-center no-print">Aksi</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 text-xs">
+                                  {leftColumnQueue.map((item, idx) => {
+                                    const realIdx = (safePrintPage - 1) * printPageSize + idx + 1;
+                                    return (
+                                      <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                                        <td className="px-3 py-2.5 text-center font-mono tabular-nums text-slate-500">
+                                          {realIdx}
+                                        </td>
+                                        <td className="px-3 py-2.5 align-middle">
+                                          <span className="font-mono tabular-nums font-medium text-xs bg-slate-100 text-slate-900 border border-slate-200 px-2 py-0.5 rounded-md inline-block">
+                                            {item.shelf_id || '-'}
+                                          </span>
+                                        </td>
+                                        <td className="px-3 py-2.5 align-middle font-medium text-slate-900 break-words">
+                                          {item.sku}
+                                        </td>
+                                        <td className="px-2 py-2 text-center align-middle no-print">
+                                          <button
+                                            type="button"
+                                            onClick={() => handleDeletePrintQueueItem(item.id)}
+                                            className="w-8 h-8 inline-flex items-center justify-center text-slate-400 hover:text-rose-700 hover:bg-rose-50 rounded-md transition-colors cursor-pointer"
+                                            title="Hapus dari antrean cetak"
+                                            aria-label={`Hapus ${item.sku} dari antrean cetak`}
+                                          >
+                                            <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                                          </button>
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+
+                            {/* Tabel Kolom Kanan */}
+                            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                              <table className="w-full text-left text-sm border-collapse">
+                                <thead>
+                                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-600">
+                                    <th className="px-3 py-2.5 w-12 text-center">No</th>
+                                    <th className="px-3 py-2.5 w-1/3">Koordinat rak</th>
+                                    <th className="px-3 py-2.5">SKU</th>
+                                    <th className="px-2 py-2.5 w-12 text-center no-print">Aksi</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 text-xs">
+                                  {rightColumnQueue.map((item, idx) => {
+                                    const realIdx = (safePrintPage - 1) * printPageSize + leftColumnQueue.length + idx + 1;
+                                    return (
+                                      <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                                        <td className="px-3 py-2.5 text-center font-mono tabular-nums text-slate-500">
+                                          {realIdx}
+                                        </td>
+                                        <td className="px-3 py-2.5 align-middle">
+                                          <span className="font-mono tabular-nums font-medium text-xs bg-slate-100 text-slate-900 border border-slate-200 px-2 py-0.5 rounded-md inline-block">
+                                            {item.shelf_id || '-'}
+                                          </span>
+                                        </td>
+                                        <td className="px-3 py-2.5 align-middle font-medium text-slate-900 break-words">
+                                          {item.sku}
+                                        </td>
+                                        <td className="px-2 py-2 text-center align-middle no-print">
+                                          <button
+                                            type="button"
+                                            onClick={() => handleDeletePrintQueueItem(item.id)}
+                                            className="w-8 h-8 inline-flex items-center justify-center text-slate-400 hover:text-rose-700 hover:bg-rose-50 rounded-md transition-colors cursor-pointer"
+                                            title="Hapus dari antrean cetak"
+                                            aria-label={`Hapus ${item.sku} dari antrean cetak`}
+                                          >
+                                            <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                                          </button>
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+
+                          {/* MOBILE VIEW: TABEL 1 KOLOM BERSIH */}
+                          <div className="md:hidden bg-white rounded-xl border border-slate-200 overflow-hidden no-print">
+                            <table className="w-full text-left text-xs">
+                              <thead>
+                                <tr className="bg-slate-50 border-b border-slate-200 font-medium text-slate-600">
+                                  <th className="px-3 py-2.5 w-10 text-center">No</th>
+                                  <th className="px-3 py-2.5 w-24">Rak</th>
+                                  <th className="px-3 py-2.5">SKU</th>
+                                  <th className="px-2 py-2.5 w-11 text-center"><span className="sr-only">Aksi</span></th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100">
+                                {pagedPrintQueue.map((item, idx) => {
+                                  const realIdx = (safePrintPage - 1) * printPageSize + idx + 1;
+                                  return (
+                                    <tr key={item.id} className="hover:bg-slate-50">
+                                      <td className="px-3 py-2.5 text-center font-mono tabular-nums text-slate-500 align-middle">
+                                        {realIdx}
+                                      </td>
+                                      <td className="px-3 py-2.5 align-middle">
+                                        <span className="font-mono tabular-nums font-medium text-xs bg-slate-100 text-slate-900 border border-slate-200 px-2 py-0.5 rounded-md inline-block">
+                                          {item.shelf_id || '-'}
+                                        </span>
+                                      </td>
+                                      <td className="px-3 py-2.5 align-middle font-medium text-slate-900 break-words">
+                                        {item.sku}
+                                      </td>
+                                      <td className="px-1 py-1.5 text-center align-middle">
+                                        <button
+                                          type="button"
+                                          onClick={() => handleDeletePrintQueueItem(item.id)}
+                                          aria-label={`Hapus ${item.sku} dari antrean cetak`}
+                                          className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer"
+                                        >
+                                          <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                                        </button>
+                                      </td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+
+                          {/* PAGINATION TOOLBAR */}
+                          {(totalPrintPages > 1 || printPageSize >= 99999) && (
+                            <div className="bg-white p-3 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs no-print">
+                              <div className="flex flex-wrap items-center gap-2 text-slate-600">
+                                <span>Tampilkan</span>
+                                <select
+                                  aria-label="Jumlah data per halaman"
+                                  value={printPageSize}
+                                  onChange={(e) => {
+                                    setPrintPageSize(Number(e.target.value));
+                                    setPrintPage(1);
+                                  }}
+                                  className="min-h-[44px] border border-slate-200 rounded-lg px-2.5 py-1 text-xs bg-white font-medium text-slate-800"
+                                >
+                                  <option value={50}>50 per hal</option>
+                                  <option value={100}>100 per hal</option>
+                                  <option value={200}>200 per hal</option>
+                                  <option value={99999}>Tampilkan Semua ({filteredPrintQueue.length})</option>
+                                </select>
+                                <span className="text-slate-300 hidden sm:inline">|</span>
+                                <span className="tabular-nums">
+                                  Hal <span className="text-slate-900 font-semibold">{safePrintPage}</span> / <span className="text-slate-900 font-semibold">{totalPrintPages}</span> ({filteredPrintQueue.length} SKU)
+                                </span>
+                              </div>
+
+                              <div className="flex items-center justify-center sm:justify-end gap-2 tabular-nums">
+                                <button
+                                  type="button"
+                                  disabled={safePrintPage <= 1}
+                                  onClick={() => setPrintPage(1)}
+                                  className="min-w-[44px] min-h-[44px] px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
+                                  title="Halaman pertama"
+                                  aria-label="Halaman pertama"
+                                >
+                                  «
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={safePrintPage <= 1}
+                                  onClick={() => setPrintPage(p => Math.max(1, p - 1))}
+                                  className="min-h-[44px] px-3 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
+                                  title="Halaman sebelumnya"
+                                >
+                                  ‹ Prev
+                                </button>
+                                <span className="px-2.5 py-1.5 font-mono font-medium text-slate-800 bg-slate-100 rounded-md tabular-nums">
+                                  {safePrintPage} / {totalPrintPages}
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={safePrintPage >= totalPrintPages}
+                                  onClick={() => setPrintPage(p => Math.min(totalPrintPages, p + 1))}
+                                  className="min-h-[44px] px-3 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
+                                  title="Halaman selanjutnya"
+                                >
+                                  Next ›
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={safePrintPage >= totalPrintPages}
+                                  onClick={() => setPrintPage(totalPrintPages)}
+                                  className="min-w-[44px] min-h-[44px] px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
+                                  title="Halaman terakhir"
+                                  aria-label="Halaman terakhir"
+                                >
+                                  »
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    )}
+
+                    {/* SUB-TAB 2: PILIH DARI DATA TAHAP (PILIH SATU PER SATU DARI TAHAP 1, 2, DST) */}
+                    {printSubTab === 'picker' && (
+                      <div className="space-y-3">
+                        {/* Filter Tahap & Live Search Bar */}
+                        <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            {/* Tahap Selector */}
+                            <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg">
+                              <span className="px-2 py-1 text-xs text-slate-600 whitespace-nowrap">
+                                {pickerStage === activeMappingStage
+                                  ? `Mengikuti tahap aktif (${getStageLabel(activeMappingStage)})`
+                                  : `Tahap aktif admin: ${getStageLabel(activeMappingStage)}`}
+                              </span>
+                              {pickerStage !== activeMappingStage && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    pickerStageManualRef.current = false;
+                                    setPickerStage(activeMappingStage);
+                                    setPickerPage(1);
+                                  }}
+                                  className="min-h-[44px] px-2.5 py-1 rounded-md text-xs font-medium text-blue-700 bg-white border border-blue-200 hover:bg-blue-50 transition-colors cursor-pointer"
+                                >
+                                  Ikuti tahap aktif
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handlePickStage('inventory')}
+                                className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${pickerStage === 'inventory' ? 'bg-white text-slate-900 font-semibold border border-slate-200' : 'text-slate-600 hover:text-slate-900'
+                                  }`}
+                              >
+                                <span>Tahap 1</span>
+                                <span className={`font-mono text-xs tabular-nums ${pickerStage === 'inventory' ? 'text-blue-600' : 'text-slate-500'}`}>
+                                  {inventory.length}
+                                </span>
+                              </button>
+
+                              {inventory2.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handlePickStage('inventory2')}
+                                  className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${pickerStage === 'inventory2' ? 'bg-white text-slate-900 font-semibold border border-slate-200' : 'text-slate-600 hover:text-slate-900'
+                                    }`}
+                                >
+                                  <span>Tahap 2</span>
+                                  <span className={`font-mono text-xs tabular-nums ${pickerStage === 'inventory2' ? 'text-blue-600' : 'text-slate-500'}`}>
+                                    {inventory2.length}
+                                  </span>
+                                </button>
+                              )}
+
+                              {inventory3.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handlePickStage('inventory3')}
+                                  className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${pickerStage === 'inventory3' ? 'bg-white text-slate-900 font-semibold border border-slate-200' : 'text-slate-600 hover:text-slate-900'
+                                    }`}
+                                >
+                                  <span>Tahap 3</span>
+                                  <span className={`font-mono text-xs tabular-nums ${pickerStage === 'inventory3' ? 'text-blue-600' : 'text-slate-500'}`}>
+                                    {inventory3.length}
+                                  </span>
+                                </button>
+                              )}
+
+                              {inventory4.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handlePickStage('inventory4')}
+                                  className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${pickerStage === 'inventory4' ? 'bg-white text-slate-900 font-semibold border border-slate-200' : 'text-slate-600 hover:text-slate-900'
+                                    }`}
+                                >
+                                  <span>Tahap 4</span>
+                                  <span className={`font-mono text-xs tabular-nums ${pickerStage === 'inventory4' ? 'text-blue-600' : 'text-slate-500'}`}>
+                                    {inventory4.length}
+                                  </span>
+                                </button>
+                              )}
+
+                              {inventory5.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handlePickStage('inventory5')}
+                                  className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${pickerStage === 'inventory5' ? 'bg-white text-slate-900 font-semibold border border-slate-200' : 'text-slate-600 hover:text-slate-900'
+                                    }`}
+                                >
+                                  <span>Tahap 5</span>
+                                  <span className={`font-mono text-xs tabular-nums ${pickerStage === 'inventory5' ? 'text-blue-600' : 'text-slate-500'}`}>
+                                    {inventory5.length}
+                                  </span>
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => handlePickStage('all')}
+                                className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${pickerStage === 'all' ? 'bg-white text-slate-900 font-semibold border border-slate-200' : 'text-slate-600 hover:text-slate-900'
+                                  }`}
+                              >
+                                <span>Semua Tahap</span>
+                                <span className={`font-mono text-xs tabular-nums ${pickerStage === 'all' ? 'text-blue-600' : 'text-slate-500'}`}>
+                                  {inventory.length + inventory2.length + inventory3.length + inventory4.length + inventory5.length}
+                                </span>
+                              </button>
+                            </div>
+
+                            {/* Quick Live Search Bar */}
+                            <div className="relative w-full sm:w-72 shrink-0">
+                              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} aria-hidden="true" />
+                              <input
+                                type="text"
+                                aria-label="Cari SKU atau Rak untuk dicetak"
+                                value={pickerSearch}
+                                onChange={(e) => {
+                                  setPickerSearch(e.target.value);
+                                  setPickerPage(1);
+                                }}
+                                placeholder="Cari SKU atau kode rak"
+                                className="w-full min-h-[44px] pl-9 pr-10 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-colors"
+                              />
+                              {pickerSearch && (
+                                <button
+                                  type="button"
+                                  aria-label="Hapus pencarian picker"
+                                  onClick={() => { setPickerSearch(''); setPickerPage(1); }}
+                                  className="min-w-[40px] min-h-[40px] flex items-center justify-center absolute right-1 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 cursor-pointer"
+                                >
+                                  <X className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Selection status and bulk action */}
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={handleSelectAllFilteredPicker}
+                                disabled={filteredPickerItems.length === 0}
+                                className="min-h-[44px] px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-medium rounded-lg text-xs transition-colors disabled:opacity-40 cursor-pointer"
+                              >
+                                {isAllFilteredSelected
+                                  ? `Batal Pilih Semua (${filteredPickerItems.length})`
+                                  : `Pilih Semua Hasil (${filteredPickerItems.length})`}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleSelectAllCurrentPickerPage}
+                                disabled={pagedPickerItems.length === 0}
+                                className="min-h-[44px] px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg text-xs transition-colors disabled:opacity-40 cursor-pointer"
+                              >
+                                {pagedAllSelected ? 'Batal Pilih Halaman Ini' : `Pilih Halaman Ini (${pagedPickerItems.length})`}
+                              </button>
+                              {pickerSelectedIds.size > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={handleClearPickerSelection}
+                                  className="min-h-[44px] px-2.5 py-1.5 text-slate-600 hover:text-rose-700 text-xs font-medium underline cursor-pointer"
+                                >
+                                  Kosongkan Pilihan ({pickerSelectedIds.size})
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600 tabular-nums">
+                              <span>
+                                <span className="text-slate-900 font-semibold">{selectedFilteredCount}</span> dari{' '}
+                                <span className="text-slate-900 font-semibold">{filteredPickerItems.length}</span> hasil filter terpilih
+                              </span>
+                              {totalPickerPages > 1 && (
+                                <span>
+                                  Tersebar di <span className="text-slate-900 font-semibold">{totalPickerPages}</span> halaman
+                                </span>
+                              )}
+                              {pickerSelectedIds.size !== selectedFilteredCount && (
+                                <span>
+                                  Total pilihan: <span className="text-slate-900 font-semibold">{pickerSelectedIds.size}</span> SKU
+                                </span>
+                              )}
+                            </div>
+
+                            {pickerSelectedIds.size > 0 && (
+                              <button
+                                type="button"
+                                onClick={handleAddSelectedFromPicker}
+                                className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                              >
+                                <Plus className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                                <span>Masukkan {pickerSelectedIds.size} SKU Terpilih ke Antrean Cetak</span>
+                              </button>
+                            )}
+                          </div>
+                          {pickerSelectedIds.size > 0 && (
+                            <p className="text-xs text-slate-500">
+                              Pilihan disimpan saat Anda berpindah halaman atau berganti tahap.
+                            </p>
+                          )}
+                        </div>
+
+                        {/* MOBILE VIEW: Daftar Picker (Tanpa Horizontal Overflow) */}
+                        <div className="md:hidden">
+                          {pagedPickerItems.length === 0 ? (
+                            <div className="bg-white rounded-xl border border-dashed border-slate-300 p-8 text-center text-slate-600 text-xs font-medium">
+                              Tidak ada data yang sesuai pencarian "{pickerSearch}"
+                            </div>
+                          ) : (
+                            <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+                              {pagedPickerItems.map((item, idx) => {
+                                const realIdx = (safePickerPage - 1) * pickerPageSize + idx + 1;
+                                const isChecked = pickerSelectedIds.has(item.id);
+                                const isAlreadyInQueue = printQueueSkuSet.has((item.sku || '').toLowerCase().trim());
+
+                                return (
+                                  <div
+                                    key={item.id}
+                                    className={`p-3 transition-colors space-y-2 ${isChecked
+                                      ? 'bg-blue-50/70'
+                                      : isAlreadyInQueue
+                                        ? 'bg-slate-50/80'
+                                        : 'bg-white'
+                                      }`}
+                                  >
+                                    <div className="flex items-start gap-2">
+                                      <label className="min-w-[44px] min-h-[44px] -ml-2 -mt-1.5 flex items-center justify-center shrink-0 cursor-pointer">
+                                        <input
+                                          type="checkbox"
+                                          aria-label={`Pilih ${item.sku}`}
+                                          checked={isChecked}
+                                          onChange={() => handleTogglePickerSelect(item.id)}
+                                          className="w-5 h-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                        />
+                                      </label>
+                                      <div className="flex-1 min-w-0">
+                                        <div className="flex items-center gap-2 flex-wrap mb-1">
+                                          <span className="font-mono text-xs text-slate-400 tabular-nums">#{realIdx}</span>
+                                          <span className="font-mono font-semibold text-xs bg-slate-100 text-slate-900 border border-slate-200 px-2 py-0.5 rounded-md tabular-nums">
+                                            {item.shelf_id}
+                                          </span>
+                                          <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-50 text-slate-600 border border-slate-200">
+                                            {item.stage}
+                                          </span>
+                                        </div>
+                                        <p className="text-sm font-semibold text-slate-900 break-words leading-snug">
+                                          {item.sku}
+                                        </p>
+                                      </div>
+                                    </div>
+                                    <div className="flex justify-end pl-9">
+                                      {isAlreadyInQueue ? (
+                                        <span className="min-h-[36px] inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-lg">
+                                          <CheckCircle2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                                          <span>Sudah di Antrean</span>
+                                        </span>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleAddSingleFromPicker(item)}
+                                          className="w-full min-h-[44px] px-3 py-2 bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 font-medium text-xs rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                                        >
+                                          <Plus className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                                          <span>Pilih Cetak</span>
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* DESKTOP VIEW: Tabel Data Tahap untuk Dipilih */}
+                        <div className="hidden md:block bg-white rounded-xl border border-slate-200 overflow-x-auto">
+                          <table className="w-full text-left text-xs border-collapse">
+                            <thead>
+                              <tr className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-600 text-xs">
+                                <th className="px-3 py-2.5 w-10 text-center">
+                                  <input
+                                    type="checkbox"
+                                    ref={pickerSelectAllRef}
+                                    aria-label={`Pilih semua ${filteredPickerItems.length} hasil pencarian dari seluruh halaman`}
+                                    title={`Pilih semua ${filteredPickerItems.length} hasil pencarian dari seluruh halaman`}
+                                    checked={isAllFilteredSelected}
+                                    onChange={handleSelectAllFilteredPicker}
+                                    className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                  />
+                                </th>
+                                <th className="px-3 py-2.5 w-12 text-center">No</th>
+                                <th className="px-3 py-2.5 w-36 sm:w-44">Koordinat Rak</th>
+                                <th className="px-3 py-2.5">SKU Terisi</th>
+                                <th className="px-3 py-2.5 w-24">Tahap</th>
+                                <th className="px-3 py-2.5 w-36 text-center">Aksi</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {pagedPickerItems.length === 0 ? (
+                                <tr>
+                                  <td colSpan={6} className="px-4 py-10 text-center text-slate-600 font-medium">
+                                    Tidak ada data yang sesuai pencarian "{pickerSearch}"
+                                  </td>
+                                </tr>
+                              ) : (
+                                pagedPickerItems.map((item, idx) => {
+                                  const realIdx = (safePickerPage - 1) * pickerPageSize + idx + 1;
+                                  const isChecked = pickerSelectedIds.has(item.id);
+                                  const isAlreadyInQueue = printQueueSkuSet.has((item.sku || '').toLowerCase().trim());
+
+                                  return (
+                                    <tr
+                                      key={item.id}
+                                      className={`transition-colors ${isChecked
+                                        ? 'bg-blue-50/70'
+                                        : isAlreadyInQueue
+                                          ? 'bg-slate-50/70'
+                                          : 'hover:bg-slate-50/70'
+                                        }`}
+                                    >
+                                      <td className="px-3 py-2.5 text-center">
+                                        <input
+                                          type="checkbox"
+                                          aria-label={`Pilih ${item.sku}`}
+                                          checked={isChecked}
+                                          onChange={() => handleTogglePickerSelect(item.id)}
+                                          className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                        />
+                                      </td>
+                                      <td className="px-3 py-2.5 text-center font-mono text-slate-500 tabular-nums">
+                                        {realIdx}
+                                      </td>
+                                      <td className="px-3 py-2.5 align-middle">
+                                        <span className="font-mono font-semibold text-xs bg-slate-100 text-slate-900 border border-slate-200 px-2 py-0.5 rounded-md inline-block tabular-nums">
+                                          {item.shelf_id}
+                                        </span>
+                                      </td>
+                                      <td className="px-3 py-2.5 align-middle font-medium text-slate-900 break-words">
+                                        {item.sku}
+                                      </td>
+                                      <td className="px-3 py-2.5 align-middle">
+                                        <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-50 text-slate-600 border border-slate-200">
+                                          {item.stage}
+                                        </span>
+                                      </td>
+                                      <td className="px-3 py-2.5 text-center align-middle">
+                                        {isAlreadyInQueue ? (
+                                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
+                                            <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+                                            <span>Di Antrean</span>
+                                          </span>
+                                        ) : (
+                                          <button
+                                            type="button"
+                                            onClick={() => handleAddSingleFromPicker(item)}
+                                            className="min-h-[36px] px-3 py-1 bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 hover:border-blue-300 font-medium text-xs rounded-lg transition-colors flex items-center justify-center gap-1.5 mx-auto cursor-pointer"
+                                            title="Tambahkan SKU ini ke antrean cetak"
+                                          >
+                                            <Plus className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+                                            <span>Pilih Cetak</span>
+                                          </button>
+                                        )}
+                                      </td>
+                                    </tr>
+                                  );
+                                })
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        {/* Pagination for Picker */}
+                        {(filteredPickerItems.length > 25 || pickerPageSize >= 99999) && (
+                          <div className="bg-white p-3 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                            <div className="flex flex-wrap items-center gap-2 text-slate-600">
+                              <span>Tampilkan</span>
+                              <select
+                                aria-label="Jumlah data picker per halaman"
+                                value={pickerPageSize}
+                                onChange={(e) => {
+                                  setPickerPageSize(Number(e.target.value));
+                                  setPickerPage(1);
+                                }}
+                                className="min-h-[44px] border border-slate-200 rounded-lg px-2.5 py-1 text-xs bg-white font-medium text-slate-800"
+                              >
+                                <option value={25}>25 per hal</option>
+                                <option value={50}>50 per hal</option>
+                                <option value={100}>100 per hal</option>
+                                <option value={200}>200 per hal</option>
+                                <option value={99999}>Tampilkan Semua ({filteredPickerItems.length})</option>
+                              </select>
+                              <span className="text-slate-300 hidden sm:inline">|</span>
+                              <span className="tabular-nums">
+                                Hal <span className="text-slate-900 font-semibold">{safePickerPage}</span> / <span className="text-slate-900 font-semibold">{totalPickerPages}</span> ({filteredPickerItems.length} SKU)
+                              </span>
+                            </div>
+
+                            <div className="flex items-center justify-center sm:justify-end gap-2 tabular-nums">
+                              <button
+                                type="button"
+                                disabled={safePickerPage <= 1}
+                                onClick={() => setPickerPage(1)}
+                                aria-label="Halaman pertama"
+                                className="min-w-[44px] min-h-[44px] px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
+                              >
+                                «
+                              </button>
+                              <button
+                                type="button"
+                                disabled={safePickerPage <= 1}
+                                onClick={() => setPickerPage(p => Math.max(1, p - 1))}
+                                className="min-h-[44px] px-3 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
+                              >
+                                ‹ Prev
+                              </button>
+                              <span className="px-2.5 py-1.5 font-mono font-medium text-slate-800 bg-slate-100 rounded-md tabular-nums">
+                                {safePickerPage} / {totalPickerPages}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={safePickerPage >= totalPickerPages}
+                                onClick={() => setPickerPage(p => Math.min(totalPickerPages, p + 1))}
+                                className="min-h-[44px] px-3 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
+                              >
+                                Next ›
+                              </button>
+                              <button
+                                type="button"
+                                disabled={safePickerPage >= totalPickerPages}
+                                onClick={() => setPickerPage(totalPickerPages)}
+                                aria-label="Halaman terakhir"
+                                className="min-w-[44px] min-h-[44px] px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium text-xs transition-colors cursor-pointer"
+                              >
+                                »
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {printSubTab === 'history' && (
+                      printHistory.length === 0 ? (
+                        <div className="bg-white rounded-xl p-10 text-center border border-dashed border-slate-300 space-y-2">
+                          <History className="w-8 h-8 text-slate-400 mx-auto" strokeWidth={1.5} aria-hidden="true" />
+                          <p className="text-slate-900 text-sm font-semibold">Belum Ada Riwayat Cetak</p>
+                          <p className="text-slate-500 text-xs max-w-md mx-auto">
+                            Saat antrean direset, daftar cetak tersimpan otomatis lengkap dengan tanggal dan waktu cetak
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="text-slate-700 tabular-nums">
+                              Tersimpan <span className="font-mono font-semibold text-slate-900">{printHistory.length}</span> sesi riwayat cetak
+                            </span>
+                            <span className="text-xs text-slate-500">
+                              Dapat dipulihkan ke antrean aktif kapan saja
+                            </span>
+                          </div>
+
+                          <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+                            {printHistory.map((session) => (
+                              <div
+                                key={session.id}
+                                className="p-4 hover:bg-slate-50/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                              >
+                                <div className="space-y-1 min-w-0">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <h4 className="font-semibold text-sm text-slate-900">{session.title}</h4>
+                                    <span className="font-mono text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-md tabular-nums">
+                                      {session.total_items} SKU
+                                    </span>
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 tabular-nums">
+                                    <span className="flex items-center gap-1 font-mono">
+                                      <Clock className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.5} aria-hidden="true" />
+                                      {new Date(session.created_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                    </span>
+                                    {session.created_by && (
+                                      <span className="truncate max-w-[200px] font-mono text-slate-500">
+                                        Oleh: {session.created_by}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0 w-full sm:w-auto">
+                                  <button
+                                    type="button"
+                                    onClick={() => setPreviewHistorySession(session)}
+                                    className="min-h-[44px] px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium transition-colors cursor-pointer text-center"
+                                  >
+                                    Lihat Detail
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRestoreHistoryToQueue(session)}
+                                    className="min-h-[44px] px-3 py-2 bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                                    title="Muat ulang seluruh SKU dari sesi ini ke antrean aktif untuk dicetak ulang"
+                                  >
+                                    <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+                                    <span>Print Ulang</span>
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )
                     )}
                   </div>
-                )
-              )}
-            </motion.div>
-          )}
+                ) : dashboardView === 'verifications' ? (
+                  filteredVerifications.length === 0 ? (
+                    <div className="bg-white rounded-xl p-10 text-center border border-slate-200">
+                      <ShieldCheck className="w-8 h-8 text-slate-400 mx-auto mb-3" strokeWidth={1.5} aria-hidden="true" />
+                      <p className="text-slate-600 text-xs font-medium">Tidak ada riwayat verifikasi</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+                        {filteredVerifications.slice(0, 50).map((item) => (
+                          <div key={item.id} className="px-4 py-3 hover:bg-slate-50 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
+                              <span className="font-mono tabular-nums bg-emerald-50 text-emerald-800 font-medium text-xs px-2.5 py-1 rounded-md border border-emerald-200 w-fit sm:w-36 shrink-0">
+                                {item.shelf_id}
+                              </span>
+                              <h3 className="text-sm font-medium text-slate-900 leading-snug break-words min-w-0">
+                                {resolveSku(item.sku)}
+                              </h3>
+                            </div>
+                            <div className="flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-500 shrink-0">
+                              <span className="font-mono tabular-nums">
+                                {item.scanned_at ? new Intl.DateTimeFormat('id-ID', { hour: 'numeric', minute: 'numeric', hour12: false, day: '2-digit', month: 'short' }).format(new Date(item.scanned_at)) : 'Baru saja'}
+                              </span>
+                              <span className="truncate max-w-[150px] font-mono">{item.user_email}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      {filteredVerifications.length > 50 && (
+                        <p className="text-center text-xs text-slate-600 font-medium py-3 bg-white rounded-xl border border-slate-200 tabular-nums">
+                          Menampilkan 50 dari {filteredVerifications.length} hasil
+                        </p>
+                      )}
+                    </div>
+                  )
+                ) : (
+                  (dashboardView === 'inventory' ? filteredInventory :
+                    dashboardView === 'inventory2' ? filteredInventory2 :
+                      dashboardView === 'inventory3' ? filteredInventory3 :
+                        dashboardView === 'inventory4' ? filteredInventory4 : filteredInventory5).length === 0 ? (
+                    <div className="bg-white rounded-xl p-10 text-center border border-slate-200">
+                      <Package className="w-8 h-8 text-slate-400 mx-auto mb-3" strokeWidth={1.5} aria-hidden="true" />
+                      <p className="text-slate-600 text-xs font-medium">Tidak ada data inventaris ditemukan</p>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('mapping')}
+                        className="mt-3 min-h-[44px] px-4 py-2 inline-flex items-center text-blue-700 font-medium text-xs hover:text-blue-800 hover:underline"
+                      >
+                        Mulai pemetaan
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+                        {(dashboardView === 'inventory' ? filteredInventory :
+                          dashboardView === 'inventory2' ? filteredInventory2 :
+                            dashboardView === 'inventory3' ? filteredInventory3 :
+                              dashboardView === 'inventory4' ? filteredInventory4 : filteredInventory5).slice(0, 50).map((item) => (
+                                <div key={item.id} className="px-4 py-3 hover:bg-slate-50 transition-colors flex items-start sm:items-center justify-between gap-3">
+                                  <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
+                                    <span className="font-mono tabular-nums bg-blue-50/70 text-blue-900 font-medium text-xs px-2.5 py-1 rounded-md border border-blue-200/80 w-fit sm:w-36 shrink-0">
+                                      {item.shelfId}
+                                    </span>
+                                    <div className="min-w-0 flex-1 space-y-1">
+                                      <h3 className="text-sm font-medium text-slate-900 leading-snug break-words">
+                                        {resolveSku(item.sku)}
+                                      </h3>
+                                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500">
+                                        <span className="font-mono tabular-nums">Qty {item.qty}</span>
+                                        <span className="font-mono tabular-nums">
+                                          {item.timestamp ? new Intl.DateTimeFormat('id-ID', { hour: 'numeric', minute: 'numeric', hour12: false }).format(new Date(item.timestamp)) : 'Menyinkronkan'}
+                                        </span>
+                                        <span className="truncate max-w-[180px] font-mono">{item.userEmail}</span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const parts = (item.shelfId || '').split('-');
+                                        let idPart = '';
+                                        let rakPart = '';
+                                        let kemasanPart = '';
+                                        if (parts.length >= 3) {
+                                          idPart = parts[0] || '';
+                                          rakPart = parts[1] || '';
+                                          kemasanPart = parts.slice(2).join('-');
+                                        } else if (parts.length === 2) {
+                                          idPart = parts[0] || '';
+                                          rakPart = parts[1] || '';
+                                          kemasanPart = '';
+                                        } else {
+                                          idPart = parts[0] || '';
+                                          rakPart = '';
+                                          kemasanPart = '';
+                                        }
+                                        const realSku = resolveSku(item.sku);
+                                        setMappingForm({
+                                          id: idPart,
+                                          rak: rakPart,
+                                          kemasan: kemasanPart,
+                                          sku: realSku
+                                        });
+                                        setActiveTab('mapping');
+                                        setSkuSearch(realSku);
+                                      }}
+                                      className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-blue-700 rounded-lg hover:bg-slate-100 transition-colors"
+                                      title="Edit Pemetaan"
+                                      aria-label={`Edit pemetaan ${item.shelfId}`}
+                                    >
+                                      <Edit3 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setIsDeleting(item)}
+                                      className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-rose-700 rounded-lg hover:bg-rose-50 transition-colors"
+                                      title="Hapus Data"
+                                      aria-label={`Hapus pemetaan ${item.shelfId}`}
+                                    >
+                                      <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                                    </button>
+                                  </div>
+                                </div>
+                              ))}
+                      </div>
 
-          {activeTab === 'mapping' && (
-            <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="space-y-4 pb-20">
-              <div className="flex items-center justify-between gap-2 px-0.5">
-                <div className="flex items-center gap-2 min-w-0">
-                  <MapPin className="text-blue-600 w-5 h-5 shrink-0" />
-                  <h2 className="text-slate-900 font-bold text-base sm:text-lg tracking-tight truncate">Stasiun Pemetaan</h2>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <span
-                    className={`font-mono text-[10px] sm:text-xs font-bold px-2 py-1 rounded-md border tracking-wide uppercase ${
-                      isAutoMapping
+                      {(dashboardView === 'inventory' ? filteredInventory :
+                        dashboardView === 'inventory2' ? filteredInventory2 :
+                          dashboardView === 'inventory3' ? filteredInventory3 :
+                            dashboardView === 'inventory4' ? filteredInventory4 : filteredInventory5).length > 50 && (
+                          <p className="text-center text-xs text-slate-600 font-medium py-3 bg-white rounded-xl border border-slate-200 tabular-nums">
+                            Menampilkan 50 dari {(dashboardView === 'inventory' ? filteredInventory : dashboardView === 'inventory2' ? filteredInventory2 : dashboardView === 'inventory3' ? filteredInventory3 : dashboardView === 'inventory4' ? filteredInventory4 : filteredInventory5).length} hasil
+                          </p>
+                        )}
+                    </div>
+                  )
+                )}
+              </motion.div>
+            )}
+
+            {activeTab === 'mapping' && (
+              <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="space-y-4 pb-20">
+                <div className="flex items-center justify-between gap-2 px-0.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <MapPin className="text-blue-600 w-5 h-5 shrink-0" />
+                    <h2 className="text-slate-900 font-bold text-base sm:text-lg tracking-tight truncate">Stasiun Pemetaan</h2>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span
+                      className={`font-mono text-[10px] sm:text-xs font-bold px-2 py-1 rounded-md border tracking-wide uppercase ${isAutoMapping
                         ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                         : 'bg-slate-100 text-slate-700 border-slate-200'
-                    }`}
-                    title={isAutoMapping ? 'ID & Rak terisi otomatis, Kemasan & SKU tetap manual' : 'ID & Rak dipilih manual'}
-                  >
-                    {isAutoMapping ? 'Otomatis' : 'Manual'}
-                  </span>
-                  <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-blue-50 text-blue-800 border border-blue-200 tabular-nums">
-                    Target: {getStageLabel(activeMappingStage)}
-                  </span>
+                        }`}
+                      title={isAutoMapping ? 'ID & Rak terisi otomatis, Kemasan & SKU tetap manual' : 'ID & Rak dipilih manual'}
+                    >
+                      {isAutoMapping ? 'Otomatis' : 'Manual'}
+                    </span>
+                    <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-blue-50 text-blue-800 border border-blue-200 tabular-nums">
+                      Target: {getStageLabel(activeMappingStage)}
+                    </span>
+                  </div>
                 </div>
-              </div>
 
-              <div className="flex flex-wrap items-center gap-2 px-0.5">
-                <span
-                  className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-[11px] font-bold ${
-                    realtimeStatus === 'live'
+                <div className="flex flex-wrap items-center gap-2 px-0.5">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-[11px] font-bold ${realtimeStatus === 'live'
                       ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                       : realtimeStatus === 'connecting'
                         ? 'bg-amber-50 text-amber-800 border-amber-200'
                         : 'bg-red-50 text-red-800 border-red-200'
-                  }`}
-                >
-                  <span
-                    className={`w-2 h-2 rounded-full ${
-                      realtimeStatus === 'live' ? 'bg-emerald-600' : realtimeStatus === 'connecting' ? 'bg-amber-500' : 'bg-red-600'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  {realtimeStatus === 'live' ? 'Tersambung real-time' : realtimeStatus === 'connecting' ? 'Menyambung...' : 'Terputus'}
-                </span>
-                {realtimeStatus !== 'live' && (
-                  <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-1 rounded-md">
-                    Sinkronisasi tertunda, target tahap dicek ulang otomatis
+                      }`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full ${realtimeStatus === 'live' ? 'bg-emerald-600' : realtimeStatus === 'connecting' ? 'bg-amber-500' : 'bg-red-600'
+                        }`}
+                      aria-hidden="true"
+                    />
+                    {realtimeStatus === 'live' ? 'Tersambung real-time' : realtimeStatus === 'connecting' ? 'Menyambung...' : 'Terputus'}
                   </span>
-                )}
-              </div>
-              
-              <form onSubmit={handleSaveMapping} className="space-y-4">
-                <div className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-sm space-y-4 relative">
-                  {/* Live preview banner */}
-                  {computedRackCode && (
-                    <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 text-white flex items-center justify-between">
-                      <div className="min-w-0">
-                        <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 block">Kode Rak Siap Simpan</span>
-                        <span className="font-mono text-base sm:text-lg font-bold text-amber-400 tracking-wider truncate block">
-                          {computedRackCode}
-                        </span>
-                      </div>
-                      <span className="text-xs font-semibold px-2 py-1 rounded bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
-                        {mappingForm.kemasan ? '3 Kolom' : '2 Kolom'}
-                      </span>
-                    </div>
+                  {realtimeStatus !== 'live' && (
+                    <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-1 rounded-md">
+                      Sinkronisasi tertunda, target tahap dicek ulang otomatis
+                    </span>
                   )}
+                </div>
 
-                  {/* Rack Coordinates & SKU Fields (Desktop: 4 Kolom Berjejer, Mobile: 2 Kolom ID+Rak + SKU + Kemasan) */}
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                        {isAutoMapping ? 'Tahapan Pemetaan (ID & Rak otomatis • SKU & Kemasan manual)' : 'Tahapan Pemetaan (1. ID, 2. Rak, 3. SKU, 4. Kemasan)'}
-                      </label>
-                      <span className="text-[11px] text-slate-500 font-normal hidden sm:inline">
-                        Klik kolom untuk membuka atau mengganti pilihan
-                      </span>
-                    </div>
-
-                    {isAutoMapping && (
-                      <div className="rounded-2xl border-2 border-emerald-300 bg-emerald-50/70 p-3 sm:p-4 space-y-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <RefreshCw className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-900 truncate">
-                              ID &amp; Rak Otomatis
-                              <span className="ml-1.5 px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200 text-[9px] font-mono align-middle">
-                                {getStageLabel(activeMappingStage)}
-                              </span>
-                            </span>
-                          </div>
-                          <span
-                            title={`Rak terpakai di ${getStageLabel(activeMappingStage)} (tabel ${activeMappingStage})`}
-                            className={`text-[10px] font-mono font-bold px-2 py-1 rounded-md border tabular-nums shrink-0 ${
-                              autoSlot.isFull
-                                ? 'bg-rose-50 text-rose-700 border-rose-200'
-                                : 'bg-white text-emerald-800 border-emerald-200'
-                            }`}
-                          >
-                            {autoSlot.usedCount}/{autoSlot.max} terpakai
+                <form onSubmit={handleSaveMapping} className="space-y-4">
+                  <div className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-sm space-y-4 relative">
+                    {/* Live preview banner */}
+                    {computedRackCode && (
+                      <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 text-white flex items-center justify-between">
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 block">Kode Rak Siap Simpan</span>
+                          <span className="font-mono text-base sm:text-lg font-bold text-amber-400 tracking-wider truncate block">
+                            {computedRackCode}
                           </span>
                         </div>
-
-                        <div className="flex flex-col sm:flex-row gap-2">
-                          <div className="flex-1 min-w-0 rounded-xl bg-slate-900 px-3 py-2.5 text-white">
-                            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 block">Slot berikutnya</span>
-                            <span
-                              className={`font-mono text-xl sm:text-2xl font-black tracking-wider block truncate ${
-                                autoSlot.isFull || autoSlot.nextIsUsed ? 'text-rose-400' : 'text-amber-400'
-                              }`}
-                            >
-                              {autoSlot.isFull ? 'RAK PENUH' : (autoSlot.nextCode || '—')}
-                            </span>
-                            {!autoSlot.isFull && (
-                              <span
-                                className={`text-[10px] font-semibold block truncate ${
-                                  autoSlot.nextIsUsed ? 'text-rose-300' : 'text-emerald-400'
-                                }`}
-                                title={autoSlot.nextIsUsed ? (autoSlot.nextSku || 'Rak sudah terpakai') : 'Slot kosong, siap dipakai'}
-                              >
-                                {autoSlot.nextIsUsed
-                                  ? `Sudah terpakai${autoSlot.nextSku ? `: ${autoSlot.nextSku}` : ''}`
-                                  : 'Kosong • siap dipakai'}
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex sm:flex-col gap-2 shrink-0">
-                            <button
-                              type="button"
-                              disabled={autoSlot.backTo === null}
-                              onClick={() => { if (autoSlot.backTo !== null) applyAutoStart(autoSlot.backTo); }}
-                              className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-white border-2 border-emerald-200 text-emerald-900 font-bold text-xs hover:bg-emerald-100 active:scale-[0.97] transition-all flex items-center justify-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
-                            >
-                              <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                              Mundur
-                            </button>
-                            <button
-                              type="button"
-                              disabled={autoSlot.isFull || autoSlot.skipTo === null}
-                              onClick={() => { if (autoSlot.skipTo !== null) applyAutoStart(autoSlot.skipTo); }}
-                              className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-700 active:scale-[0.97] transition-all flex items-center justify-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
-                            >
-                              Lewati
-                              <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-                            </button>
-                          </div>
-                        </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                          <div className="col-span-2 sm:col-span-1 space-y-1">
-                            <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-900 block">Prefix (ID)</span>
-                            <div className="relative">
-                              <input
-                                ref={autoPrefixInputRef}
-                                type="text"
-                                value={autoPrefix}
-                                placeholder={`Default: ${autoSlot.prefix}`}
-                                onChange={(e) => { setAutoPrefix(e.target.value.toUpperCase()); applyAutoStart(null); }}
-                                aria-label="Prefix ID rak otomatis"
-                                className={`w-full min-h-[44px] pl-3 ${autoPrefix ? 'pr-10' : 'pr-3'} rounded-xl border-2 border-emerald-200 bg-white font-mono font-bold text-sm text-slate-900 outline-none focus:border-emerald-500`}
-                              />
-                              {autoPrefix && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setAutoPrefix('');
-                                    applyAutoStart(null);
-                                    autoPrefixInputRef.current?.focus();
-                                  }}
-                                  aria-label="Hapus prefix"
-                                  title="Hapus prefix"
-                                  className="absolute right-0.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center group"
-                                >
-                                  <span className="w-6 h-6 rounded-full bg-emerald-200 group-hover:bg-rose-100 group-hover:text-rose-700 text-emerald-900 flex items-center justify-center transition-colors">
-                                    <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-                                  </span>
-                                </button>
-                              )}
-                            </div>
-                            {!autoPrefix && (
-                              <span className="text-[10px] font-semibold text-emerald-700 leading-tight block">
-                                Kosong = pakai default {autoSlot.prefix}
-                              </span>
-                            )}
-                          </div>
-                          <div className="space-y-1">
-                            <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-900 block">Mulai dari</span>
-                            <div className="relative">
-                              {/* Nilai ditampilkan apa adanya: boleh dikosongkan staf, tidak dipaksa jadi 1 */}
-                              <input
-                                ref={autoStartInputRef}
-                                type="text"
-                                inputMode="numeric"
-                                value={autoStartInput}
-                                placeholder={`Mulai dari (${autoSlot.startFrom})`}
-                                onChange={(e) => setAutoStartInput(e.target.value.replace(/[^\d]/g, '').slice(0, 5))}
-                                onBlur={() => {
-                                  if (autoStartInput.trim() === '') return;
-                                  setAutoStartInput(String(autoSlot.startFrom));
-                                }}
-                                aria-label="Nomor rak mulai"
-                                className={`w-full min-h-[44px] pl-3 ${autoStartInput ? 'pr-10' : 'pr-3'} rounded-xl border-2 border-emerald-200 bg-white font-mono font-bold text-sm text-slate-900 outline-none focus:border-emerald-500 tabular-nums`}
-                              />
-                              {autoStartInput !== '' && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    applyAutoStart(null);
-                                    autoStartInputRef.current?.focus();
-                                  }}
-                                  aria-label="Hapus nomor mulai"
-                                  title="Hapus nomor mulai"
-                                  className="absolute right-0.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center group"
-                                >
-                                  <span className="w-6 h-6 rounded-full bg-emerald-200 group-hover:bg-rose-100 group-hover:text-rose-700 text-emerald-900 flex items-center justify-center transition-colors">
-                                    <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-                                  </span>
-                                </button>
-                              )}
-                            </div>
-                            {autoStartInput === '' ? (
-                              <span className="text-[10px] font-semibold text-emerald-700 leading-tight block">
-                                Kosong = otomatis lewati rak terpakai (mulai {autoSlot.startFrom})
-                              </span>
-                            ) : (
-                              <span
-                                className={`text-[10px] font-semibold leading-tight block ${
-                                  autoSlot.nextIsUsed ? 'text-rose-600' : 'text-emerald-700'
-                                }`}
-                              >
-                                {autoSlot.nextIsUsed
-                                  ? `Nomor ${autoSlot.nextNumber} sudah terpakai`
-                                  : `Dipakai apa adanya: ${autoSlot.nextCode || '-'}`}
-                              </span>
-                            )}
-                          </div>
-                          <div className="space-y-1">
-                            <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-900 block">Maks rak</span>
-                            <div className="relative">
-                              {/* Boleh dikosongkan: kosong = pakai batas default admin (3000), bukan dipaksa jadi 1 */}
-                              <input
-                                ref={autoMaxInputRef}
-                                type="text"
-                                inputMode="numeric"
-                                value={autoMaxInput}
-                                placeholder={`Otomatis (${autoMappingConfig.max})`}
-                                onChange={(e) => setAutoMaxInput(e.target.value.replace(/[^\d]/g, '').slice(0, 5))}
-                                onBlur={() => {
-                                  if (autoMaxInput.trim() === '') return;
-                                  setAutoMaxInput(String(autoSlot.max));
-                                }}
-                                aria-label="Batas maksimal rak per prefix"
-                                className={`w-full min-h-[44px] pl-3 ${autoMaxInput ? 'pr-10' : 'pr-3'} rounded-xl border-2 border-emerald-200 bg-white font-mono font-bold text-sm text-slate-900 outline-none focus:border-emerald-500 tabular-nums`}
-                              />
-                              {autoMaxInput !== '' && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    applyAutoMax(null);
-                                    autoMaxInputRef.current?.focus();
-                                  }}
-                                  aria-label="Hapus maks rak"
-                                  title="Hapus maks rak"
-                                  className="absolute right-0.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center group"
-                                >
-                                  <span className="w-6 h-6 rounded-full bg-emerald-200 group-hover:bg-rose-100 group-hover:text-rose-700 text-emerald-900 flex items-center justify-center transition-colors">
-                                    <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-                                  </span>
-                                </button>
-                              )}
-                            </div>
-                            {autoMaxInput === '' && (
-                              <span className="text-[10px] font-semibold text-emerald-700 leading-tight block">
-                                Kosong = pakai default {autoMappingConfig.max}
-                              </span>
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setAutoPrefix(autoMappingConfig.prefix);
-                              applyAutoMax(autoMappingConfig.max);
-                              applyAutoStart(null);
-                            }}
-                            className="col-span-2 sm:col-span-1 min-h-[44px] px-3 rounded-xl bg-white border-2 border-emerald-200 text-emerald-900 font-bold text-[11px] hover:bg-emerald-100 active:scale-[0.97] transition-all flex items-center justify-center gap-1"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                            Reset
-                          </button>
-                        <div className="col-span-2 sm:col-span-4 flex flex-wrap items-center gap-1.5">
-                          <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-900">Maks cepat:</span>
-                          {[500, 1000, 3000].map((limit) => (
-                            <button
-                              key={limit}
-                              type="button"
-                              onClick={() => applyAutoMax(limit)}
-                              aria-pressed={autoMaxInput !== '' && autoSlot.max === limit}
-                              className={`min-h-[36px] px-3 rounded-lg border-2 font-mono font-bold text-xs tabular-nums transition-all active:scale-[0.97] ${
-                                autoMaxInput !== '' && autoSlot.max === limit
-                                  ? 'bg-emerald-600 text-white border-emerald-600'
-                                  : 'bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-100'
-                              }`}
-                            >
-                              {limit}
-                            </button>
-                          ))}
-                        </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-900">Pindah prefix:</span>
-                          {autoMappingConfig.prefixes.map((p) => (
-                            <button
-                              key={p}
-                              type="button"
-                              onClick={() => { setAutoPrefix(p.toUpperCase()); applyAutoStart(null); }}
-                              className={`min-h-[36px] px-3 rounded-lg border-2 font-mono font-bold text-xs transition-all active:scale-[0.97] ${
-                                autoSlot.prefix === p.toUpperCase()
-                                  ? 'bg-emerald-600 text-white border-emerald-600'
-                                  : 'bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-100'
-                              }`}
-                            >
-                              {p}
-                            </button>
-                          ))}
-                        </div>
-
-                        {autoSlot.nextIsUsed && !autoSlot.isFull && (
-                          <p className="text-[11px] font-semibold text-rose-700 leading-snug rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-2">
-                            Nomor {autoSlot.nextNumber} di prefix {autoSlot.prefix} sudah dipakai
-                            {autoSlot.nextSku ? ` oleh SKU ${autoSlot.nextSku}` : ''}. Tekan{' '}
-                            <span className="font-bold">Lewati</span> untuk pindah ke{' '}
-                            {autoSlot.skipTo !== null
-                              ? `${autoSlot.prefix}-${formatAutoRackNumber(autoSlot.skipTo, autoSlot.pad)}`
-                              : 'slot kosong berikutnya'}
-                            , atau ketik nomor lain di kolom Mulai dari.
-                          </p>
-                        )}
-
-                        <p className="text-[11px] text-emerald-900/80 leading-snug">
-                          {autoSlot.isFull
-                            ? `Semua ${autoSlot.max} slot ${autoSlot.prefix} sudah terpakai. Ganti prefix ke ${suggestedNextPrefix} untuk melanjutkan penomoran.`
-                            : `Bergulir otomatis ${autoSlot.prefix}-${formatAutoRackNumber(autoSlot.startFrom, autoSlot.pad)} sampai ${autoSlot.prefix}-${formatAutoRackNumber(autoSlot.max, autoSlot.pad)}. Setelah ${autoSlot.prefix}-${formatAutoRackNumber(autoSlot.max, autoSlot.pad)} tidak ada lanjutan, jadi pilih prefix lain.`}
-                        </p>
-                        <p className="text-[10px] text-emerald-900/70 leading-snug">
-                          Kolom <span className="font-bold">Mulai dari</span> dan <span className="font-bold">Maks rak</span> boleh
-                          dikosongkan (klik ✕): kosong = otomatis pakai pengaturan admin ({autoMappingConfig.start} – {autoMappingConfig.max}).
-                          {autoSlot.startFrom > autoMappingConfig.max && (
-                            <> Mulai dari <span className="font-bold">{autoSlot.startFrom}</span> melewati batas admin, jadi batasnya ikut naik sampai <span className="font-bold">{autoSlot.max}</span>.</>
-                          )}
-                          {' '}Rak terpakai dihitung dari <span className="font-bold">tabel {getStageLabel(activeMappingStage)} ({activeMappingStage})</span> saja,
-                          jadi data tahap lain tidak ikut tercampur.
-                        </p>
+                        <span className="text-xs font-semibold px-2 py-1 rounded bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
+                          {mappingForm.kemasan ? '3 Kolom' : '2 Kolom'}
+                        </span>
                       </div>
                     )}
 
-                    <div className={`grid gap-2.5 sm:gap-3.5 items-end grid-cols-2 ${isAutoMapping ? 'md:grid-cols-2' : 'md:grid-cols-4'}`}>
-                      {/* Kolom 1: Kolom ID (mode otomatis: tersembunyi, ID terisi sendiri) */}
-                      <div className={`${isAutoMapping ? 'hidden' : ''} space-y-1.5`}>
-                        <div className="h-5 flex items-center justify-between text-xs px-0.5">
-                          <span className="text-[11px] sm:text-xs font-bold text-slate-600 uppercase tracking-wide truncate">1. ID</span>
-                          <span className="text-[10px] font-bold text-rose-600 shrink-0">Wajib</span>
-                        </div>
-                        <div className="relative">
-                          <button 
-                            type="button"
-                            onClick={() => setSelectionMode('id')}
-                            className={`w-full h-14 sm:h-16 min-h-[56px] sm:min-h-[64px] px-2 sm:px-3 border-2 rounded-2xl text-center font-mono font-black text-base sm:text-lg outline-none transition-all flex items-center justify-center relative active:scale-[0.98] ${
-                              selectionMode === 'id'
-                                ? 'ring-2 ring-blue-600 border-blue-600 bg-blue-50 text-blue-900 shadow-sm'
-                                : mappingForm.id 
-                                  ? 'bg-blue-50/80 border-blue-300 text-blue-900 pr-8' 
-                                  : 'bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100 hover:border-slate-300'
-                            }`}
-                          >
-                            <span className="truncate">{mappingForm.id || 'Pilih ID'}</span>
-                          </button>
-                          {mappingForm.id && (
-                            <button 
-                              type="button" 
-                              onClick={(e) => { e.stopPropagation(); setMappingForm(p => ({ ...p, id: '' })); }}
-                              aria-label="Hapus ID terpilih"
-                              className="absolute right-0.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center group"
-                              title="Hapus ID"
-                            >
-                              <span className="w-6 h-6 rounded-full bg-blue-200 group-hover:bg-rose-100 group-hover:text-rose-700 text-blue-900 flex items-center justify-center transition-colors">
-                                <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-                              </span>
-                            </button>
-                          )}
-                        </div>
+                    {/* Rack Coordinates & SKU Fields (Desktop: 4 Kolom Berjejer, Mobile: 2 Kolom ID+Rak + SKU + Kemasan) */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                          {isAutoMapping ? 'Tahapan Pemetaan (ID & Rak otomatis • SKU & Kemasan manual)' : 'Tahapan Pemetaan (1. ID, 2. Rak, 3. SKU, 4. Kemasan)'}
+                        </label>
+                        <span className="text-[11px] text-slate-500 font-normal hidden sm:inline">
+                          Klik kolom untuk membuka atau mengganti pilihan
+                        </span>
                       </div>
 
-                      {/* Kolom 2: Kolom Rak (mode otomatis: tersembunyi, Rak terisi sendiri) */}
-                      <div className={`${isAutoMapping ? 'hidden' : ''} space-y-1.5`}>
-                        <div className="h-5 flex items-center justify-between text-xs px-0.5">
-                          <span className="text-[11px] sm:text-xs font-bold text-slate-600 uppercase tracking-wide truncate">2. Rak</span>
-                          <span className="text-[10px] font-bold text-rose-600 shrink-0">Wajib</span>
-                        </div>
-                        <div className="relative">
-                          <button 
-                            type="button"
-                            onClick={() => setSelectionMode('rak')}
-                            className={`w-full h-14 sm:h-16 min-h-[56px] sm:min-h-[64px] px-2 sm:px-3 border-2 rounded-2xl text-center font-mono font-black text-base sm:text-lg outline-none transition-all flex items-center justify-center relative active:scale-[0.98] ${
-                              selectionMode === 'rak'
-                                ? 'ring-2 ring-blue-600 border-blue-600 bg-blue-50 text-blue-900 shadow-sm'
-                                : mappingForm.rak 
-                                  ? 'bg-blue-50/80 border-blue-300 text-blue-900 pr-9' 
-                                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100 hover:border-slate-300'
-                            }`}
-                          >
-                            <span className="truncate">{mappingForm.rak || 'Pilih Rak'}</span>
-                          </button>
-                          {mappingForm.rak && (
-                            <button 
-                              type="button" 
-                              onClick={(e) => { e.stopPropagation(); setMappingForm(p => ({ ...p, rak: '' })); }}
-                              aria-label="Hapus Rak terpilih"
-                              className="absolute right-0.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center group"
-                              title="Hapus Rak"
-                            >
-                              <span className="w-6 h-6 rounded-full bg-blue-200 group-hover:bg-rose-100 group-hover:text-rose-700 text-blue-900 flex items-center justify-center transition-colors">
-                                <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-                              </span>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Kolom 3: Identifikasi SKU */}
-                      <div className="space-y-1.5 col-span-2 md:col-span-1">
-                        <div className="h-5 flex items-center justify-between text-xs px-0.5">
-                          <span className="text-[11px] sm:text-xs font-bold text-slate-600 uppercase tracking-wide truncate">3. SKU</span>
-                          <span className="text-[10px] font-bold text-rose-600 shrink-0">Wajib</span>
-                        </div>
-                        <div className="relative">
-                          <button 
-                            type="button"
-                            onClick={() => setSelectionMode('sku')}
-                            className={`w-full h-14 sm:h-16 min-h-[56px] sm:min-h-[64px] px-3 sm:px-4 border-2 rounded-2xl text-left outline-none transition-all flex items-center justify-between relative active:scale-[0.98] ${
-                              selectionMode === 'sku'
-                                ? 'ring-2 ring-emerald-600 border-emerald-600 bg-emerald-50 text-emerald-950 shadow-sm'
-                                : mappingForm.sku 
-                                  ? 'bg-emerald-50/80 border-emerald-300 text-emerald-900 pr-12' 
-                                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100 hover:border-slate-300'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0 pr-1">
-                              <Package className={`w-5 h-5 shrink-0 ${mappingForm.sku ? 'text-emerald-700' : 'text-slate-500'}`} aria-hidden="true" />
-                              <span className={`truncate text-xs sm:text-sm ${mappingForm.sku ? 'font-bold text-slate-900' : 'font-medium text-slate-600'}`}>
-                                {mappingForm.sku || 'Pilih SKU'}
+                      {isAutoMapping && (
+                        <div className="rounded-2xl border-2 border-emerald-300 bg-emerald-50/70 p-3 sm:p-4 space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <RefreshCw className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-900 truncate">
+                                ID &amp; Rak Otomatis
+                                <span className="ml-1.5 px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200 text-[9px] font-mono align-middle">
+                                  {getStageLabel(activeMappingStage)}
+                                </span>
                               </span>
                             </div>
-                            <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
-                          </button>
-                          {mappingForm.sku && (
-                            <button 
-                              type="button" 
-                              onClick={(e) => { e.stopPropagation(); setMappingForm(p => ({ ...p, sku: '' })); setSkuSearch(''); }}
-                              aria-label="Hapus SKU terpilih"
-                              className="absolute right-7 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full flex items-center justify-center group"
-                              title="Hapus SKU"
+                            <span
+                              title={`Rak terpakai di ${getStageLabel(activeMappingStage)} (tabel ${activeMappingStage})`}
+                              className={`text-[10px] font-mono font-bold px-2 py-1 rounded-md border tabular-nums shrink-0 ${autoSlot.isFull
+                                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                : 'bg-white text-emerald-800 border-emerald-200'
+                                }`}
                             >
-                              <span className="w-6 h-6 rounded-full bg-emerald-200 group-hover:bg-rose-100 group-hover:text-rose-700 text-emerald-900 flex items-center justify-center transition-colors">
-                                <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-                              </span>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Kolom 4: Kolom Kemasan */}
-                      <div className="space-y-1.5 col-span-2 md:col-span-1">
-                        <div className="h-5 flex items-center justify-between text-xs px-0.5">
-                          <span className="text-[11px] sm:text-xs font-bold text-slate-600 uppercase tracking-wide truncate">4. Kemasan</span>
-                          <span className="text-[10px] font-bold text-rose-600 shrink-0 ml-1">Wajib</span>
-                        </div>
-                        <div className="relative">
-                          <button 
-                            type="button"
-                            onClick={() => setSelectionMode('kemasan')}
-                            className={`w-full h-14 sm:h-16 min-h-[56px] sm:min-h-[64px] px-2 sm:px-3 border-2 rounded-2xl text-center font-mono font-bold text-xs sm:text-sm outline-none transition-all flex items-center justify-center relative active:scale-[0.98] ${
-                              selectionMode === 'kemasan'
-                                ? 'ring-2 ring-amber-600 border-amber-600 bg-amber-50 text-amber-950 shadow-sm'
-                                : mappingForm.kemasan 
-                                  ? 'bg-amber-50/80 border-amber-400 text-amber-950 pr-9' 
-                                  : mappingForm.id && mappingForm.rak && mappingForm.sku
-                                    ? 'ring-2 ring-amber-500/40 bg-amber-50 border-amber-500 text-amber-950 hover:bg-amber-100/70'
-                                    : 'bg-amber-50/50 border-amber-300 text-amber-900 hover:bg-amber-50 hover:border-amber-400'
-                            }`}
-                          >
-                            <span className="truncate max-w-full leading-tight text-xs font-bold">{mappingForm.kemasan || 'Pilih Tipe'}</span>
-                          </button>
-                          {mappingForm.kemasan && (
-                            <button 
-                              type="button" 
-                              onClick={(e) => { e.stopPropagation(); setMappingForm(p => ({ ...p, kemasan: '' })); }}
-                              aria-label="Kosongkan Kemasan terpilih"
-                              className="absolute right-0.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center group"
-                              title="Kosongkan Kemasan"
-                            >
-                              <span className="w-6 h-6 rounded-full bg-amber-200 group-hover:bg-rose-100 group-hover:text-rose-700 text-amber-900 flex items-center justify-center transition-colors">
-                                <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-                              </span>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Selection Panel (Desktop: Inline di bawah form, Mobile: Full-screen overlay) */}
-                  <AnimatePresence>
-                    {selectionMode && (
-                      <div className="fixed inset-0 z-[200] md:relative md:inset-auto md:z-auto md:mt-3 bg-white md:rounded-xl border md:border-slate-200 flex flex-col overflow-hidden shadow-xl md:shadow-xs md:min-h-[460px] md:max-h-[600px]">
-                        {/* Header Overlays: Khusus Mobile (Dropdown Vertikal Judul & Tutup) */}
-                        <div className="flex md:hidden p-3.5 border-b border-slate-200 items-center justify-between bg-white sticky top-0 z-20">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shrink-0">
-                              {selectionMode === 'sku' ? <Package className="w-4 h-4" /> : <MapPin className="w-4 h-4" />}
-                            </div>
-                            <div className="min-w-0">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Pilihan Dropdown</span>
-                              <h3 className="text-sm font-bold text-slate-900 truncate">
-                                {selectionMode === 'id' && '1. Pilih Kolom ID'}
-                                {selectionMode === 'rak' && '2. Pilih Kolom Rak'}
-                                {selectionMode === 'sku' && '3. Pilih Identifikasi SKU'}
-                                {selectionMode === 'kemasan' && '4. Pilih Kemasan / Tipe'}
-                              </h3>
-                            </div>
-                          </div>
-                          <button 
-                            type="button" 
-                            onClick={() => setSelectionMode(null)}
-                            className="min-h-[40px] px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-bold text-xs rounded-xl flex items-center gap-1.5 transition-colors"
-                          >
-                            <X className="w-4 h-4" />
-                            <span>Tutup</span>
-                          </button>
-                        </div>
-
-                        {/* Header Overlays: Khusus Desktop (Step Switcher Pills & Tutup) */}
-                        <div className="hidden md:flex p-3.5 sm:p-4 border-b border-slate-200 flex-wrap items-center justify-between bg-white sticky top-0 z-10 gap-2">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                              Pilih:
+                              {autoSlot.usedCount}/{autoSlot.max} terpakai
                             </span>
-                            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
+                          </div>
+
+                          <div className="flex flex-col sm:flex-row gap-2">
+                            <div className="flex-1 min-w-0 rounded-xl bg-slate-900 px-3 py-2.5 text-white">
+                              <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 block">Slot berikutnya</span>
+                              <span
+                                className={`font-mono text-xl sm:text-2xl font-black tracking-wider block truncate ${autoSlot.isFull || autoSlot.nextIsUsed ? 'text-rose-400' : 'text-amber-400'
+                                  }`}
+                              >
+                                {autoSlot.isFull ? 'RAK PENUH' : (autoSlot.nextCode || '—')}
+                              </span>
+                              {!autoSlot.isFull && (
+                                <span
+                                  className={`text-[10px] font-semibold block truncate ${autoSlot.nextIsUsed ? 'text-rose-300' : 'text-emerald-400'
+                                    }`}
+                                  title={autoSlot.nextIsUsed ? (autoSlot.nextSku || 'Rak sudah terpakai') : 'Slot kosong, siap dipakai'}
+                                >
+                                  {autoSlot.nextIsUsed
+                                    ? `Sudah terpakai${autoSlot.nextSku ? `: ${autoSlot.nextSku}` : ''}`
+                                    : 'Kosong • siap dipakai'}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex sm:flex-col gap-2 shrink-0">
                               <button
                                 type="button"
-                                onClick={() => setSelectionMode('id')}
-                                className={`px-2.5 py-1 text-xs font-bold rounded-md transition-colors ${
-                                  selectionMode === 'id' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                                }`}
+                                disabled={autoSlot.backTo === null}
+                                onClick={() => { if (autoSlot.backTo !== null) applyAutoStart(autoSlot.backTo); }}
+                                className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-white border-2 border-emerald-200 text-emerald-900 font-bold text-xs hover:bg-emerald-100 active:scale-[0.97] transition-all flex items-center justify-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
                               >
-                                1. ID
+                                <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                                Mundur
                               </button>
                               <button
                                 type="button"
-                                onClick={() => setSelectionMode('rak')}
-                                className={`px-2.5 py-1 text-xs font-bold rounded-md transition-colors ${
-                                  selectionMode === 'rak' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                                }`}
+                                disabled={autoSlot.isFull || autoSlot.skipTo === null}
+                                onClick={() => { if (autoSlot.skipTo !== null) applyAutoStart(autoSlot.skipTo); }}
+                                className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-700 active:scale-[0.97] transition-all flex items-center justify-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
                               >
-                                2. Rak
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setSelectionMode('sku')}
-                                className={`px-2.5 py-1 text-xs font-bold rounded-md transition-colors ${
-                                  selectionMode === 'sku' ? 'bg-white text-emerald-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                                }`}
-                              >
-                                3. SKU
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setSelectionMode('kemasan')}
-                                className={`px-2.5 py-1 text-xs font-bold rounded-md transition-colors ${
-                                  selectionMode === 'kemasan' ? 'bg-white text-amber-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                                }`}
-                              >
-                                4. Kemasan
+                                Lewati
+                                <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                               </button>
                             </div>
                           </div>
-
-                          <button 
-                            type="button" 
-                            onClick={() => setSelectionMode(null)}
-                            className="min-h-[38px] px-2.5 py-1 text-xs font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg flex items-center gap-1 transition-colors"
-                            aria-label="Tutup panel pilihan"
-                          >
-                            <X className="w-4 h-4" />
-                            <span className="hidden sm:inline">Tutup</span>
-                          </button>
-                        </div>
-
-                        {/* Search Bar - Keyboard TIDAK otomatis aktif (tanpa autoFocus) */}
-                        <div className="p-3 bg-slate-50 border-b border-slate-200">
-                          <div className="relative">
-                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-                            <input 
-                              type="text" 
-                              value={selectionMode === 'id' ? idSearch :
-                                     selectionMode === 'rak' ? rakSearch : 
-                                     selectionMode === 'kemasan' ? kemasanSearch : skuSearch}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault();
-                                  if (selectionMode === 'sku') {
-                                    if (filteredSkus.length > 0) {
-                                      const topItem = filteredSkus[0];
-                                      const chosenSku = topItem.description?.trim() || topItem.skuCode;
-                                      handleSelectSku(chosenSku);
-                                    } else if (skuSearch.trim()) {
-                                      const resolved = resolveSku(skuSearch.trim());
-                                      handleSelectSku(resolved);
-                                    }
-                                  } else if (selectionMode === 'id' && idSearch.trim()) {
-                                    handleSelectId(idSearch.trim().toUpperCase());
-                                  } else if (selectionMode === 'rak' && rakSearch.trim()) {
-                                    handleSelectRak(rakSearch.trim());
-                                  } else if (selectionMode === 'kemasan' && kemasanSearch.trim()) {
-                                    handleSelectKemasan(kemasanSearch.trim().toUpperCase());
-                                  }
-                                }
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <div className="col-span-2 sm:col-span-1 space-y-1">
+                              <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-900 block">Prefix (ID)</span>
+                              <div className="relative">
+                                <input
+                                  ref={autoPrefixInputRef}
+                                  type="text"
+                                  value={autoPrefix}
+                                  placeholder={`Default: ${autoSlot.prefix}`}
+                                  onChange={(e) => { setAutoPrefix(e.target.value.toUpperCase()); applyAutoStart(null); }}
+                                  aria-label="Prefix ID rak otomatis"
+                                  className={`w-full min-h-[44px] pl-3 ${autoPrefix ? 'pr-10' : 'pr-3'} rounded-xl border-2 border-emerald-200 bg-white font-mono font-bold text-sm text-slate-900 outline-none focus:border-emerald-500`}
+                                />
+                                {autoPrefix && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setAutoPrefix('');
+                                      applyAutoStart(null);
+                                      autoPrefixInputRef.current?.focus();
+                                    }}
+                                    aria-label="Hapus prefix"
+                                    title="Hapus prefix"
+                                    className="absolute right-0.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center group"
+                                  >
+                                    <span className="w-6 h-6 rounded-full bg-emerald-200 group-hover:bg-rose-100 group-hover:text-rose-700 text-emerald-900 flex items-center justify-center transition-colors">
+                                      <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                                    </span>
+                                  </button>
+                                )}
+                              </div>
+                              {!autoPrefix && (
+                                <span className="text-[10px] font-semibold text-emerald-700 leading-tight block">
+                                  Kosong = pakai default {autoSlot.prefix}
+                                </span>
+                              )}
+                            </div>
+                            <div className="space-y-1">
+                              <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-900 block">Mulai dari</span>
+                              <div className="relative">
+                                {/* Nilai ditampilkan apa adanya: boleh dikosongkan staf, tidak dipaksa jadi 1 */}
+                                <input
+                                  ref={autoStartInputRef}
+                                  type="text"
+                                  inputMode="numeric"
+                                  value={autoStartInput}
+                                  placeholder={`Mulai dari (${autoSlot.startFrom})`}
+                                  onChange={(e) => setAutoStartInput(e.target.value.replace(/[^\d]/g, '').slice(0, 5))}
+                                  onBlur={() => {
+                                    if (autoStartInput.trim() === '') return;
+                                    setAutoStartInput(String(autoSlot.startFrom));
+                                  }}
+                                  aria-label="Nomor rak mulai"
+                                  className={`w-full min-h-[44px] pl-3 ${autoStartInput ? 'pr-10' : 'pr-3'} rounded-xl border-2 border-emerald-200 bg-white font-mono font-bold text-sm text-slate-900 outline-none focus:border-emerald-500 tabular-nums`}
+                                />
+                                {autoStartInput !== '' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      applyAutoStart(null);
+                                      autoStartInputRef.current?.focus();
+                                    }}
+                                    aria-label="Hapus nomor mulai"
+                                    title="Hapus nomor mulai"
+                                    className="absolute right-0.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center group"
+                                  >
+                                    <span className="w-6 h-6 rounded-full bg-emerald-200 group-hover:bg-rose-100 group-hover:text-rose-700 text-emerald-900 flex items-center justify-center transition-colors">
+                                      <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                                    </span>
+                                  </button>
+                                )}
+                              </div>
+                              {autoStartInput === '' ? (
+                                <span className="text-[10px] font-semibold text-emerald-700 leading-tight block">
+                                  Kosong = otomatis lewati rak terpakai (mulai {autoSlot.startFrom})
+                                </span>
+                              ) : (
+                                <span
+                                  className={`text-[10px] font-semibold leading-tight block ${autoSlot.nextIsUsed ? 'text-rose-600' : 'text-emerald-700'
+                                    }`}
+                                >
+                                  {autoSlot.nextIsUsed
+                                    ? `Nomor ${autoSlot.nextNumber} sudah terpakai`
+                                    : `Dipakai apa adanya: ${autoSlot.nextCode || '-'}`}
+                                </span>
+                              )}
+                            </div>
+                            <div className="space-y-1">
+                              <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-900 block">Maks rak</span>
+                              <div className="relative">
+                                {/* Boleh dikosongkan: kosong = pakai batas default admin (3000), bukan dipaksa jadi 1 */}
+                                <input
+                                  ref={autoMaxInputRef}
+                                  type="text"
+                                  inputMode="numeric"
+                                  value={autoMaxInput}
+                                  placeholder={`Otomatis (${autoMappingConfig.max})`}
+                                  onChange={(e) => setAutoMaxInput(e.target.value.replace(/[^\d]/g, '').slice(0, 5))}
+                                  onBlur={() => {
+                                    if (autoMaxInput.trim() === '') return;
+                                    setAutoMaxInput(String(autoSlot.max));
+                                  }}
+                                  aria-label="Batas maksimal rak per prefix"
+                                  className={`w-full min-h-[44px] pl-3 ${autoMaxInput ? 'pr-10' : 'pr-3'} rounded-xl border-2 border-emerald-200 bg-white font-mono font-bold text-sm text-slate-900 outline-none focus:border-emerald-500 tabular-nums`}
+                                />
+                                {autoMaxInput !== '' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      applyAutoMax(null);
+                                      autoMaxInputRef.current?.focus();
+                                    }}
+                                    aria-label="Hapus maks rak"
+                                    title="Hapus maks rak"
+                                    className="absolute right-0.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center group"
+                                  >
+                                    <span className="w-6 h-6 rounded-full bg-emerald-200 group-hover:bg-rose-100 group-hover:text-rose-700 text-emerald-900 flex items-center justify-center transition-colors">
+                                      <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                                    </span>
+                                  </button>
+                                )}
+                              </div>
+                              {autoMaxInput === '' && (
+                                <span className="text-[10px] font-semibold text-emerald-700 leading-tight block">
+                                  Kosong = pakai default {autoMappingConfig.max}
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAutoPrefix(autoMappingConfig.prefix);
+                                applyAutoMax(autoMappingConfig.max);
+                                applyAutoStart(null);
                               }}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                if (selectionMode === 'id') setIdSearch(val);
-                                else if (selectionMode === 'rak') setRakSearch(val);
-                                else if (selectionMode === 'kemasan') setKemasanSearch(val);
-                                else setSkuSearch(val);
-                              }}
-                              placeholder={`Cari atau ketik ${selectionMode === 'sku' ? 'Deskripsi SKU' : 
-                                            selectionMode === 'id' ? 'Kolom ID (contoh: A1, B2)' : 
-                                            selectionMode === 'rak' ? 'Kolom Rak (contoh: 01, 02)' : 'Kemasan (contoh: BOX, DRUM, PACK)'}...`}
-                              className="w-full min-h-[44px] pl-10 pr-10 py-2 bg-white border border-slate-300 rounded-lg text-sm font-medium outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
-                            />
-                            {(selectionMode === 'id' ? idSearch :
-                               selectionMode === 'rak' ? rakSearch : 
-                               selectionMode === 'kemasan' ? kemasanSearch : skuSearch) && (
-                              <button 
+                              className="col-span-2 sm:col-span-1 min-h-[44px] px-3 rounded-xl bg-white border-2 border-emerald-200 text-emerald-900 font-bold text-[11px] hover:bg-emerald-100 active:scale-[0.97] transition-all flex items-center justify-center gap-1"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                              Reset
+                            </button>
+                            <div className="col-span-2 sm:col-span-4 flex flex-wrap items-center gap-1.5">
+                              <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-900">Maks cepat:</span>
+                              {[500, 1000, 3000].map((limit) => (
+                                <button
+                                  key={limit}
+                                  type="button"
+                                  onClick={() => applyAutoMax(limit)}
+                                  aria-pressed={autoMaxInput !== '' && autoSlot.max === limit}
+                                  className={`min-h-[36px] px-3 rounded-lg border-2 font-mono font-bold text-xs tabular-nums transition-all active:scale-[0.97] ${autoMaxInput !== '' && autoSlot.max === limit
+                                    ? 'bg-emerald-600 text-white border-emerald-600'
+                                    : 'bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-100'
+                                    }`}
+                                >
+                                  {limit}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-900">Pindah prefix:</span>
+                            {autoMappingConfig.prefixes.map((p) => (
+                              <button
+                                key={p}
                                 type="button"
-                                onClick={() => {
-                                  if (selectionMode === 'id') setIdSearch('');
-                                  else if (selectionMode === 'rak') setRakSearch('');
-                                  else if (selectionMode === 'kemasan') setKemasanSearch('');
-                                  else setSkuSearch('');
-                                }}
-                                className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-400 hover:text-slate-600"
-                                aria-label="Hapus kata kunci"
+                                onClick={() => { setAutoPrefix(p.toUpperCase()); applyAutoStart(null); }}
+                                className={`min-h-[36px] px-3 rounded-lg border-2 font-mono font-bold text-xs transition-all active:scale-[0.97] ${autoSlot.prefix === p.toUpperCase()
+                                  ? 'bg-emerald-600 text-white border-emerald-600'
+                                  : 'bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-100'
+                                  }`}
                               >
-                                <X className="w-4 h-4" />
+                                {p}
+                              </button>
+                            ))}
+                          </div>
+
+                          {autoSlot.nextIsUsed && !autoSlot.isFull && (
+                            <p className="text-[11px] font-semibold text-rose-700 leading-snug rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-2">
+                              Nomor {autoSlot.nextNumber} di prefix {autoSlot.prefix} sudah dipakai
+                              {autoSlot.nextSku ? ` oleh SKU ${autoSlot.nextSku}` : ''}. Tekan{' '}
+                              <span className="font-bold">Lewati</span> untuk pindah ke{' '}
+                              {autoSlot.skipTo !== null
+                                ? `${autoSlot.prefix}-${formatAutoRackNumber(autoSlot.skipTo, autoSlot.pad)}`
+                                : 'slot kosong berikutnya'}
+                              , atau ketik nomor lain di kolom Mulai dari.
+                            </p>
+                          )}
+
+                          <p className="text-[11px] text-emerald-900/80 leading-snug">
+                            {autoSlot.isFull
+                              ? `Semua ${autoSlot.max} slot ${autoSlot.prefix} sudah terpakai. Ganti prefix ke ${suggestedNextPrefix} untuk melanjutkan penomoran.`
+                              : `Bergulir otomatis ${autoSlot.prefix}-${formatAutoRackNumber(autoSlot.startFrom, autoSlot.pad)} sampai ${autoSlot.prefix}-${formatAutoRackNumber(autoSlot.max, autoSlot.pad)}. Setelah ${autoSlot.prefix}-${formatAutoRackNumber(autoSlot.max, autoSlot.pad)} tidak ada lanjutan, jadi pilih prefix lain.`}
+                          </p>
+                          <p className="text-[10px] text-emerald-900/70 leading-snug">
+                            Kolom <span className="font-bold">Mulai dari</span> dan <span className="font-bold">Maks rak</span> boleh
+                            dikosongkan (klik ✕): kosong = otomatis pakai pengaturan admin ({autoMappingConfig.start} – {autoMappingConfig.max}).
+                            {autoSlot.startFrom > autoMappingConfig.max && (
+                              <> Mulai dari <span className="font-bold">{autoSlot.startFrom}</span> melewati batas admin, jadi batasnya ikut naik sampai <span className="font-bold">{autoSlot.max}</span>.</>
+                            )}
+                            {' '}Rak terpakai dihitung dari <span className="font-bold">tabel {getStageLabel(activeMappingStage)} ({activeMappingStage})</span> saja,
+                            jadi data tahap lain tidak ikut tercampur.
+                          </p>
+                        </div>
+                      )}
+
+                      <div className={`grid gap-2.5 sm:gap-3.5 items-end grid-cols-2 ${isAutoMapping ? 'md:grid-cols-2' : 'md:grid-cols-4'}`}>
+                        {/* Kolom 1: Kolom ID (mode otomatis: tersembunyi, ID terisi sendiri) */}
+                        <div className={`${isAutoMapping ? 'hidden' : ''} space-y-1.5`}>
+                          <div className="h-5 flex items-center justify-between text-xs px-0.5">
+                            <span className="text-[11px] sm:text-xs font-bold text-slate-600 uppercase tracking-wide truncate">1. ID</span>
+                            <span className="text-[10px] font-bold text-rose-600 shrink-0">Wajib</span>
+                          </div>
+                          <div className="relative">
+                            <button
+                              type="button"
+                              onClick={() => setSelectionMode('id')}
+                              className={`w-full h-14 sm:h-16 min-h-[56px] sm:min-h-[64px] px-2 sm:px-3 border-2 rounded-2xl text-center font-mono font-black text-base sm:text-lg outline-none transition-all flex items-center justify-center relative active:scale-[0.98] ${selectionMode === 'id'
+                                ? 'ring-2 ring-blue-600 border-blue-600 bg-blue-50 text-blue-900 shadow-sm'
+                                : mappingForm.id
+                                  ? 'bg-blue-50/80 border-blue-300 text-blue-900 pr-8'
+                                  : 'bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100 hover:border-slate-300'
+                                }`}
+                            >
+                              <span className="truncate">{mappingForm.id || 'Pilih ID'}</span>
+                            </button>
+                            {mappingForm.id && (
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); setMappingForm(p => ({ ...p, id: '' })); }}
+                                aria-label="Hapus ID terpilih"
+                                className="absolute right-0.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center group"
+                                title="Hapus ID"
+                              >
+                                <span className="w-6 h-6 rounded-full bg-blue-200 group-hover:bg-rose-100 group-hover:text-rose-700 text-blue-900 flex items-center justify-center transition-colors">
+                                  <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                                </span>
                               </button>
                             )}
                           </div>
                         </div>
 
-                        {/* Quick Type & Freeform Option */}
-                        {(selectionMode === 'id' && idSearch.trim()) && (
-                          <div className="px-3 py-2 bg-blue-50 border-b border-blue-200 flex items-center justify-between gap-2">
-                            <span className="text-xs text-blue-900 font-medium">Gunakan teks yang diketik:</span>
+                        {/* Kolom 2: Kolom Rak (mode otomatis: tersembunyi, Rak terisi sendiri) */}
+                        <div className={`${isAutoMapping ? 'hidden' : ''} space-y-1.5`}>
+                          <div className="h-5 flex items-center justify-between text-xs px-0.5">
+                            <span className="text-[11px] sm:text-xs font-bold text-slate-600 uppercase tracking-wide truncate">2. Rak</span>
+                            <span className="text-[10px] font-bold text-rose-600 shrink-0">Wajib</span>
+                          </div>
+                          <div className="relative">
                             <button
                               type="button"
-                              onClick={() => handleSelectId(idSearch.trim().toUpperCase())}
-                              className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-3.5 py-2 rounded-lg shadow-sm"
+                              onClick={() => setSelectionMode('rak')}
+                              className={`w-full h-14 sm:h-16 min-h-[56px] sm:min-h-[64px] px-2 sm:px-3 border-2 rounded-2xl text-center font-mono font-black text-base sm:text-lg outline-none transition-all flex items-center justify-center relative active:scale-[0.98] ${selectionMode === 'rak'
+                                ? 'ring-2 ring-blue-600 border-blue-600 bg-blue-50 text-blue-900 shadow-sm'
+                                : mappingForm.rak
+                                  ? 'bg-blue-50/80 border-blue-300 text-blue-900 pr-9'
+                                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100 hover:border-slate-300'
+                                }`}
                             >
-                              Pilih ID "{idSearch.trim().toUpperCase()}"
+                              <span className="truncate">{mappingForm.rak || 'Pilih Rak'}</span>
                             </button>
+                            {mappingForm.rak && (
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); setMappingForm(p => ({ ...p, rak: '' })); }}
+                                aria-label="Hapus Rak terpilih"
+                                className="absolute right-0.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center group"
+                                title="Hapus Rak"
+                              >
+                                <span className="w-6 h-6 rounded-full bg-blue-200 group-hover:bg-rose-100 group-hover:text-rose-700 text-blue-900 flex items-center justify-center transition-colors">
+                                  <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                                </span>
+                              </button>
+                            )}
                           </div>
-                        )}
+                        </div>
 
-                        {(selectionMode === 'rak' && rakSearch.trim()) && (
-                          <div className="px-3 py-2 bg-blue-50 border-b border-blue-200 flex items-center justify-between gap-2">
-                            <span className="text-xs text-blue-900 font-medium">Gunakan nomor yang diketik:</span>
+                        {/* Kolom 3: Identifikasi SKU */}
+                        <div className="space-y-1.5 col-span-2 md:col-span-1">
+                          <div className="h-5 flex items-center justify-between text-xs px-0.5">
+                            <span className="text-[11px] sm:text-xs font-bold text-slate-600 uppercase tracking-wide truncate">3. SKU</span>
+                            <span className="text-[10px] font-bold text-rose-600 shrink-0">Wajib</span>
+                          </div>
+                          <div className="relative">
                             <button
                               type="button"
-                              onClick={() => handleSelectRak(rakSearch.trim())}
-                              className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-3.5 py-2 rounded-lg shadow-sm"
+                              onClick={() => setSelectionMode('sku')}
+                              className={`w-full h-14 sm:h-16 min-h-[56px] sm:min-h-[64px] px-3 sm:px-4 border-2 rounded-2xl text-left outline-none transition-all flex items-center justify-between relative active:scale-[0.98] ${selectionMode === 'sku'
+                                ? 'ring-2 ring-emerald-600 border-emerald-600 bg-emerald-50 text-emerald-950 shadow-sm'
+                                : mappingForm.sku
+                                  ? 'bg-emerald-50/80 border-emerald-300 text-emerald-900 pr-12'
+                                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100 hover:border-slate-300'
+                                }`}
                             >
-                              Pilih Rak "{rakSearch.trim()}"
-                            </button>
-                          </div>
-                        )}
-
-                        {(selectionMode === 'kemasan' && kemasanSearch.trim()) && (
-                          <div className="px-3 py-2 bg-amber-50 border-b border-amber-200 flex items-center justify-between gap-2">
-                            <span className="text-xs text-amber-900 font-medium">Gunakan kemasan yang diketik:</span>
-                            <button
-                              type="button"
-                              onClick={() => handleSelectKemasan(kemasanSearch.trim().toUpperCase())}
-                              className="min-h-[44px] bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs px-3.5 py-2 rounded-lg shadow-sm"
-                            >
-                              Pilih Kemasan "{kemasanSearch.trim().toUpperCase()}"
-                            </button>
-                          </div>
-                        )}
-
-                        {(selectionMode === 'sku' && skuSearch.trim()) && (
-                          <div className="px-3 py-2 bg-blue-50 border-b border-blue-200 flex items-center justify-between gap-2">
-                            <span className="text-xs text-blue-900 font-medium">Gunakan SKU yang diketik:</span>
-                            <button
-                              type="button"
-                              onClick={() => handleSelectSku(resolveSku(skuSearch.trim()))}
-                              className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-3.5 py-2 rounded-lg shadow-sm truncate max-w-[200px]"
-                            >
-                              Pilih SKU "{resolveSku(skuSearch.trim())}"
-                            </button>
-                          </div>
-                        )}
-
-                        {/* List Area */}
-                        <div className="flex-1 overflow-y-auto p-3 sm:p-4 pb-20 flex flex-col gap-2">
-                          {selectionMode === 'id' && (
-                            <div className="space-y-3">
-                              {/* Quick Zone Tabs */}
-                              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 bg-slate-100 p-1 rounded-lg">
-                                {(['ALL', 'A', 'B', 'C', 'D', 'E'] as const).map(z => (
-                                  <button
-                                    key={z}
-                                    type="button"
-                                    onClick={() => setIdZoneFilter(z)}
-                                    className={`min-h-[38px] py-1 px-1 rounded-md text-xs font-semibold transition-colors truncate text-center ${
-                                      idZoneFilter === z ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                                    }`}
-                                  >
-                                    {z === 'ALL' ? 'Semua' : `Zona ${z}`}
-                                  </button>
-                                ))}
+                              <div className="flex items-center gap-2.5 min-w-0 pr-1">
+                                <Package className={`w-5 h-5 shrink-0 ${mappingForm.sku ? 'text-emerald-700' : 'text-slate-500'}`} aria-hidden="true" />
+                                <span className={`truncate text-xs sm:text-sm ${mappingForm.sku ? 'font-bold text-slate-900' : 'font-medium text-slate-600'}`}>
+                                  {mappingForm.sku || 'Pilih SKU'}
+                                </span>
                               </div>
+                              <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
+                            </button>
+                            {mappingForm.sku && (
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); setMappingForm(p => ({ ...p, sku: '' })); setSkuSearch(''); }}
+                                aria-label="Hapus SKU terpilih"
+                                className="absolute right-7 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full flex items-center justify-center group"
+                                title="Hapus SKU"
+                              >
+                                <span className="w-6 h-6 rounded-full bg-emerald-200 group-hover:bg-rose-100 group-hover:text-rose-700 text-emerald-900 flex items-center justify-center transition-colors">
+                                  <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                                </span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
 
-                              {filteredAvailableIds.length > 0 ? (
-                                <div className="space-y-3">
-                                  <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-8 gap-1.5">
-                                    {filteredAvailableIds.slice(0, 160).map(item => (
-                                      <button 
-                                        key={item} 
-                                        type="button" 
-                                        onClick={() => handleSelectId(item)} 
-                                        className={`min-h-[48px] p-2.5 text-center rounded-xl border font-mono font-bold text-sm sm:text-base transition-colors ${
-                                          getIdZoneStyle(item, mappingForm.id === item)
+                        {/* Kolom 4: Kolom Kemasan */}
+                        <div className="space-y-1.5 col-span-2 md:col-span-1">
+                          <div className="h-5 flex items-center justify-between text-xs px-0.5">
+                            <span className="text-[11px] sm:text-xs font-bold text-slate-600 uppercase tracking-wide truncate">4. Kemasan</span>
+                            <span className="text-[10px] font-bold text-rose-600 shrink-0 ml-1">Wajib</span>
+                          </div>
+                          <div className="relative">
+                            <button
+                              type="button"
+                              onClick={() => setSelectionMode('kemasan')}
+                              className={`w-full h-14 sm:h-16 min-h-[56px] sm:min-h-[64px] px-2 sm:px-3 border-2 rounded-2xl text-center font-mono font-bold text-xs sm:text-sm outline-none transition-all flex items-center justify-center relative active:scale-[0.98] ${selectionMode === 'kemasan'
+                                ? 'ring-2 ring-amber-600 border-amber-600 bg-amber-50 text-amber-950 shadow-sm'
+                                : mappingForm.kemasan
+                                  ? 'bg-amber-50/80 border-amber-400 text-amber-950 pr-9'
+                                  : mappingForm.id && mappingForm.rak && mappingForm.sku
+                                    ? 'ring-2 ring-amber-500/40 bg-amber-50 border-amber-500 text-amber-950 hover:bg-amber-100/70'
+                                    : 'bg-amber-50/50 border-amber-300 text-amber-900 hover:bg-amber-50 hover:border-amber-400'
+                                }`}
+                            >
+                              <span className="truncate max-w-full leading-tight text-xs font-bold">{mappingForm.kemasan || 'Pilih Tipe'}</span>
+                            </button>
+                            {mappingForm.kemasan && (
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); setMappingForm(p => ({ ...p, kemasan: '' })); }}
+                                aria-label="Kosongkan Kemasan terpilih"
+                                className="absolute right-0.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center group"
+                                title="Kosongkan Kemasan"
+                              >
+                                <span className="w-6 h-6 rounded-full bg-amber-200 group-hover:bg-rose-100 group-hover:text-rose-700 text-amber-900 flex items-center justify-center transition-colors">
+                                  <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                                </span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Selection Panel (Desktop: Inline di bawah form, Mobile: Full-screen overlay) */}
+                    <AnimatePresence>
+                      {selectionMode && (
+                        <div className="fixed inset-0 z-[200] md:relative md:inset-auto md:z-auto md:mt-3 bg-white md:rounded-xl border md:border-slate-200 flex flex-col overflow-hidden shadow-xl md:shadow-xs md:min-h-[460px] md:max-h-[600px]">
+                          {/* Header Overlays: Khusus Mobile (Dropdown Vertikal Judul & Tutup) */}
+                          <div className="flex md:hidden p-3.5 border-b border-slate-200 items-center justify-between bg-white sticky top-0 z-20">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shrink-0">
+                                {selectionMode === 'sku' ? <Package className="w-4 h-4" /> : <MapPin className="w-4 h-4" />}
+                              </div>
+                              <div className="min-w-0">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Pilihan Dropdown</span>
+                                <h3 className="text-sm font-bold text-slate-900 truncate">
+                                  {selectionMode === 'id' && '1. Pilih Kolom ID'}
+                                  {selectionMode === 'rak' && '2. Pilih Kolom Rak'}
+                                  {selectionMode === 'sku' && '3. Pilih Identifikasi SKU'}
+                                  {selectionMode === 'kemasan' && '4. Pilih Kemasan / Tipe'}
+                                </h3>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setSelectionMode(null)}
+                              className="min-h-[40px] px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-bold text-xs rounded-xl flex items-center gap-1.5 transition-colors"
+                            >
+                              <X className="w-4 h-4" />
+                              <span>Tutup</span>
+                            </button>
+                          </div>
+
+                          {/* Header Overlays: Khusus Desktop (Step Switcher Pills & Tutup) */}
+                          <div className="hidden md:flex p-3.5 sm:p-4 border-b border-slate-200 flex-wrap items-center justify-between bg-white sticky top-0 z-10 gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                                Pilih:
+                              </span>
+                              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectionMode('id')}
+                                  className={`px-2.5 py-1 text-xs font-bold rounded-md transition-colors ${selectionMode === 'id' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                                    }`}
+                                >
+                                  1. ID
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectionMode('rak')}
+                                  className={`px-2.5 py-1 text-xs font-bold rounded-md transition-colors ${selectionMode === 'rak' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                                    }`}
+                                >
+                                  2. Rak
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectionMode('sku')}
+                                  className={`px-2.5 py-1 text-xs font-bold rounded-md transition-colors ${selectionMode === 'sku' ? 'bg-white text-emerald-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                                    }`}
+                                >
+                                  3. SKU
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectionMode('kemasan')}
+                                  className={`px-2.5 py-1 text-xs font-bold rounded-md transition-colors ${selectionMode === 'kemasan' ? 'bg-white text-amber-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                                    }`}
+                                >
+                                  4. Kemasan
+                                </button>
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => setSelectionMode(null)}
+                              className="min-h-[38px] px-2.5 py-1 text-xs font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg flex items-center gap-1 transition-colors"
+                              aria-label="Tutup panel pilihan"
+                            >
+                              <X className="w-4 h-4" />
+                              <span className="hidden sm:inline">Tutup</span>
+                            </button>
+                          </div>
+
+                          {/* Search Bar - Keyboard TIDAK otomatis aktif (tanpa autoFocus) */}
+                          <div className="p-3 bg-slate-50 border-b border-slate-200">
+                            <div className="relative">
+                              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                              <input
+                                type="text"
+                                value={selectionMode === 'id' ? idSearch :
+                                  selectionMode === 'rak' ? rakSearch :
+                                    selectionMode === 'kemasan' ? kemasanSearch : skuSearch}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    if (selectionMode === 'sku') {
+                                      if (filteredSkus.length > 0) {
+                                        const topItem = filteredSkus[0];
+                                        const chosenSku = topItem.description?.trim() || topItem.skuCode;
+                                        handleSelectSku(chosenSku);
+                                      } else if (skuSearch.trim()) {
+                                        const resolved = resolveSku(skuSearch.trim());
+                                        handleSelectSku(resolved);
+                                      }
+                                    } else if (selectionMode === 'id' && idSearch.trim()) {
+                                      handleSelectId(idSearch.trim().toUpperCase());
+                                    } else if (selectionMode === 'rak' && rakSearch.trim()) {
+                                      handleSelectRak(rakSearch.trim());
+                                    } else if (selectionMode === 'kemasan' && kemasanSearch.trim()) {
+                                      handleSelectKemasan(kemasanSearch.trim().toUpperCase());
+                                    }
+                                  }
+                                }}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  if (selectionMode === 'id') setIdSearch(val);
+                                  else if (selectionMode === 'rak') setRakSearch(val);
+                                  else if (selectionMode === 'kemasan') setKemasanSearch(val);
+                                  else setSkuSearch(val);
+                                }}
+                                placeholder={`Cari atau ketik ${selectionMode === 'sku' ? 'Deskripsi SKU' :
+                                  selectionMode === 'id' ? 'Kolom ID (contoh: A1, B2)' :
+                                    selectionMode === 'rak' ? 'Kolom Rak (contoh: 01, 02)' : 'Kemasan (contoh: BOX, DRUM, PACK)'}...`}
+                                className="w-full min-h-[44px] pl-10 pr-10 py-2 bg-white border border-slate-300 rounded-lg text-sm font-medium outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
+                              />
+                              {(selectionMode === 'id' ? idSearch :
+                                selectionMode === 'rak' ? rakSearch :
+                                  selectionMode === 'kemasan' ? kemasanSearch : skuSearch) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (selectionMode === 'id') setIdSearch('');
+                                      else if (selectionMode === 'rak') setRakSearch('');
+                                      else if (selectionMode === 'kemasan') setKemasanSearch('');
+                                      else setSkuSearch('');
+                                    }}
+                                    className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-400 hover:text-slate-600"
+                                    aria-label="Hapus kata kunci"
+                                  >
+                                    <X className="w-4 h-4" />
+                                  </button>
+                                )}
+                            </div>
+                          </div>
+
+                          {/* Quick Type & Freeform Option */}
+                          {(selectionMode === 'id' && idSearch.trim()) && (
+                            <div className="px-3 py-2 bg-blue-50 border-b border-blue-200 flex items-center justify-between gap-2">
+                              <span className="text-xs text-blue-900 font-medium">Gunakan teks yang diketik:</span>
+                              <button
+                                type="button"
+                                onClick={() => handleSelectId(idSearch.trim().toUpperCase())}
+                                className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-3.5 py-2 rounded-lg shadow-sm"
+                              >
+                                Pilih ID "{idSearch.trim().toUpperCase()}"
+                              </button>
+                            </div>
+                          )}
+
+                          {(selectionMode === 'rak' && rakSearch.trim()) && (
+                            <div className="px-3 py-2 bg-blue-50 border-b border-blue-200 flex items-center justify-between gap-2">
+                              <span className="text-xs text-blue-900 font-medium">Gunakan nomor yang diketik:</span>
+                              <button
+                                type="button"
+                                onClick={() => handleSelectRak(rakSearch.trim())}
+                                className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-3.5 py-2 rounded-lg shadow-sm"
+                              >
+                                Pilih Rak "{rakSearch.trim()}"
+                              </button>
+                            </div>
+                          )}
+
+                          {(selectionMode === 'kemasan' && kemasanSearch.trim()) && (
+                            <div className="px-3 py-2 bg-amber-50 border-b border-amber-200 flex items-center justify-between gap-2">
+                              <span className="text-xs text-amber-900 font-medium">Gunakan kemasan yang diketik:</span>
+                              <button
+                                type="button"
+                                onClick={() => handleSelectKemasan(kemasanSearch.trim().toUpperCase())}
+                                className="min-h-[44px] bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs px-3.5 py-2 rounded-lg shadow-sm"
+                              >
+                                Pilih Kemasan "{kemasanSearch.trim().toUpperCase()}"
+                              </button>
+                            </div>
+                          )}
+
+                          {(selectionMode === 'sku' && skuSearch.trim()) && (
+                            <div className="px-3 py-2 bg-blue-50 border-b border-blue-200 flex items-center justify-between gap-2">
+                              <span className="text-xs text-blue-900 font-medium">Gunakan SKU yang diketik:</span>
+                              <button
+                                type="button"
+                                onClick={() => handleSelectSku(resolveSku(skuSearch.trim()))}
+                                className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-3.5 py-2 rounded-lg shadow-sm truncate max-w-[200px]"
+                              >
+                                Pilih SKU "{resolveSku(skuSearch.trim())}"
+                              </button>
+                            </div>
+                          )}
+
+                          {/* List Area */}
+                          <div className="flex-1 overflow-y-auto p-3 sm:p-4 pb-20 flex flex-col gap-2">
+                            {selectionMode === 'id' && (
+                              <div className="space-y-3">
+                                {/* Quick Zone Tabs */}
+                                <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 bg-slate-100 p-1 rounded-lg">
+                                  {(['ALL', 'A', 'B', 'C', 'D', 'E'] as const).map(z => (
+                                    <button
+                                      key={z}
+                                      type="button"
+                                      onClick={() => setIdZoneFilter(z)}
+                                      className={`min-h-[38px] py-1 px-1 rounded-md text-xs font-semibold transition-colors truncate text-center ${idZoneFilter === z ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                                         }`}
+                                    >
+                                      {z === 'ALL' ? 'Semua' : `Zona ${z}`}
+                                    </button>
+                                  ))}
+                                </div>
+
+                                {filteredAvailableIds.length > 0 ? (
+                                  <div className="space-y-3">
+                                    <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-8 gap-1.5">
+                                      {filteredAvailableIds.slice(0, 160).map(item => (
+                                        <button
+                                          key={item}
+                                          type="button"
+                                          onClick={() => handleSelectId(item)}
+                                          className={`min-h-[48px] p-2.5 text-center rounded-xl border font-mono font-bold text-sm sm:text-base transition-colors ${getIdZoneStyle(item, mappingForm.id === item)
+                                            }`}
+                                        >
+                                          {item}
+                                        </button>
+                                      ))}
+                                    </div>
+                                    {filteredAvailableIds.length > 160 && (
+                                      <div className="p-3 bg-slate-50 border border-dashed border-slate-300 rounded-lg text-center text-xs text-slate-500 font-medium">
+                                        Menampilkan 160 dari total {filteredAvailableIds.length.toLocaleString('id-ID')} ID. Ketik nomor di kolom pencarian untuk memilih ID hingga 2000.
+                                      </div>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <div className="p-8 text-center text-slate-500">
+                                    <p className="text-xs font-medium">Tidak ada Kolom ID yang cocok.</p>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
+                            {selectionMode === 'rak' && (
+                              filteredAvailableRaks.length > 0 ? (
+                                <div className="space-y-3">
+                                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
+                                    {filteredAvailableRaks.slice(0, 120).map(item => (
+                                      <button
+                                        key={item}
+                                        type="button"
+                                        onClick={() => handleSelectRak(item)}
+                                        className={`min-h-[44px] p-2.5 text-center rounded-lg border font-mono font-bold text-sm transition-colors ${mappingForm.rak === item
+                                          ? 'bg-blue-600 text-white border-blue-600'
+                                          : 'bg-slate-50 hover:bg-blue-50 text-slate-800 border-slate-200 hover:border-blue-300'
+                                          }`}
                                       >
                                         {item}
                                       </button>
                                     ))}
                                   </div>
-                                  {filteredAvailableIds.length > 160 && (
+                                  {filteredAvailableRaks.length > 120 && (
                                     <div className="p-3 bg-slate-50 border border-dashed border-slate-300 rounded-lg text-center text-xs text-slate-500 font-medium">
-                                      Menampilkan 160 dari total {filteredAvailableIds.length.toLocaleString('id-ID')} ID. Ketik nomor di kolom pencarian untuk memilih ID hingga 2000.
+                                      Menampilkan 120 dari total {filteredAvailableRaks.length.toLocaleString('id-ID')} nomor rak. Ketik nomor di kolom pencarian untuk memilih nomor hingga 6000.
                                     </div>
                                   )}
                                 </div>
                               ) : (
                                 <div className="p-8 text-center text-slate-500">
-                                  <p className="text-xs font-medium">Tidak ada Kolom ID yang cocok.</p>
-                                </div>
-                              )}
-                            </div>
-                          )}
-
-                          {selectionMode === 'rak' && (
-                            filteredAvailableRaks.length > 0 ? (
-                              <div className="space-y-3">
-                                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
-                                  {filteredAvailableRaks.slice(0, 120).map(item => (
-                                    <button 
-                                      key={item} 
-                                      type="button" 
-                                      onClick={() => handleSelectRak(item)} 
-                                      className={`min-h-[44px] p-2.5 text-center rounded-lg border font-mono font-bold text-sm transition-colors ${
-                                        mappingForm.rak === item 
-                                          ? 'bg-blue-600 text-white border-blue-600' 
-                                          : 'bg-slate-50 hover:bg-blue-50 text-slate-800 border-slate-200 hover:border-blue-300'
-                                      }`}
+                                  <p className="text-xs font-medium">Belum ada daftar Master Rak yang cocok.</p>
+                                  {rakSearch && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSelectRak(rakSearch.trim())}
+                                      className="mt-3 min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-4 py-2 rounded-lg"
                                     >
-                                      {item}
+                                      Gunakan "{rakSearch.trim()}"
                                     </button>
-                                  ))}
+                                  )}
                                 </div>
-                                {filteredAvailableRaks.length > 120 && (
-                                  <div className="p-3 bg-slate-50 border border-dashed border-slate-300 rounded-lg text-center text-xs text-slate-500 font-medium">
-                                    Menampilkan 120 dari total {filteredAvailableRaks.length.toLocaleString('id-ID')} nomor rak. Ketik nomor di kolom pencarian untuk memilih nomor hingga 6000.
-                                  </div>
-                                )}
-                              </div>
-                            ) : (
-                              <div className="p-8 text-center text-slate-500">
-                                <p className="text-xs font-medium">Belum ada daftar Master Rak yang cocok.</p>
-                                {rakSearch && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleSelectRak(rakSearch.trim())}
-                                    className="mt-3 min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-4 py-2 rounded-lg"
-                                  >
-                                    Gunakan "{rakSearch.trim()}"
-                                  </button>
-                                )}
-                              </div>
-                            )
-                          )}
+                              )
+                            )}
 
-                          {selectionMode === 'kemasan' && (
-                            <div className="space-y-4">
-                              <div>
-                                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
-                                  Pilihan Cepat (Preset Populer)
-                                </h4>
-                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                                  {filteredKemasanPresets.map(preset => {
-                                    const isSelected = mappingForm.kemasan?.toUpperCase() === preset.value.toUpperCase();
-                                    return (
-                                      <button
-                                        key={preset.value}
-                                        type="button"
-                                        onClick={() => handleSelectKemasan(preset.value)}
-                                        className={`min-h-[48px] p-2.5 text-left rounded-xl border font-mono font-semibold text-xs flex items-center justify-between gap-2 transition-colors ${
-                                          isSelected
+                            {selectionMode === 'kemasan' && (
+                              <div className="space-y-4">
+                                <div>
+                                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+                                    Pilihan Cepat (Preset Populer)
+                                  </h4>
+                                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                                    {filteredKemasanPresets.map(preset => {
+                                      const isSelected = mappingForm.kemasan?.toUpperCase() === preset.value.toUpperCase();
+                                      return (
+                                        <button
+                                          key={preset.value}
+                                          type="button"
+                                          onClick={() => handleSelectKemasan(preset.value)}
+                                          className={`min-h-[48px] p-2.5 text-left rounded-xl border font-mono font-semibold text-xs flex items-center justify-between gap-2 transition-colors ${isSelected
                                             ? 'bg-amber-600 text-white border-amber-600'
                                             : preset.note
                                               ? 'bg-amber-50 hover:bg-amber-100 text-amber-950 border-amber-300 hover:border-amber-400'
                                               : 'bg-slate-50 hover:bg-amber-50 text-slate-800 border-slate-200 hover:border-amber-300'
-                                        }`}
-                                      >
-                                        <div className="min-w-0">
-                                          <span className="block font-bold leading-tight">{preset.value}</span>
-                                          {preset.note && (
-                                            <span className={`block text-[10px] font-sans font-medium leading-snug mt-0.5 ${isSelected ? 'text-amber-100' : 'text-amber-800'}`}>
-                                              {preset.note}
-                                            </span>
-                                          )}
-                                        </div>
-                                        {isSelected && <CheckCircle2 className="w-4 h-4 text-white shrink-0" aria-hidden="true" />}
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
-                          {selectionMode === 'sku' && (
-                            <div className="space-y-2">
-                              {/* SKU Sort & Count Toolbar */}
-                              <div className="flex items-center justify-between px-3 py-2 bg-slate-100 rounded-xl text-xs">
-                                <span className="font-bold text-slate-600 text-[11px] truncate">
-                                  {filteredSkus.length} SKU Ditemukan
-                                </span>
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Urutan:</span>
-                                  <button
-                                    type="button"
-                                    onClick={() => setSkuSortOrder('asc')}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${
-                                      skuSortOrder === 'asc' 
-                                        ? 'bg-blue-600 text-white shadow-xs' 
-                                        : 'bg-white text-slate-700 hover:text-slate-900 border border-slate-200 shadow-2xs'
-                                    }`}
-                                  >
-                                    <span>A → Z</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setSkuSortOrder('desc')}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${
-                                      skuSortOrder === 'desc' 
-                                        ? 'bg-blue-600 text-white shadow-xs' 
-                                        : 'bg-white text-slate-700 hover:text-slate-900 border border-slate-200 shadow-2xs'
-                                    }`}
-                                  >
-                                    <span>Z → A</span>
-                                  </button>
-                                </div>
-                              </div>
-
-                              {filteredSkus.length > 0 ? (
-                                <div className="divide-y divide-slate-100">
-                                  {filteredSkus.map(s => {
-                                    const skuName = s.description?.trim() || s.skuCode;
-                                    const isSelected = mappingForm.sku === skuName;
-                                    return (
-                                      <button 
-                                        key={s.skuCode} 
-                                        type="button" 
-                                        onClick={() => handleSelectSku(skuName)} 
-                                        className={`w-full min-h-[50px] sm:min-h-[54px] p-3 sm:p-3.5 text-left transition-colors flex items-center justify-between rounded-xl active:bg-slate-100 ${
-                                          isSelected ? 'bg-emerald-50 text-emerald-950 font-bold border border-emerald-200' : 'hover:bg-slate-50 text-slate-800 font-medium'
-                                        }`}
-                                      >
-                                        <div className="min-w-0 pr-3">
-                                          <div className="text-xs sm:text-sm break-words leading-snug">
-                                            {skuName}
+                                            }`}
+                                        >
+                                          <div className="min-w-0">
+                                            <span className="block font-bold leading-tight">{preset.value}</span>
+                                            {preset.note && (
+                                              <span className={`block text-[10px] font-sans font-medium leading-snug mt-0.5 ${isSelected ? 'text-amber-100' : 'text-amber-800'}`}>
+                                                {preset.note}
+                                              </span>
+                                            )}
                                           </div>
-                                        </div>
-                                        {isSelected && (
-                                          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                                        )}
-                                      </button>
-                                    );
-                                  })}
+                                          {isSelected && <CheckCircle2 className="w-4 h-4 text-white shrink-0" aria-hidden="true" />}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
                                 </div>
-                              ) : (
-                                <div className="p-8 text-center text-slate-500">
-                                  <Package className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                                  <p className="text-xs font-medium">SKU tidak ditemukan di Master SKU.</p>
+                              </div>
+                            )}
+
+                            {selectionMode === 'sku' && (
+                              <div className="space-y-2">
+                                {/* SKU Sort & Count Toolbar */}
+                                <div className="flex items-center justify-between px-3 py-2 bg-slate-100 rounded-xl text-xs">
+                                  <span className="font-bold text-slate-600 text-[11px] truncate">
+                                    {filteredSkus.length} SKU Ditemukan
+                                  </span>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Urutan:</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => setSkuSortOrder('asc')}
+                                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${skuSortOrder === 'asc'
+                                        ? 'bg-blue-600 text-white shadow-xs'
+                                        : 'bg-white text-slate-700 hover:text-slate-900 border border-slate-200 shadow-2xs'
+                                        }`}
+                                    >
+                                      <span>A → Z</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setSkuSortOrder('desc')}
+                                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${skuSortOrder === 'desc'
+                                        ? 'bg-blue-600 text-white shadow-xs'
+                                        : 'bg-white text-slate-700 hover:text-slate-900 border border-slate-200 shadow-2xs'
+                                        }`}
+                                    >
+                                      <span>Z → A</span>
+                                    </button>
+                                  </div>
                                 </div>
-                              )}
-                            </div>
-                          )}
+
+                                {filteredSkus.length > 0 ? (
+                                  <div className="divide-y divide-slate-100">
+                                    {filteredSkus.map(s => {
+                                      const skuName = s.description?.trim() || s.skuCode;
+                                      const isSelected = mappingForm.sku === skuName;
+                                      return (
+                                        <button
+                                          key={s.skuCode}
+                                          type="button"
+                                          onClick={() => handleSelectSku(skuName)}
+                                          className={`w-full min-h-[50px] sm:min-h-[54px] p-3 sm:p-3.5 text-left transition-colors flex items-center justify-between rounded-xl active:bg-slate-100 ${isSelected ? 'bg-emerald-50 text-emerald-950 font-bold border border-emerald-200' : 'hover:bg-slate-50 text-slate-800 font-medium'
+                                            }`}
+                                        >
+                                          <div className="min-w-0 pr-3">
+                                            <div className="text-xs sm:text-sm break-words leading-snug">
+                                              {skuName}
+                                            </div>
+                                          </div>
+                                          {isSelected && (
+                                            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                                          )}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                ) : (
+                                  <div className="p-8 text-center text-slate-500">
+                                    <Package className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                                    <p className="text-xs font-medium">SKU tidak ditemukan di Master SKU.</p>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    )}
-                  </AnimatePresence>
-                </div>
-
-                <div className="pt-1 pb-6 grid grid-cols-2 gap-3">
-                  <button 
-                    type="button" 
-                    onClick={() => setActiveTab('dashboard')} 
-                    className="min-h-[52px] py-3 px-3 text-slate-700 font-semibold hover:bg-slate-50 active:scale-[0.98] bg-white border border-slate-300 rounded-xl transition-all text-xs sm:text-sm uppercase tracking-wider"
-                  >
-                    Batal
-                  </button>
-                  <button 
-                    type="submit" 
-                    disabled={isAutoMapping
-                      ? (autoSlot.isFull || autoSlot.nextIsUsed || !mappingForm.kemasan || !mappingForm.sku)
-                      : (!mappingForm.id || !mappingForm.rak || !mappingForm.kemasan || !mappingForm.sku)}
-                    className="min-h-[52px] bg-blue-600 hover:bg-blue-700 active:scale-[0.98] active:bg-blue-800 text-white font-bold py-3 px-3 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100 text-xs sm:text-sm uppercase tracking-wider"
-                  >
-                    {isAutoMapping ? <RefreshCw className="w-4 h-4" aria-hidden="true" /> : <Save className="w-4 h-4" aria-hidden="true" />}
-                    <span className="truncate">{isAutoMapping ? 'Simpan & Lanjut' : 'Simpan Pemetaan'}</span>
-                  </button>
-                </div>
-              </form>
-            </motion.div>
-          )}
-
-          {activeTab === 'settings' && (
-            <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4 pb-20">
-              <div className="flex items-center justify-between px-0.5">
-                <h2 className="text-slate-900 font-bold text-base sm:text-lg tracking-tight">Pengaturan & Sistem</h2>
-              </div>
-              
-              {/* Operator Profile Card */}
-              <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 bg-slate-100 border border-slate-200 rounded-lg flex items-center justify-center text-slate-700">
-                      <UserIcon className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-sm text-slate-900">{user.displayName || 'Operator'}</h3>
-                      <p className="text-xs text-slate-500 font-mono">{user.email}</p>
-                    </div>
+                      )}
+                    </AnimatePresence>
                   </div>
-                  <span className="font-mono text-[10px] font-bold px-2.5 py-1 rounded-md bg-blue-50 text-blue-800 border border-blue-200 tracking-wider uppercase">
-                    {isAdmin ? 'ADMIN' : 'OPERATOR'}
-                  </span>
-                </div>
-              </div>
 
-              {/* Tahap Tujuan Pemetaan (read-only untuk operator) */}
-              <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">Tahap Tujuan Pemetaan</span>
-                  <span
-                    className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-[11px] font-bold ${
-                      realtimeStatus === 'live'
+                  <div className="pt-1 pb-6 grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('dashboard')}
+                      className="min-h-[52px] py-3 px-3 text-slate-700 font-semibold hover:bg-slate-50 active:scale-[0.98] bg-white border border-slate-300 rounded-xl transition-all text-xs sm:text-sm uppercase tracking-wider"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isAutoMapping
+                        ? (autoSlot.isFull || autoSlot.nextIsUsed || !mappingForm.kemasan || !mappingForm.sku)
+                        : (!mappingForm.id || !mappingForm.rak || !mappingForm.kemasan || !mappingForm.sku)}
+                      className="min-h-[52px] bg-blue-600 hover:bg-blue-700 active:scale-[0.98] active:bg-blue-800 text-white font-bold py-3 px-3 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100 text-xs sm:text-sm uppercase tracking-wider"
+                    >
+                      {isAutoMapping ? <RefreshCw className="w-4 h-4" aria-hidden="true" /> : <Save className="w-4 h-4" aria-hidden="true" />}
+                      <span className="truncate">{isAutoMapping ? 'Simpan & Lanjut' : 'Simpan Pemetaan'}</span>
+                    </button>
+                  </div>
+                </form>
+              </motion.div>
+            )}
+
+            {activeTab === 'settings' && (
+              <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4 pb-20">
+                <div className="flex items-center justify-between px-0.5">
+                  <h2 className="text-slate-900 font-bold text-base sm:text-lg tracking-tight">Pengaturan & Sistem</h2>
+                </div>
+
+                {/* Operator Profile Card */}
+                <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-11 h-11 bg-slate-100 border border-slate-200 rounded-lg flex items-center justify-center text-slate-700">
+                        <UserIcon className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-sm text-slate-900">{user.displayName || 'Operator'}</h3>
+                        <p className="text-xs text-slate-500 font-mono">{user.email}</p>
+                      </div>
+                    </div>
+                    <span className="font-mono text-[10px] font-bold px-2.5 py-1 rounded-md bg-blue-50 text-blue-800 border border-blue-200 tracking-wider uppercase">
+                      {isAdmin ? 'ADMIN' : 'OPERATOR'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Tahap Tujuan Pemetaan (read-only untuk operator) */}
+                <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">Tahap Tujuan Pemetaan</span>
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-[11px] font-bold ${realtimeStatus === 'live'
                         ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                         : realtimeStatus === 'connecting'
                           ? 'bg-amber-50 text-amber-800 border-amber-200'
                           : 'bg-red-50 text-red-800 border-red-200'
-                    }`}
-                  >
-                    <span
-                      className={`w-2 h-2 rounded-full ${
-                        realtimeStatus === 'live' ? 'bg-emerald-600' : realtimeStatus === 'connecting' ? 'bg-amber-500' : 'bg-red-600'
-                      }`}
-                      aria-hidden="true"
-                    />
-                    {realtimeStatus === 'live' ? 'Real-time' : realtimeStatus === 'connecting' ? 'Menyambung' : 'Terputus'}
-                  </span>
+                        }`}
+                    >
+                      <span
+                        className={`w-2 h-2 rounded-full ${realtimeStatus === 'live' ? 'bg-emerald-600' : realtimeStatus === 'connecting' ? 'bg-amber-500' : 'bg-red-600'
+                          }`}
+                        aria-hidden="true"
+                      />
+                      {realtimeStatus === 'live' ? 'Real-time' : realtimeStatus === 'connecting' ? 'Menyambung' : 'Terputus'}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 p-3 rounded-lg bg-blue-50 border border-blue-200">
+                    <div className="min-w-0">
+                      <span className="font-mono text-sm font-bold text-blue-900 block">{getStageLabel(activeMappingStage)}</span>
+                      <span className="text-[11px] text-blue-800 block">Semua scan masuk disimpan ke tahap ini</span>
+                    </div>
+                    <span className="font-mono text-[10px] font-bold px-2 py-1 rounded bg-white text-blue-800 border border-blue-200 uppercase tracking-wider shrink-0">
+                      Dikunci Admin
+                    </span>
+                  </div>
+
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                    Perubahan tahap hanya dapat dilakukan admin. Halaman ini otomatis mengikuti perubahan tanpa perlu muat
+                    ulang.
+                  </p>
                 </div>
 
-                <div className="flex items-center justify-between gap-3 p-3 rounded-lg bg-blue-50 border border-blue-200">
-                  <div className="min-w-0">
-                    <span className="font-mono text-sm font-bold text-blue-900 block">{getStageLabel(activeMappingStage)}</span>
-                    <span className="text-[11px] text-blue-800 block">Semua scan masuk disimpan ke tahap ini</span>
+                {/* Database & Local Cache Status */}
+                <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">Status Database & Cache</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-600" aria-hidden="true" />
+                      <span className="text-xs font-semibold text-emerald-800">Online</span>
+                    </div>
                   </div>
-                  <span className="font-mono text-[10px] font-bold px-2 py-1 rounded bg-white text-blue-800 border border-blue-200 uppercase tracking-wider shrink-0">
-                    Dikunci Admin
-                  </span>
-                </div>
 
-                <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Perubahan tahap hanya dapat dilakukan admin. Halaman ini otomatis mengikuti perubahan tanpa perlu muat
-                  ulang.
-                </p>
-              </div>
-
-              {/* Database & Local Cache Status */}
-              <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">Status Database & Cache</span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-600" aria-hidden="true" />
-                    <span className="text-xs font-semibold text-emerald-800">Online</span>
+                  <div className="grid grid-cols-2 gap-2.5 pt-1">
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                      <span className="text-xs text-slate-600 block font-medium">Master SKU</span>
+                      <span className="font-mono text-base font-bold text-slate-900">{skuMaster.length.toLocaleString('id-ID')}</span>
+                      <span className="text-[11px] text-slate-600 block">Tersimpan lokal</span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                      <span className="text-xs text-slate-600 block font-medium">Master Rak</span>
+                      <span className="font-mono text-base font-bold text-slate-900">{racksMaster.length.toLocaleString('id-ID')}</span>
+                      <span className="text-[11px] text-slate-600 block">Tersimpan lokal</span>
+                    </div>
                   </div>
-                </div>
 
-                <div className="grid grid-cols-2 gap-2.5 pt-1">
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                    <span className="text-xs text-slate-600 block font-medium">Master SKU</span>
-                    <span className="font-mono text-base font-bold text-slate-900">{skuMaster.length.toLocaleString('id-ID')}</span>
-                    <span className="text-[11px] text-slate-600 block">Tersimpan lokal</span>
-                  </div>
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                    <span className="text-xs text-slate-600 block font-medium">Master Rak</span>
-                    <span className="font-mono text-base font-bold text-slate-900">{racksMaster.length.toLocaleString('id-ID')}</span>
-                    <span className="text-[11px] text-slate-600 block">Tersimpan lokal</span>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => fetchData({ racks: true, skus: true, inventory: true })}
-                  disabled={isSyncing}
-                  className="min-h-[44px] w-full px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
-                >
-                  <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} aria-hidden="true" />
-                  <span>{isSyncing ? 'Menyinkronkan Data...' : 'Muat Ulang Cache & Sinkronisasi'}</span>
-                </button>
-              </div>
-              
-              {/* Menu Actions */}
-              <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 shadow-sm overflow-hidden">
-                {isAdmin && (
-                  <button 
+                  <button
                     type="button"
-                    onClick={() => navigate('/admin')} 
-                    className="w-full min-h-[56px] flex items-center justify-between p-4 hover:bg-slate-50 transition-colors text-left"
+                    onClick={() => fetchData({ racks: true, skus: true, inventory: true })}
+                    disabled={isSyncing}
+                    className="min-h-[44px] w-full px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 bg-slate-100 rounded-lg flex items-center justify-center text-slate-700">
-                        <ShieldCheck className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <span className="block text-sm font-bold text-slate-900">Panel Admin</span>
-                        <span className="block text-xs text-slate-500">Kelola SKU, Rak Master, dan Log</span>
-                      </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                    <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} aria-hidden="true" />
+                    <span>{isSyncing ? 'Menyinkronkan Data...' : 'Muat Ulang Cache & Sinkronisasi'}</span>
                   </button>
-                )}
+                </div>
 
-                <button 
-                  type="button"
-                  onClick={handleLogout} 
-                  className="w-full min-h-[56px] flex items-center justify-between p-4 hover:bg-red-50/50 transition-colors text-left group"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 bg-red-50 rounded-lg flex items-center justify-center text-red-600">
-                      <LogOut className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <span className="block text-sm font-bold text-red-600">Keluar Sistem</span>
-                      <span className="block text-xs text-slate-500">Akhiri sesi operator saat ini</span>
-                    </div>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-red-400" />
-                </button>
-              </div>
-
-              {/* System Note */}
-              <div className="p-3 text-center text-slate-400 font-mono text-[11px]">
-                QR SKU Finder v2.5 • Warehouse Vault WMS
-              </div>
-            </motion.div>
-          )}
-
-          {/* VERIFY MODAL */}
-          <AnimatePresence>
-            {verifyData && (
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-label="Konfirmasi Lokasi"
-                className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-              >
-                <motion.div 
-                  initial={{ opacity: 0 }} 
-                  animate={{ opacity: 1 }} 
-                  exit={{ opacity: 0 }} 
-                  className="absolute inset-0 bg-slate-900/60"
-                  onClick={() => setVerifyData(null)}
-                />
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.96, y: 16 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.96, y: 16 }}
-                  className="relative w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden max-h-[90vh] overflow-y-auto"
-                >
-                  <div className="bg-slate-900 p-6 text-center relative overflow-hidden">
-                    <div className="relative z-10">
-                      <div className="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center mx-auto mb-3">
-                        <CheckCircle2 className="w-6 h-6 text-white" aria-hidden="true" />
-                      </div>
-                      <h3 className="text-xl font-bold text-white tracking-tight mb-1">Konfirmasi Lokasi</h3>
-                      <p className="text-slate-300 text-xs font-medium">Pastikan fisik barang sesuai dengan rak.</p>
-                    </div>
-                  </div>
-                  
-                  <div className="p-5 space-y-4">
-                    {verifyData.isManual ? (
-                      <>
-                        <div className="bg-amber-50 rounded-xl p-3.5 border border-amber-200 flex flex-col items-center relative">
-                          <span className="text-[11px] font-bold text-amber-900 uppercase tracking-wider mb-2">Pilih SKU (Manual, {skuVerificationMaster.length} data)</span>
-                          <button
-                            type="button"
-                            onClick={() => { setIsSkuPickerOpen(true); setSkuPickerSearch(manualVerifyForm.sku || ''); }}
-                            className="w-full text-center text-base font-bold text-slate-900 bg-white border border-slate-300 rounded-xl p-3 outline-none hover:border-blue-500 transition-colors cursor-pointer min-h-[48px]"
-                          >
-                            {manualVerifyForm.sku || <span className="text-slate-600 font-semibold text-sm">Ketuk untuk pilih SKU...</span>}
-                          </button>
-                        </div>
-                        
-                        {/* Rack Status Selector */}
-                        <div className="bg-slate-50 rounded-xl p-3 border border-slate-200">
-                          <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-2 block text-center">Status Lokasi Rak</span>
-                          <div className="grid grid-cols-3 gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setManualVerifyForm(prev => ({ ...prev, rackStatus: 'ASSIGNED' }))}
-                              className={`min-h-[60px] py-2.5 px-2 rounded-xl text-[11px] font-bold transition-colors text-center leading-tight ${
-                                manualVerifyForm.rackStatus === 'ASSIGNED' 
-                                  ? 'bg-blue-600 text-white' 
-                                  : 'bg-white text-slate-700 border border-slate-200 hover:border-blue-400'
-                              }`}
-                            >
-                              <div className="flex flex-col items-center gap-1 justify-center">
-                                <MapPin className={`w-5 h-5 ${manualVerifyForm.rackStatus === 'ASSIGNED' ? 'text-white' : 'text-blue-600'}`} aria-hidden="true" />
-                                <span>Ada Rak</span>
-                              </div>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setManualVerifyForm(prev => ({ ...prev, rackStatus: 'BARANG_BARU' }))}
-                              className={`min-h-[60px] py-2.5 px-2 rounded-xl text-[11px] font-bold transition-colors text-center leading-tight ${
-                                manualVerifyForm.rackStatus === 'BARANG_BARU' 
-                                  ? 'bg-amber-600 text-white' 
-                                  : 'bg-white text-slate-700 border border-slate-200 hover:border-amber-400'
-                              }`}
-                            >
-                              <div className="flex flex-col items-center gap-1 justify-center">
-                                <Package className={`w-5 h-5 ${manualVerifyForm.rackStatus === 'BARANG_BARU' ? 'text-white' : 'text-amber-700'}`} aria-hidden="true" />
-                                <span>Barang Baru</span>
-                              </div>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setManualVerifyForm(prev => ({ ...prev, rackStatus: 'BELUM_ADA_RAK' }))}
-                              className={`min-h-[60px] py-2.5 px-2 rounded-xl text-[11px] font-bold transition-colors text-center leading-tight ${
-                                manualVerifyForm.rackStatus === 'BELUM_ADA_RAK' 
-                                  ? 'bg-slate-800 text-white' 
-                                  : 'bg-white text-slate-700 border border-slate-200 hover:border-slate-400'
-                              }`}
-                            >
-                              <div className="flex flex-col items-center gap-1 justify-center">
-                                <Construction className={`w-5 h-5 ${manualVerifyForm.rackStatus === 'BELUM_ADA_RAK' ? 'text-white' : 'text-slate-700'}`} aria-hidden="true" />
-                                <span>Belum Ada Rak</span>
-                              </div>
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Conditional Rack Location Form (2 Kolom: ID & Rak) */}
-                        {manualVerifyForm.rackStatus === 'ASSIGNED' ? (
-                          <div className="bg-blue-50/70 rounded-xl p-4 border border-blue-200 flex flex-col items-center">
-                            <span className="text-[11px] font-bold text-blue-800 uppercase tracking-wider mb-2">Lokasi Rak Manual (ID - Rak)</span>
-                            <div className="flex items-center justify-center gap-2 text-xl font-bold text-slate-900">
-                              <input 
-                                type="text"
-                                aria-label="Kolom ID Rak"
-                                value={manualVerifyForm.part1}
-                                onChange={(e) => {
-                                  const val = e.target.value.toUpperCase();
-                                  setManualVerifyForm(prev => ({ ...prev, part1: val }));
-                                }}
-                                className="w-24 min-h-[44px] text-center bg-white border-2 border-slate-300 rounded-xl p-2 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-200 uppercase font-mono font-bold text-lg"
-                                placeholder="A1"
-                              />
-                              <span className="text-slate-500 font-bold">-</span>
-                              <input 
-                                type="text"
-                                aria-label="Nomor Rak"
-                                value={manualVerifyForm.part2}
-                                onChange={(e) => {
-                                  const val = e.target.value;
-                                  setManualVerifyForm(prev => ({ ...prev, part2: val }));
-                                }}
-                                className="w-24 min-h-[44px] text-center bg-white border-2 border-slate-300 rounded-xl p-2 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-200 font-mono font-bold text-lg"
-                                placeholder="01"
-                              />
-                            </div>
-                          </div>
-                        ) : manualVerifyForm.rackStatus === 'BARANG_BARU' ? (
-                          <div className="bg-amber-50 rounded-xl p-4 border border-amber-200 flex flex-col items-center text-center">
-                            <Package className="w-10 h-10 text-amber-700 mb-2" strokeWidth={1.75} aria-hidden="true" />
-                            <span className="text-sm font-bold text-amber-900">Barang Baru</span>
-                            <p className="text-xs text-amber-800 mt-1 leading-relaxed">Barang ini belum memiliki lokasi rak. Akan dicatat tanpa lokasi.</p>
-                          </div>
-                        ) : (
-                          <div className="bg-slate-100 rounded-xl p-4 border border-slate-200 flex flex-col items-center text-center">
-                            <Construction className="w-10 h-10 text-slate-700 mb-2" strokeWidth={1.75} aria-hidden="true" />
-                            <span className="text-sm font-bold text-slate-900">Belum Ada Rak</span>
-                            <p className="text-xs text-slate-700 mt-1 leading-relaxed">Menunggu rak gudang tersedia. Akan dicatat untuk penempatan nanti.</p>
-                          </div>
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-200 flex flex-col items-center">
-                          <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">SKU Barang</span>
-                          <span className="text-base font-bold text-slate-900 text-center break-words">{verifyData.sku}</span>
-                        </div>
-                        
-                        <div className="bg-blue-50 rounded-xl p-3.5 border border-blue-200 flex flex-col items-center">
-                          <span className="text-[11px] font-bold text-blue-800 uppercase tracking-wider mb-1">Lokasi Rak</span>
-                          <span className="text-xl font-mono font-black text-blue-800">{verifyData.shelfId}</span>
-                        </div>
-                      </>
-                    )}
-
-                    <div className="flex gap-2.5 pt-2">
-                      <button 
-                        type="button"
-                        onClick={() => setVerifyData(null)}
-                        className="flex-1 min-h-[44px] py-3 rounded-xl border border-slate-300 text-slate-700 font-bold hover:bg-slate-100 transition-colors text-xs"
-                      >
-                        Batal
-                      </button>
-                      <button 
-                        type="button"
-                        onClick={handleConfirmVerify}
-                        className="flex-1 min-h-[44px] py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition-colors active:scale-[0.98] text-xs"
-                      >
-                        Ya, Sesuai
-                      </button>
-                    </div>
-                  </div>
-                </motion.div>
-              </div>
-            )}
-          </AnimatePresence>
-
-          {/* FULLSCREEN SKU PICKER OVERLAY (Mobile-friendly) */}
-          <AnimatePresence>
-            {isSkuPickerOpen && (
-              <motion.div
-                role="dialog"
-                aria-modal="true"
-                aria-label="Pilih SKU Verifikasi"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="fixed inset-0 z-[200] bg-white flex flex-col"
-              >
-                {/* Header with search */}
-                <div className="bg-slate-900 px-4 pt-5 pb-4 border-b border-slate-800">
-                  <div className="flex items-center gap-3 mb-3.5">
+                {/* Menu Actions */}
+                <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 shadow-sm overflow-hidden">
+                  {isAdmin && (
                     <button
                       type="button"
-                      aria-label="Tutup daftar SKU"
-                      onClick={() => { setIsSkuPickerOpen(false); setSkuPickerSearch(''); }}
-                      className="min-w-[44px] min-h-[44px] bg-slate-800 hover:bg-slate-700 rounded-xl flex items-center justify-center border border-slate-700 text-white transition-colors"
+                      onClick={() => navigate('/admin')}
+                      className="w-full min-h-[56px] flex items-center justify-between p-4 hover:bg-slate-50 transition-colors text-left"
                     >
-                      <X className="w-5 h-5" aria-hidden="true" />
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 bg-slate-100 rounded-lg flex items-center justify-center text-slate-700">
+                          <ShieldCheck className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <span className="block text-sm font-bold text-slate-900">Panel Admin</span>
+                          <span className="block text-xs text-slate-500">Kelola SKU, Rak Master, dan Log</span>
+                        </div>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
                     </button>
-                    <div>
-                      <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">Pilih SKU</h3>
-                      <p className="text-slate-300 text-xs font-medium">{skuVerificationMaster.length} SKU tersedia</p>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="w-full min-h-[56px] flex items-center justify-between p-4 hover:bg-red-50/50 transition-colors text-left group"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 bg-red-50 rounded-lg flex items-center justify-center text-red-600">
+                        <LogOut className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <span className="block text-sm font-bold text-red-600">Keluar Sistem</span>
+                        <span className="block text-xs text-slate-500">Akhiri sesi operator saat ini</span>
+                      </div>
                     </div>
-                  </div>
-                  <div className="relative">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" aria-hidden="true" />
-                    <input
-                      type="text"
-                      aria-label="Cari SKU"
-                      autoFocus
-                      value={skuPickerSearch}
-                      onChange={(e) => setSkuPickerSearch(e.target.value.toUpperCase())}
-                      placeholder="Cari SKU..."
-                      className="w-full min-h-[44px] pl-10 pr-12 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-500 font-semibold text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30"
-                    />
-                    {skuPickerSearch && (
-                      <button
-                        type="button"
-                        aria-label="Bersihkan pencarian SKU"
-                        onClick={() => setSkuPickerSearch('')}
-                        className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] text-slate-500 hover:text-slate-800 rounded-lg flex items-center justify-center"
-                      >
-                        <X className="w-4 h-4" aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
+                    <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-red-400" />
+                  </button>
                 </div>
 
-                {/* SKU List */}
-                <div className="flex-1 overflow-y-auto">
-                  {(() => {
-                    const q = skuPickerSearch.toLowerCase().trim();
-                    const filtered = q
-                      ? skuVerificationMaster.filter(s => s.toLowerCase().includes(q))
-                      : skuVerificationMaster;
-                    
-                    if (filtered.length === 0) {
-                      return (
-                        <div className="flex flex-col items-center justify-center py-20 px-6 text-center">
-                          <Search className="w-12 h-12 text-slate-200 mb-4" />
-                          <p className="text-slate-400 font-bold text-sm">
-                            {skuVerificationMaster.length === 0 
-                              ? 'Tabel sku_verification_master kosong. Pastikan data sudah di-import dan RLS policy sudah benar.' 
-                              : `Tidak ada SKU yang cocok dengan "${skuPickerSearch}"`
-                            }
-                          </p>
-                        </div>
-                      );
-                    }
-
-                    return filtered.slice(0, 200).map((sku, idx) => (
-                      <button
-                        key={sku}
-                        onClick={() => {
-                          setManualVerifyForm(prev => ({ ...prev, sku }));
-                          setIsSkuPickerOpen(false);
-                          setSkuPickerSearch('');
-                        }}
-                        className={`w-full text-left px-5 py-4 flex items-center justify-between border-b border-slate-100 active:bg-orange-50 transition-colors ${
-                          manualVerifyForm.sku === sku ? 'bg-orange-50' : 'bg-white'
-                        }`}
-                      >
-                        <span className="font-bold text-slate-800 text-[14px]">{sku}</span>
-                        {manualVerifyForm.sku === sku && (
-                          <CheckCircle2 className="w-5 h-5 text-orange-500 flex-shrink-0" />
-                        )}
-                      </button>
-                    ));
-                  })()}
-                  {skuVerificationMaster.length > 200 && !skuPickerSearch && (
-                    <div className="px-5 py-3 text-center text-xs text-slate-400 font-semibold bg-slate-50">
-                      Menampilkan 200 dari {skuVerificationMaster.length}. Gunakan pencarian untuk mempersempit.
-                    </div>
-                  )}
+                {/* System Note */}
+                <div className="p-3 text-center text-slate-400 font-mono text-[11px]">
+                  QR SKU Finder v2.5 • Warehouse Vault WMS
                 </div>
               </motion.div>
             )}
-          </AnimatePresence>
-        </MainLayout>
-      } />
+
+            {/* VERIFY MODAL */}
+            <AnimatePresence>
+              {verifyData && (
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Konfirmasi Lokasi"
+                  className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+                >
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="absolute inset-0 bg-slate-900/60"
+                    onClick={() => setVerifyData(null)}
+                  />
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.96, y: 16 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.96, y: 16 }}
+                    className="relative w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden max-h-[90vh] overflow-y-auto"
+                  >
+                    <div className="bg-slate-900 p-6 text-center relative overflow-hidden">
+                      <div className="relative z-10">
+                        <div className="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center mx-auto mb-3">
+                          <CheckCircle2 className="w-6 h-6 text-white" aria-hidden="true" />
+                        </div>
+                        <h3 className="text-xl font-bold text-white tracking-tight mb-1">Konfirmasi Lokasi</h3>
+                        <p className="text-slate-300 text-xs font-medium">Pastikan fisik barang sesuai dengan rak.</p>
+                      </div>
+                    </div>
+
+                    <div className="p-5 space-y-4">
+                      {verifyData.isManual ? (
+                        <>
+                          <div className="bg-amber-50 rounded-xl p-3.5 border border-amber-200 flex flex-col items-center relative">
+                            <span className="text-[11px] font-bold text-amber-900 uppercase tracking-wider mb-2">Pilih SKU (Manual, {skuVerificationMaster.length} data)</span>
+                            <button
+                              type="button"
+                              onClick={() => { setIsSkuPickerOpen(true); setSkuPickerSearch(manualVerifyForm.sku || ''); }}
+                              className="w-full text-center text-base font-bold text-slate-900 bg-white border border-slate-300 rounded-xl p-3 outline-none hover:border-blue-500 transition-colors cursor-pointer min-h-[48px]"
+                            >
+                              {manualVerifyForm.sku || <span className="text-slate-600 font-semibold text-sm">Ketuk untuk pilih SKU...</span>}
+                            </button>
+                          </div>
+
+                          {/* Rack Status Selector */}
+                          <div className="bg-slate-50 rounded-xl p-3 border border-slate-200">
+                            <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-2 block text-center">Status Lokasi Rak</span>
+                            <div className="grid grid-cols-3 gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setManualVerifyForm(prev => ({ ...prev, rackStatus: 'ASSIGNED' }))}
+                                className={`min-h-[60px] py-2.5 px-2 rounded-xl text-[11px] font-bold transition-colors text-center leading-tight ${manualVerifyForm.rackStatus === 'ASSIGNED'
+                                  ? 'bg-blue-600 text-white'
+                                  : 'bg-white text-slate-700 border border-slate-200 hover:border-blue-400'
+                                  }`}
+                              >
+                                <div className="flex flex-col items-center gap-1 justify-center">
+                                  <MapPin className={`w-5 h-5 ${manualVerifyForm.rackStatus === 'ASSIGNED' ? 'text-white' : 'text-blue-600'}`} aria-hidden="true" />
+                                  <span>Ada Rak</span>
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setManualVerifyForm(prev => ({ ...prev, rackStatus: 'BARANG_BARU' }))}
+                                className={`min-h-[60px] py-2.5 px-2 rounded-xl text-[11px] font-bold transition-colors text-center leading-tight ${manualVerifyForm.rackStatus === 'BARANG_BARU'
+                                  ? 'bg-amber-600 text-white'
+                                  : 'bg-white text-slate-700 border border-slate-200 hover:border-amber-400'
+                                  }`}
+                              >
+                                <div className="flex flex-col items-center gap-1 justify-center">
+                                  <Package className={`w-5 h-5 ${manualVerifyForm.rackStatus === 'BARANG_BARU' ? 'text-white' : 'text-amber-700'}`} aria-hidden="true" />
+                                  <span>Barang Baru</span>
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setManualVerifyForm(prev => ({ ...prev, rackStatus: 'BELUM_ADA_RAK' }))}
+                                className={`min-h-[60px] py-2.5 px-2 rounded-xl text-[11px] font-bold transition-colors text-center leading-tight ${manualVerifyForm.rackStatus === 'BELUM_ADA_RAK'
+                                  ? 'bg-slate-800 text-white'
+                                  : 'bg-white text-slate-700 border border-slate-200 hover:border-slate-400'
+                                  }`}
+                              >
+                                <div className="flex flex-col items-center gap-1 justify-center">
+                                  <Construction className={`w-5 h-5 ${manualVerifyForm.rackStatus === 'BELUM_ADA_RAK' ? 'text-white' : 'text-slate-700'}`} aria-hidden="true" />
+                                  <span>Belum Ada Rak</span>
+                                </div>
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Conditional Rack Location Form (2 Kolom: ID & Rak) */}
+                          {manualVerifyForm.rackStatus === 'ASSIGNED' ? (
+                            <div className="bg-blue-50/70 rounded-xl p-4 border border-blue-200 flex flex-col items-center">
+                              <span className="text-[11px] font-bold text-blue-800 uppercase tracking-wider mb-2">Lokasi Rak Manual (ID - Rak)</span>
+                              <div className="flex items-center justify-center gap-2 text-xl font-bold text-slate-900">
+                                <input
+                                  type="text"
+                                  aria-label="Kolom ID Rak"
+                                  value={manualVerifyForm.part1}
+                                  onChange={(e) => {
+                                    const val = e.target.value.toUpperCase();
+                                    setManualVerifyForm(prev => ({ ...prev, part1: val }));
+                                  }}
+                                  className="w-24 min-h-[44px] text-center bg-white border-2 border-slate-300 rounded-xl p-2 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-200 uppercase font-mono font-bold text-lg"
+                                  placeholder="A1"
+                                />
+                                <span className="text-slate-500 font-bold">-</span>
+                                <input
+                                  type="text"
+                                  aria-label="Nomor Rak"
+                                  value={manualVerifyForm.part2}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setManualVerifyForm(prev => ({ ...prev, part2: val }));
+                                  }}
+                                  className="w-24 min-h-[44px] text-center bg-white border-2 border-slate-300 rounded-xl p-2 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-200 font-mono font-bold text-lg"
+                                  placeholder="01"
+                                />
+                              </div>
+                            </div>
+                          ) : manualVerifyForm.rackStatus === 'BARANG_BARU' ? (
+                            <div className="bg-amber-50 rounded-xl p-4 border border-amber-200 flex flex-col items-center text-center">
+                              <Package className="w-10 h-10 text-amber-700 mb-2" strokeWidth={1.75} aria-hidden="true" />
+                              <span className="text-sm font-bold text-amber-900">Barang Baru</span>
+                              <p className="text-xs text-amber-800 mt-1 leading-relaxed">Barang ini belum memiliki lokasi rak. Akan dicatat tanpa lokasi.</p>
+                            </div>
+                          ) : (
+                            <div className="bg-slate-100 rounded-xl p-4 border border-slate-200 flex flex-col items-center text-center">
+                              <Construction className="w-10 h-10 text-slate-700 mb-2" strokeWidth={1.75} aria-hidden="true" />
+                              <span className="text-sm font-bold text-slate-900">Belum Ada Rak</span>
+                              <p className="text-xs text-slate-700 mt-1 leading-relaxed">Menunggu rak gudang tersedia. Akan dicatat untuk penempatan nanti.</p>
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-200 flex flex-col items-center">
+                            <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">SKU Barang</span>
+                            <span className="text-base font-bold text-slate-900 text-center break-words">{verifyData.sku}</span>
+                          </div>
+
+                          <div className="bg-blue-50 rounded-xl p-3.5 border border-blue-200 flex flex-col items-center">
+                            <span className="text-[11px] font-bold text-blue-800 uppercase tracking-wider mb-1">Lokasi Rak</span>
+                            <span className="text-xl font-mono font-black text-blue-800">{verifyData.shelfId}</span>
+                          </div>
+                        </>
+                      )}
+
+                      <div className="flex gap-2.5 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setVerifyData(null)}
+                          className="flex-1 min-h-[44px] py-3 rounded-xl border border-slate-300 text-slate-700 font-bold hover:bg-slate-100 transition-colors text-xs"
+                        >
+                          Batal
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleConfirmVerify}
+                          className="flex-1 min-h-[44px] py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition-colors active:scale-[0.98] text-xs"
+                        >
+                          Ya, Sesuai
+                        </button>
+                      </div>
+                    </div>
+                  </motion.div>
+                </div>
+              )}
+            </AnimatePresence>
+
+            {/* FULLSCREEN SKU PICKER OVERLAY (Mobile-friendly) */}
+            <AnimatePresence>
+              {isSkuPickerOpen && (
+                <motion.div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Pilih SKU Verifikasi"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="fixed inset-0 z-[200] bg-white flex flex-col"
+                >
+                  {/* Header with search */}
+                  <div className="bg-slate-900 px-4 pt-5 pb-4 border-b border-slate-800">
+                    <div className="flex items-center gap-3 mb-3.5">
+                      <button
+                        type="button"
+                        aria-label="Tutup daftar SKU"
+                        onClick={() => { setIsSkuPickerOpen(false); setSkuPickerSearch(''); }}
+                        className="min-w-[44px] min-h-[44px] bg-slate-800 hover:bg-slate-700 rounded-xl flex items-center justify-center border border-slate-700 text-white transition-colors"
+                      >
+                        <X className="w-5 h-5" aria-hidden="true" />
+                      </button>
+                      <div>
+                        <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">Pilih SKU</h3>
+                        <p className="text-slate-300 text-xs font-medium">{skuVerificationMaster.length} SKU tersedia</p>
+                      </div>
+                    </div>
+                    <div className="relative">
+                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" aria-hidden="true" />
+                      <input
+                        type="text"
+                        aria-label="Cari SKU"
+                        autoFocus
+                        value={skuPickerSearch}
+                        onChange={(e) => setSkuPickerSearch(e.target.value.toUpperCase())}
+                        placeholder="Cari SKU..."
+                        className="w-full min-h-[44px] pl-10 pr-12 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-500 font-semibold text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30"
+                      />
+                      {skuPickerSearch && (
+                        <button
+                          type="button"
+                          aria-label="Bersihkan pencarian SKU"
+                          onClick={() => setSkuPickerSearch('')}
+                          className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] text-slate-500 hover:text-slate-800 rounded-lg flex items-center justify-center"
+                        >
+                          <X className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* SKU List */}
+                  <div className="flex-1 overflow-y-auto">
+                    {(() => {
+                      const q = skuPickerSearch.toLowerCase().trim();
+                      const filtered = q
+                        ? skuVerificationMaster.filter(s => s.toLowerCase().includes(q))
+                        : skuVerificationMaster;
+
+                      if (filtered.length === 0) {
+                        return (
+                          <div className="flex flex-col items-center justify-center py-20 px-6 text-center">
+                            <Search className="w-12 h-12 text-slate-200 mb-4" />
+                            <p className="text-slate-400 font-bold text-sm">
+                              {skuVerificationMaster.length === 0
+                                ? 'Tabel sku_verification_master kosong. Pastikan data sudah di-import dan RLS policy sudah benar.'
+                                : `Tidak ada SKU yang cocok dengan "${skuPickerSearch}"`
+                              }
+                            </p>
+                          </div>
+                        );
+                      }
+
+                      return filtered.slice(0, 200).map((sku, idx) => (
+                        <button
+                          key={sku}
+                          onClick={() => {
+                            setManualVerifyForm(prev => ({ ...prev, sku }));
+                            setIsSkuPickerOpen(false);
+                            setSkuPickerSearch('');
+                          }}
+                          className={`w-full text-left px-5 py-4 flex items-center justify-between border-b border-slate-100 active:bg-orange-50 transition-colors ${manualVerifyForm.sku === sku ? 'bg-orange-50' : 'bg-white'
+                            }`}
+                        >
+                          <span className="font-bold text-slate-800 text-[14px]">{sku}</span>
+                          {manualVerifyForm.sku === sku && (
+                            <CheckCircle2 className="w-5 h-5 text-orange-500 flex-shrink-0" />
+                          )}
+                        </button>
+                      ));
+                    })()}
+                    {skuVerificationMaster.length > 200 && !skuPickerSearch && (
+                      <div className="px-5 py-3 text-center text-xs text-slate-400 font-semibold bg-slate-50">
+                        Menampilkan 200 dari {skuVerificationMaster.length}. Gunakan pencarian untuk mempersempit.
+                      </div>
+                    )}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </MainLayout>
+        } />
 
         {user && isAdmin && (
           <Route path="/admin" element={<AdminPanel user={user} inventory={inventory} inventory2={inventory2} inventory3={inventory3} inventory4={inventory4} inventory5={inventory5} allInventoryMaster={allInventoryMaster} stageSettings={stageSettings} activeMappingStage={activeMappingStage} realtimeStatus={realtimeStatus} skuMaster={skuMaster} racksMaster={racksMaster} addToast={addToast} onRefresh={fetchData} />} />
@@ -6069,7 +6233,7 @@ export default function App() {
             aria-label="Revisi Pemetaan Duplikat"
             className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/55"
           >
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96 }}
@@ -6216,18 +6380,16 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setAddPrintMode('bulk')}
-                  className={`flex-1 min-h-[40px] py-1.5 px-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                    addPrintMode === 'bulk' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                  className={`flex-1 min-h-[40px] py-1.5 px-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${addPrintMode === 'bulk' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                    }`}
                 >
                   Tempel Banyak SKU (Bulk)
                 </button>
                 <button
                   type="button"
                   onClick={() => setAddPrintMode('single')}
-                  className={`flex-1 min-h-[40px] py-1.5 px-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                    addPrintMode === 'single' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                  className={`flex-1 min-h-[40px] py-1.5 px-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${addPrintMode === 'single' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                    }`}
                 >
                   Input Satuan
                 </button>
@@ -6471,20 +6633,18 @@ export default function App() {
       <div className="fixed top-24 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none flex flex-col items-center w-[85%] max-w-sm">
         <AnimatePresence>
           {toasts.map(toast => (
-            <motion.div 
+            <motion.div
               key={toast.id}
               initial={{ opacity: 0, y: -40, scale: 0.9 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -20, scale: 0.9 }}
-              className={`px-5 py-3.5 rounded-xl shadow-2xl flex items-center gap-3 w-full border mt-2 ${
-                toast.type === 'success' ? 'bg-emerald-900 border-emerald-500 text-white' : 
+              className={`px-5 py-3.5 rounded-xl shadow-2xl flex items-center gap-3 w-full border mt-2 ${toast.type === 'success' ? 'bg-emerald-900 border-emerald-500 text-white' :
                 toast.type === 'error' ? 'bg-red-900 border-red-500 text-white' : 'bg-slate-800 border-slate-600 text-white'
-              }`}
+                }`}
             >
-              <div className={`w-3.5 h-3.5 rounded-full flex-shrink-0 ${
-                toast.type === 'success' ? 'bg-emerald-400' : 
+              <div className={`w-3.5 h-3.5 rounded-full flex-shrink-0 ${toast.type === 'success' ? 'bg-emerald-400' :
                 toast.type === 'error' ? 'bg-red-400' : 'bg-slate-400'
-              }`} />
+                }`} />
               <p className="text-[13px] font-bold tracking-tight">{toast.message}</p>
             </motion.div>
           ))}

@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 @layer base {
+
   html,
   body {
     overflow-x: clip;
@@ -33,16 +34,24 @@
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
+
   .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
+
   .pb-safe {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
 
+/* Blok khusus cetak: tidak pernah tampil di layar */
+.print-only {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {
@@ -54,22 +63,72 @@
 }
 
 @media print {
+  @page {
+    margin: 10mm;
+  }
+
   body {
     background: #ffffff !important;
     color: #000000 !important;
   }
-  .no-print, header, nav, .bottom-nav-container, button {
+
+  .no-print,
+  header,
+  nav,
+  .bottom-nav-container,
+  button {
     display: none !important;
   }
+
+  /* Tabel berhalaman tetap ada di DOM tapi tidak ikut tercetak */
+  .screen-only {
+    display: none !important;
+  }
+
   .print-area {
     display: block !important;
     width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
   }
+
+  /* Tailwind space-y menambah margin pada sibling yang disembunyikan; buang saat cetak */
+  .print-area>* {
+    margin-top: 0 !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-header {
+    display: flex !important;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid #000000;
+    padding-bottom: 4px;
+    margin-bottom: 10px;
+    font-size: 11pt;
+  }
+
   .print-grid {
     display: grid !important;
     grid-template-columns: 1fr 1fr !important;
-    gap: 16px !important;
+    gap: 12px !important;
+  }
+
+  .print-grid thead {
+    display: table-header-group;
+  }
+
+  .print-grid tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-grid th,
+  .print-grid td {
+    border-color: #cbd5e1 !important;
   }
 }
