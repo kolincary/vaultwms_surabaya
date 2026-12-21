@@ -119,6 +119,8 @@ type ImportRow = {
   sku: string;
   sub_type: string | null;
   line: number;
+  id_custom: string;
+  lokasi_rak: string;
 };
 
 type ImportPreview = {
@@ -128,8 +130,9 @@ type ImportPreview = {
 };
 
 type ImportColumnMap = {
-  shelf: number;
+  idCustom: number;
   sku: number;
+  lokasiRak: number;
   subType: number;
 };
 
@@ -137,9 +140,9 @@ const IMPORT_CHUNK_SIZE = 500;
 const IMPORT_PREVIEW_LIMIT = 8;
 
 const IMPORT_TEXT_SAMPLE = [
-  'A1-01-BOX;PULPEN-STANDARD-HITAM',
-  'A1-02;BUKU-TULIS-SIDU-38;PACK',
-  'B2-15-1 PCS;SPIDOL-SNOWMAN-HITAM'
+  '107-PCS;MATHSET-MS-421;A12',
+  '108-BOX;BUKU-TULIS-SIDU-38;A13',
+  '109-PACK;SPIDOL-SNOWMAN-HITAM;B2'
 ].join('\n');
 
 const IMPORT_TEMPLATE_FILE_NAME = 'Template_Import_Pemetaan.xlsx';
@@ -159,16 +162,17 @@ const splitShelfId = (shelfId: string) => {
   };
 };
 
-const IMPORT_HEADER_SHELF = /(koordinat|coordinate|shelf|rak|rack)/;
+const IMPORT_HEADER_ID_CUSTOM = /(id custom|kode custom|id khusus|id internal|id barang|id produk|^id$)/;
 const IMPORT_HEADER_SKU = /(sku|kode|kode barang|item|barang)/;
-const IMPORT_HEADER_SUBTYPE = /(kemasan|packaging|sub|tipe|type)/;
+const IMPORT_HEADER_LOKASI = /(lokasi|location|posisi|koordinat|coordinate|shelf|rak|rack)/;
+const IMPORT_HEADER_SUBTYPE = /(kemasan|packaging|sub tipe|subtype|tipe|type)/;
 
 const resolveImportColumns = (cells: string[]): ImportColumnMap | null => {
-  const map: ImportColumnMap = { shelf: -1, sku: -1, subType: -1 };
+  const map: ImportColumnMap = { idCustom: -1, sku: -1, lokasiRak: -1, subType: -1 };
 
-  // Baris data seperti "RAK-01;SKU-ABC" mengandung kata header sekaligus angka.
-  // Header sungguhan tidak memuat angka, jadi baris berangka tidak pernah
-  // diperlakukan sebagai header dan tidak ikut terbuang.
+  // Baris data seperti "107-PCS;MATHSET-MS-421;A12" mengandung kata header
+  // sekaligus angka. Header sungguhan tidak memuat angka, jadi baris berangka
+  // tidak pernah diperlakukan sebagai header dan tidak ikut terbuang.
   if (cells.some(cell => /\d/.test(String(cell ?? '')))) return null;
 
   cells.forEach((cell, index) => {
@@ -179,17 +183,18 @@ const resolveImportColumns = (cells: string[]): ImportColumnMap | null => {
       .trim();
     if (!key) return;
 
-    if (map.shelf === -1 && IMPORT_HEADER_SHELF.test(key)) map.shelf = index;
+    if (map.idCustom === -1 && IMPORT_HEADER_ID_CUSTOM.test(key)) map.idCustom = index;
     else if (map.sku === -1 && IMPORT_HEADER_SKU.test(key)) map.sku = index;
+    else if (map.lokasiRak === -1 && IMPORT_HEADER_LOKASI.test(key)) map.lokasiRak = index;
     else if (map.subType === -1 && IMPORT_HEADER_SUBTYPE.test(key)) map.subType = index;
   });
 
-  return map.shelf !== -1 && map.sku !== -1 ? map : null;
+  return map.sku !== -1 && map.lokasiRak !== -1 ? map : null;
 };
 
 const isHeaderRow = (cells: string[]) => {
   const joined = cells.join(' ').toLowerCase();
-  return /(rak|shelf|koordinat|sku|kode|kemasan|sub)/.test(joined) && !/\d/.test(joined);
+  return /(rak|shelf|koordinat|lokasi|sku|kode|kemasan|sub|custom)/.test(joined) && !/\d/.test(joined);
 };
 
 const splitImportTextLine = (line: string): string[] => {
@@ -1201,8 +1206,9 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
     const seenShelf = new Set<string>();
     const seenSku = new Set<string>();
 
-    // Kolom dipetakan dari header bila ada, supaya file hasil ekspor
-    // (Waktu Input | Koordinat Rak | SKU | Penginput) tidak salah kolom.
+    // Kolom dipetakan dari header bila ada, supaya urutan kolom bebas dan
+    // file hasil ekspor (Waktu Input | Koordinat Rak | SKU | Penginput)
+    // tidak salah kolom.
     let columns: ImportColumnMap | null = null;
     const headerIndex = rawRows.findIndex(cells => {
       const cleaned = (cells || []).map(c => String(c ?? '').trim());
@@ -1218,27 +1224,41 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
       if (cleaned.every(c => !c)) return;
       if (idx === headerIndex && (columns || isHeaderRow(cleaned))) return;
 
-      const shelfIndex = columns ? columns.shelf : 0;
+      const idIndex = columns ? columns.idCustom : 0;
       const skuIndex = columns ? columns.sku : 1;
-      const subTypeIndex = columns ? columns.subType : 2;
+      const lokasiIndex = columns ? columns.lokasiRak : 2;
+      const subTypeIndex = columns ? columns.subType : -1;
 
-      const shelfRaw = cleaned[shelfIndex] || '';
+      const idRaw = idIndex >= 0 ? cleaned[idIndex] || '' : '';
       const skuRaw = cleaned[skuIndex] || '';
-      const subTypeRaw = subTypeIndex >= 0 ? cleaned[subTypeIndex] || '' : '';
+      const lokasiRaw = lokasiIndex >= 0 ? cleaned[lokasiIndex] || '' : '';
 
-      if (!shelfRaw || !skuRaw) {
-        skipped.push({ line, reason: 'Kolom rak atau SKU kosong' });
+      if (!skuRaw || !lokasiRaw) {
+        skipped.push({ line, reason: 'Kolom SKU atau Lokasi Rak kosong' });
         return;
       }
 
-      const shelfId = normalizeShelfId(shelfRaw);
       const sku = skuRaw.toUpperCase();
-      const parts = splitShelfId(shelfId);
+      let shelfId: string;
+      let subType: string | null = null;
 
-      if (!parts.idPart || !parts.rakPart) {
-        skipped.push({ line, reason: `Koordinat "${shelfRaw}" tidak berformat ID-Rak` });
-        return;
+      if (idRaw) {
+        // Format utama: ID Custom + Lokasi Rak digabung jadi shelf_id.
+        shelfId = normalizeShelfId(`${idRaw}-${lokasiRaw}`);
+        if (subTypeIndex >= 0 && cleaned[subTypeIndex]) {
+          subType = cleaned[subTypeIndex].toUpperCase() || null;
+        }
+      } else {
+        // File lama/hasil ekspor: koordinat sudah berupa shelf_id utuh.
+        shelfId = normalizeShelfId(lokasiRaw);
+        const parts = splitShelfId(shelfId);
+        if (!parts.idPart || !parts.rakPart) {
+          skipped.push({ line, reason: `Lokasi "${lokasiRaw}" belum berformat ID-Rak` });
+          return;
+        }
+        subType = (cleaned[subTypeIndex] || parts.subType || '').toUpperCase() || null;
       }
+
       if (seenShelf.has(shelfId)) {
         skipped.push({ line, reason: `Koordinat ${shelfId} dobel di dalam file` });
         return;
@@ -1253,8 +1273,10 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
       rows.push({
         shelf_id: shelfId,
         sku,
-        sub_type: (subTypeRaw || parts.subType || '').toUpperCase() || null,
-        line
+        sub_type: subType,
+        line,
+        id_custom: idRaw ? normalizeShelfId(idRaw) : '',
+        lokasi_rak: normalizeShelfId(lokasiRaw)
       });
     });
 
@@ -1263,29 +1285,31 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
   const handleDownloadImportTemplate = () => {
     const templateRows = [
-      { 'Koordinat Rak': 'A1-01', 'SKU': 'PULPEN-STANDARD-HITAM', 'Kemasan': 'BOX' },
-      { 'Koordinat Rak': 'A1-02', 'SKU': 'BUKU-TULIS-SIDU-38', 'Kemasan': 'PACK' },
-      { 'Koordinat Rak': 'B2-15', 'SKU': 'SPIDOL-SNOWMAN-HITAM', 'Kemasan': '1 PCS' }
+      { 'ID Custom': '107-PCS', 'Kode SKU': 'MATHSET-MS-421', 'Lokasi Rak': 'A12' },
+      { 'ID Custom': '108-BOX', 'Kode SKU': 'BUKU-TULIS-SIDU-38', 'Lokasi Rak': 'A13' },
+      { 'ID Custom': '109-PACK', 'Kode SKU': 'SPIDOL-SNOWMAN-HITAM', 'Lokasi Rak': 'B2' }
     ];
 
     const ws = XLSX.utils.json_to_sheet(templateRows, {
-      header: ['Koordinat Rak', 'SKU', 'Kemasan']
+      header: ['ID Custom', 'Kode SKU', 'Lokasi Rak']
     });
-    ws['!cols'] = [{ wch: 20 }, { wch: 32 }, { wch: 14 }];
+    ws['!cols'] = [{ wch: 18 }, { wch: 30 }, { wch: 14 }];
 
     // Catatan ditaruh di sheet terpisah supaya baris contoh tetap bisa
     // dihapus operator tanpa ikut menghapus instruksinya.
     const notes = XLSX.utils.aoa_to_sheet([
       ['Catatan Format Import Pemetaan'],
       [''],
-      ['Kolom A', 'Koordinat Rak', 'Wajib. Format ID-RAK atau ID-RAK-KEMASAN, contoh A1-01 atau A1-01-BOX.'],
-      ['Kolom B', 'SKU', 'Wajib. Kode barang persis seperti di master SKU, contoh PULPEN-STANDARD-HITAM.'],
-      ['Kolom C', 'Kemasan', 'Opsional. Diisi bila kemasan tidak menempel di Kolom A, contoh BOX, PACK, 1 PCS.'],
+      ['Kolom A', 'ID Custom', 'Wajib. Kode unik barang, contoh 107-PCS.'],
+      ['Kolom B', 'Kode SKU', 'Wajib. Kode barang persis seperti di master SKU, contoh MATHSET-MS-421.'],
+      ['Kolom C', 'Lokasi Rak', 'Wajib. Posisi rak, contoh A12.'],
+      [''],
+      ['Hasil simpan', 'Koordinat', 'ID Custom dan Lokasi Rak digabung dengan tanda hubung, contoh 107-PCS-A12.'],
       [''],
       ['Baris di sheet Template Import hanya contoh. Ganti dengan data asli sebelum mengunggah.'],
       ['Satu rak hanya untuk satu SKU. Baris dengan rak atau SKU yang sudah terdaftar di Tahap 1-5 akan dilewati.']
     ]);
-    notes['!cols'] = [{ wch: 12 }, { wch: 20 }, { wch: 90 }];
+    notes['!cols'] = [{ wch: 14 }, { wch: 20 }, { wch: 90 }];
 
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Template Import');
@@ -1326,8 +1350,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
       setImportPreview(null);
       addToast(
         preview.skipped.length > 0
-          ? `Tidak ada baris valid. ${preview.skipped.length} baris dilewati. Periksa format koordinat dan SKU.`
-          : 'Tidak ada baris yang bisa dibaca. Tempel data dengan format KOORDINAT_RAK;SKU.',
+          ? `Tidak ada baris valid. ${preview.skipped.length} baris dilewati. Periksa ID Custom, Kode SKU, dan Lokasi Rak.`
+          : 'Tidak ada baris yang bisa dibaca. Tempel data dengan format ID_CUSTOM;KODE_SKU;LOKASI_RAK.',
         'error'
       );
       return;
@@ -1349,7 +1373,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
       const rawRows: any[][] = XLSX.utils.sheet_to_json(firstSheet, { header: 1, blankrows: false });
       const preview = parseImportRows(rawRows, file.name);
       if (preview.rows.length === 0) {
-        throw new Error('Tidak ada baris valid. Pastikan kolom A berisi koordinat rak dan kolom B berisi SKU.');
+        throw new Error('Tidak ada baris valid. Pastikan kolom A berisi ID Custom, kolom B Kode SKU, dan kolom C Lokasi Rak.');
       }
       setImportPreview(preview);
     } catch (err: any) {
@@ -3350,21 +3374,24 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     <p className="text-xs font-bold text-slate-900">Format Kolom Excel</p>
                     <ul className="text-xs text-slate-700 space-y-1 leading-relaxed">
                       <li>
-                        <span className="font-bold text-slate-900">Kolom A (wajib)</span> Koordinat Rak —{' '}
-                        <span className="font-mono">ID-RAK</span> atau <span className="font-mono">ID-RAK-KEMASAN</span>, contoh{' '}
-                        <span className="font-mono">A1-01</span> atau <span className="font-mono">A1-01-BOX</span>.
+                        <span className="font-bold text-slate-900">Kolom A (wajib)</span> ID Custom — contoh{' '}
+                        <span className="font-mono">107-PCS</span>.
                       </li>
                       <li>
-                        <span className="font-bold text-slate-900">Kolom B (wajib)</span> SKU — kode barang persis, contoh{' '}
-                        <span className="font-mono">PULPEN-STD-AE7</span>.
+                        <span className="font-bold text-slate-900">Kolom B (wajib)</span> Kode SKU — kode barang persis, contoh{' '}
+                        <span className="font-mono">MATHSET-MS-421</span>.
                       </li>
                       <li>
-                        <span className="font-bold text-slate-900">Kolom C (opsional)</span> Kemasan — diisi bila kemasan tidak menempel di Kolom A,
-                        contoh <span className="font-mono">BOX</span>, <span className="font-mono">PACK</span>, <span className="font-mono">1 PCS</span>.
+                        <span className="font-bold text-slate-900">Kolom C (wajib)</span> Lokasi Rak — contoh{' '}
+                        <span className="font-mono">A12</span>.
                       </li>
                     </ul>
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      Baris header tidak wajib, tetapi dikenali otomatis. File hasil ekspor (dengan kolom Waktu Input dan Penginput) tetap terbaca.
+                      ID Custom dan Lokasi Rak digabung saat disimpan menjadi koordinat{' '}
+                      <span className="font-mono font-bold text-slate-800">107-PCS-A12</span>.
+                    </p>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Baris header tidak wajib, tetapi dikenali otomatis. File hasil ekspor (kolom Koordinat Rak dan SKU) tetap terbaca.
                     </p>
                   </div>
                   <div className="flex flex-col sm:flex-row gap-2">
@@ -3406,8 +3433,11 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     <p className="text-xs font-bold text-slate-900">Format Teks (1 baris = 1 data)</p>
                     <p className="text-xs text-slate-700 leading-relaxed">
                       Pemisah didukung: Tab (hasil salin dari Excel atau Google Sheets), titik koma, koma, atau garis tegak.
-                      Susunannya <span className="font-mono">KOORDINAT_RAK;SKU</span> atau{' '}
-                      <span className="font-mono">KOORDINAT_RAK;SKU;KEMASAN</span>.
+                      Susunannya <span className="font-mono">ID_CUSTOM;KODE_SKU;LOKASI_RAK</span>, sama seperti kolom Excel.
+                    </p>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      ID Custom dan Lokasi Rak digabung saat disimpan menjadi koordinat{' '}
+                      <span className="font-mono font-bold text-slate-800">107-PCS-A12</span>.
                     </p>
                     <pre className="text-xs font-mono bg-white border border-slate-200 rounded-md p-2.5 overflow-x-auto text-slate-800 whitespace-pre">{IMPORT_TEXT_SAMPLE}</pre>
                     <div className="flex flex-wrap gap-2">
@@ -3447,7 +3477,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                       onChange={e => setImportTextValue(e.target.value)}
                       rows={6}
                       spellCheck={false}
-                      placeholder={'A1-01-BOX;PULPEN-STANDARD-HITAM\nA1-02;BUKU-TULIS-SIDU-38;PACK'}
+                      placeholder={'107-PCS;MATHSET-MS-421;A12\n108-BOX;BUKU-TULIS-SIDU-38;A13'}
                       className="w-full font-mono text-xs p-3 bg-white border border-slate-300 rounded-lg outline-none transition-colors focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
                     />
                   </div>
@@ -3503,8 +3533,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed">
-                    Saat disimpan, baris yang koordinat rak atau SKU-nya sudah terdaftar di Tahap 1-5 akan dilewati.
-                    Nama SKU disimpan dalam huruf besar.
+                    Kolom Koordinat adalah hasil gabungan ID Custom dan Lokasi Rak. Baris yang koordinatnya atau SKU-nya
+                    sudah terdaftar di Tahap 1-5 akan dilewati. Nama SKU disimpan dalam huruf besar.
                   </p>
 
                   <div className="overflow-x-auto border border-slate-200 rounded-lg">
@@ -3512,18 +3542,20 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                       <thead className="bg-slate-50 border-b border-slate-200">
                         <tr className="font-bold text-slate-600 uppercase tracking-wider">
                           <th className="px-3 py-2">Baris</th>
-                          <th className="px-3 py-2">Koordinat Rak</th>
-                          <th className="px-3 py-2">SKU</th>
-                          <th className="px-3 py-2">Kemasan</th>
+                          <th className="px-3 py-2">ID Custom</th>
+                          <th className="px-3 py-2">Kode SKU</th>
+                          <th className="px-3 py-2">Lokasi Rak</th>
+                          <th className="px-3 py-2">Koordinat</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {importPreview.rows.slice(0, IMPORT_PREVIEW_LIMIT).map(row => (
                           <tr key={`import-${row.line}`}>
                             <td className="px-3 py-2 font-mono text-slate-500">{row.line}</td>
-                            <td className="px-3 py-2 font-mono font-bold text-slate-800">{row.shelf_id}</td>
+                            <td className="px-3 py-2 font-mono text-slate-700">{row.id_custom || '-'}</td>
                             <td className="px-3 py-2 font-semibold text-slate-900">{row.sku}</td>
-                            <td className="px-3 py-2 text-slate-600">{row.sub_type || '-'}</td>
+                            <td className="px-3 py-2 font-mono text-slate-700">{row.lokasi_rak || '-'}</td>
+                            <td className="px-3 py-2 font-mono font-bold text-slate-800">{row.shelf_id}</td>
                           </tr>
                         ))}
                       </tbody>
