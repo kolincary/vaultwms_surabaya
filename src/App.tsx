@@ -589,23 +589,44 @@ const formatAutoRackNumber = (value: number, pad: number) =>
 // Hasil: Map<prefix, Map<nomor, SKU pemilik>>.
 // Dibandingkan sebagai ANGKA supaya B1-34 dianggap sama dengan B1-034,
 // dan sengaja dihitung per tabel: data Tahap 1 tidak boleh tercampur ke Tahap 2 dan sebaliknya.
+const SHELF_ZONE_SEGMENT = /^[A-Z]{1,2}\d{1,4}$/;
+
+// Urutan segmen shelf_id tidak seragam: A1-103-PCS dan 103-PCS-A1 sama-sama sah,
+// jadi zona dan nomor rak dicari per segmen, bukan per posisi.
+const parseShelfParts = (shelfId: string) => {
+  const parts = String(shelfId || '').toUpperCase().split('-').filter(Boolean);
+  const zoneIndex = parts.findIndex(part => SHELF_ZONE_SEGMENT.test(part));
+  const zonePart = zoneIndex >= 0 ? parts[zoneIndex] : '';
+  const rackPart = parts.find((part, index) => index !== zoneIndex && /^\d+$/.test(part)) || '';
+
+  return {
+    zonePart,
+    zone: zonePart.replace(/\d+/g, ''),
+    zoneNum: zonePart ? parseInt(zonePart.replace(/^[A-Z]+/, ''), 10) || 0 : 0,
+    rackNum: rackPart ? parseInt(rackPart, 10) : 0
+  };
+};
+
 const buildMappedSlotIndex = (items: InventoryItem[]) => {
   const map = new Map<string, Map<number, string>>();
   for (const item of items) {
-    const parts = String(item.shelfId || '').toUpperCase().split('-');
-    if (parts.length < 2) continue;
-    const prefix = parts[0].trim();
-    const num = parseInt(parts[1], 10);
-    if (!prefix || !Number.isFinite(num)) continue;
+    const { zonePart, rackNum } = parseShelfParts(item.shelfId);
+    if (!zonePart || !rackNum) continue;
     const owner = String(item.sku || '').trim();
-    const bucket = map.get(prefix);
+    const bucket = map.get(zonePart);
     if (bucket) {
-      if (!bucket.has(num)) bucket.set(num, owner);
+      if (!bucket.has(rackNum)) bucket.set(rackNum, owner);
     } else {
-      map.set(prefix, new Map<number, string>([[num, owner]]));
+      map.set(zonePart, new Map<number, string>([[rackNum, owner]]));
     }
   }
   return map;
+};
+
+const parseShelfKey = (shelfId: string) => {
+  const raw = String(shelfId || '').toUpperCase();
+  const { zone, zoneNum, rackNum } = parseShelfParts(raw);
+  return { raw, zone, zoneNum, rackNum };
 };
 
 export default function App() {
@@ -1987,14 +2008,17 @@ export default function App() {
       // Saat override manual aktif, kode rak sudah divalidasi lewat cek duplikat di atas.
       if (mappingMode === 'auto' && !autoManualOverride) {
         const slotCode = `${mappingForm.id.trim()}-${mappingForm.rak.trim()}`.toUpperCase();
+        // Nomor rak boleh ditulis 01 atau 1, jadi pembandingnya dinormalkan ke angka.
+        const slotZone = mappingForm.id.trim().toUpperCase();
+        const slotNumber = parseInt(mappingForm.rak.trim(), 10);
         try {
           const { data: rackRows } = await supabase
             .from(targetTable)
             .select('shelf_id')
-            .ilike('shelf_id', `${slotCode}%`);
+            .ilike('shelf_id', `%${slotZone}%`);
           const rackTaken = (rackRows || []).some(row => {
-            const parts = String(row.shelf_id || '').toUpperCase().split('-');
-            return parts.length >= 2 && `${parts[0]}-${parts[1]}` === slotCode;
+            const { zonePart, rackNum } = parseShelfParts(row.shelf_id);
+            return zonePart === slotZone && rackNum === slotNumber;
           });
           if (rackTaken) {
             await syncInventoryOnly();
@@ -2192,44 +2216,30 @@ export default function App() {
     if (sortType === 'date') return data; // Default from DB is already ordered by date descending
 
     return [...data].sort((a, b) => {
-      const partsA = (a.shelfId || '').split('-');
-      const partsB = (b.shelfId || '').split('-');
-
-      const lorongA = parseInt(partsA[0]) || 0;
-      const lorongB = parseInt(partsB[0]) || 0;
-      const areaA = partsA[1] || '';
-      const areaB = partsB[1] || '';
-      const kolomA = parseInt(partsA[2]) || 0;
-      const kolomB = parseInt(partsB[2]) || 0;
-      const levelA = parseInt(partsA[3]) || 0;
-      const levelB = parseInt(partsB[3]) || 0;
+      const keyA = parseShelfKey(a.shelfId);
+      const keyB = parseShelfKey(b.shelfId);
 
       if (sortType === 'rak' || sortType === 'rak_desc') {
         const modifier = sortType === 'rak_desc' ? -1 : 1;
-        // Priority: Lorong -> Area Length -> Area Lexical -> Kolom -> Level
-        if (lorongA !== lorongB) return (lorongA - lorongB) * modifier;
-        if (areaA.length !== areaB.length) return (areaA.length - areaB.length) * modifier;
-        if (areaA !== areaB) return areaA.localeCompare(areaB) * modifier;
-        if (kolomA !== kolomB) return (kolomA - kolomB) * modifier;
-        return (levelA - levelB) * modifier;
+        // Priority: Zona -> Nomor zona -> Nomor rak -> Fallback teks
+        if (keyA.zone !== keyB.zone) return keyA.zone.localeCompare(keyB.zone) * modifier;
+        if (keyA.zoneNum !== keyB.zoneNum) return (keyA.zoneNum - keyB.zoneNum) * modifier;
+        if (keyA.rackNum !== keyB.rackNum) return (keyA.rackNum - keyB.rackNum) * modifier;
+        return keyA.raw.localeCompare(keyB.raw) * modifier;
       }
 
       if (sortType === 'kolom') {
-        // Priority: Kolom -> Lorong -> Area -> Level
-        if (kolomA !== kolomB) return kolomA - kolomB;
-        if (lorongA !== lorongB) return lorongA - lorongB;
-        if (areaA.length !== areaB.length) return areaA.length - areaB.length;
-        if (areaA !== areaB) return areaA.localeCompare(areaB);
-        return levelA - levelB;
+        // Priority: Nomor rak -> Zona -> Nomor zona
+        if (keyA.rackNum !== keyB.rackNum) return keyA.rackNum - keyB.rackNum;
+        if (keyA.zone !== keyB.zone) return keyA.zone.localeCompare(keyB.zone);
+        return keyA.zoneNum - keyB.zoneNum;
       }
 
       if (sortType === 'level') {
-        // Priority: Level -> Lorong -> Area -> Kolom
-        if (levelA !== levelB) return levelA - levelB;
-        if (lorongA !== lorongB) return lorongA - lorongB;
-        if (areaA.length !== areaB.length) return areaA.length - areaB.length;
-        if (areaA !== areaB) return areaA.localeCompare(areaB);
-        return kolomA - kolomB;
+        // Priority: Zona -> Nomor zona -> Nomor rak
+        if (keyA.zone !== keyB.zone) return keyA.zone.localeCompare(keyB.zone);
+        if (keyA.zoneNum !== keyB.zoneNum) return keyA.zoneNum - keyB.zoneNum;
+        return keyA.rackNum - keyB.rackNum;
       }
 
       return 0;

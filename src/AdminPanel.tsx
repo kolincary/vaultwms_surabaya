@@ -1243,8 +1243,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
       let subType: string | null = null;
 
       if (idRaw) {
-        // Format utama: ID Custom + Lokasi Rak digabung jadi shelf_id.
-        shelfId = normalizeShelfId(`${idRaw}-${lokasiRaw}`);
+        // Format utama: Lokasi Rak di depan, ID Custom di belakang (contoh A1-103-PCS).
+        shelfId = normalizeShelfId(`${lokasiRaw}-${idRaw}`);
         if (subTypeIndex >= 0 && cleaned[subTypeIndex]) {
           subType = cleaned[subTypeIndex].toUpperCase() || null;
         }
@@ -1304,7 +1304,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
       ['Kolom B', 'Kode SKU', 'Wajib. Kode barang persis seperti di master SKU, contoh MATHSET-MS-421.'],
       ['Kolom C', 'Lokasi Rak', 'Wajib. Posisi rak, contoh A12.'],
       [''],
-      ['Hasil simpan', 'Koordinat', 'ID Custom dan Lokasi Rak digabung dengan tanda hubung, contoh 107-PCS-A12.'],
+      ['Hasil simpan', 'Koordinat', 'Lokasi Rak ditaruh di depan lalu ID Custom, dipisah tanda hubung, contoh A12-107-PCS.'],
       [''],
       ['Baris di sheet Template Import hanya contoh. Ganti dengan data asli sebelum mengunggah.'],
       ['Satu rak hanya untuk satu SKU. Baris dengan rak atau SKU yang sudah terdaftar di Tahap 1-5 akan dilewati.']
@@ -3387,8 +3387,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                       </li>
                     </ul>
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      ID Custom dan Lokasi Rak digabung saat disimpan menjadi koordinat{' '}
-                      <span className="font-mono font-bold text-slate-800">107-PCS-A12</span>.
+                      Saat disimpan, Lokasi Rak ditaruh di depan lalu diikuti ID Custom, jadi koordinatnya{' '}
+                      <span className="font-mono font-bold text-slate-800">A12-107-PCS</span>.
                     </p>
                     <p className="text-xs text-slate-600 leading-relaxed">
                       Baris header tidak wajib, tetapi dikenali otomatis. File hasil ekspor (kolom Koordinat Rak dan SKU) tetap terbaca.
@@ -3436,8 +3436,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                       Susunannya <span className="font-mono">ID_CUSTOM;KODE_SKU;LOKASI_RAK</span>, sama seperti kolom Excel.
                     </p>
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      ID Custom dan Lokasi Rak digabung saat disimpan menjadi koordinat{' '}
-                      <span className="font-mono font-bold text-slate-800">107-PCS-A12</span>.
+                      Saat disimpan, Lokasi Rak ditaruh di depan lalu diikuti ID Custom, jadi koordinatnya{' '}
+                      <span className="font-mono font-bold text-slate-800">A12-107-PCS</span>.
                     </p>
                     <pre className="text-xs font-mono bg-white border border-slate-200 rounded-md p-2.5 overflow-x-auto text-slate-800 whitespace-pre">{IMPORT_TEXT_SAMPLE}</pre>
                     <div className="flex flex-wrap gap-2">
@@ -3533,7 +3533,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed">
-                    Kolom Koordinat adalah hasil gabungan ID Custom dan Lokasi Rak. Baris yang koordinatnya atau SKU-nya
+                    Kolom Koordinat adalah gabungan Lokasi Rak di depan dan ID Custom di belakang. Baris yang koordinatnya atau SKU-nya
                     sudah terdaftar di Tahap 1-5 akan dilewati. Nama SKU disimpan dalam huruf besar.
                   </p>
 
