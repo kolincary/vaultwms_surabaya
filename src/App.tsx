@@ -662,9 +662,9 @@ export default function App() {
   // Teks kosong ('') = pakai default admin, bukan dipaksa jadi 1.
   const [autoMaxInput, setAutoMaxInput] = useState<string>(String(DEFAULT_AUTO_MAPPING.max));
   const [autoStartInput, setAutoStartInput] = useState<string>('');
-  const autoPrefixInputRef = useRef<HTMLInputElement>(null);
-  const autoStartInputRef = useRef<HTMLInputElement>(null);
-  const autoMaxInputRef = useRef<HTMLInputElement>(null);
+  // Override manual kode rak di mode otomatis: saat staf mengetik kode sendiri,
+  // sinkronisasi otomatis berhenti menimpa ID/Rak sampai override direset.
+  const [autoManualOverride, setAutoManualOverride] = useState<boolean>(false);
   const mappingModeRef = useRef<MappingMode>('manual');
 
   // Ubah nilai kolom angka dari tombol/program (null / '' = kosongkan -> pakai default admin)
@@ -855,6 +855,8 @@ export default function App() {
 
   const handleSelectId = (item: string) => {
     setMappingForm(p => ({ ...p, id: item }));
+    // Pilih ID dari dropdown = niat manual, hentikan timpaan slot otomatis.
+    if (mappingMode === 'auto') setAutoManualOverride(true);
     setIdSearch('');
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
       setSelectionMode(null);
@@ -865,6 +867,8 @@ export default function App() {
 
   const handleSelectRak = (item: string) => {
     setMappingForm(p => ({ ...p, rak: item }));
+    // Pilih Rak dari dropdown = niat manual, hentikan timpaan slot otomatis.
+    if (mappingMode === 'auto') setAutoManualOverride(true);
     setRakSearch('');
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
       setSelectionMode(null);
@@ -1041,9 +1045,11 @@ export default function App() {
     return `${match[1]}${Number(match[2]) + 1}`;
   }, [autoSlot.prefix]);
 
-  // Mode otomatis: kolom ID & Rak selalu mengikuti slot berikutnya
+  // Mode otomatis: kolom ID & Rak selalu mengikuti slot berikutnya,
+  // KECUALI saat staf mengaktifkan override manual (mengetik kode rak sendiri).
   useEffect(() => {
     if (mappingMode !== 'auto') return;
+    if (autoManualOverride) return;
     if (!autoSlot.nextCode) {
       // Semua slot prefix ini penuh: kosongkan agar staf memilih prefix lain
       setMappingForm(prev => (prev.id === '' && prev.rak === '' ? prev : { ...prev, id: '', rak: '' }));
@@ -1053,7 +1059,38 @@ export default function App() {
     const idPart = autoSlot.nextCode.slice(0, separator);
     const rakPart = autoSlot.nextCode.slice(separator + 1);
     setMappingForm(prev => (prev.id === idPart && prev.rak === rakPart ? prev : { ...prev, id: idPart, rak: rakPart }));
-  }, [mappingMode, autoSlot.nextCode]);
+  }, [mappingMode, autoSlot.nextCode, autoManualOverride]);
+
+  // Terapkan kode rak manual (mis. "A3-103-PCS") di mode otomatis: pecah jadi
+  // ID + Rak + Kemasan, lalu kunci agar sinkronisasi otomatis tidak menimpanya.
+  // Format: ID-Rak[-Kemasan]. Bagian Kemasan opsional.
+  const applyManualRackCode = (rawCode: string) => {
+    const cleaned = rawCode.trim().toUpperCase();
+    if (!cleaned) {
+      setAutoManualOverride(false);
+      return;
+    }
+    const parts = cleaned.split('-').filter(Boolean);
+    if (parts.length === 1) {
+      // Hanya ID: Rak & Kemasan dikosongkan
+      setMappingForm(prev => ({ ...prev, id: parts[0], rak: '' }));
+    } else if (parts.length === 2) {
+      // ID-Rak: Kemasan dikosongkan
+      setMappingForm(prev => ({ ...prev, id: parts[0], rak: parts[1], kemasan: '' }));
+    } else {
+      // ID-Rak-Kemasan (kemasan boleh mengandung tanda hubung, mis. "PCS-BOX")
+      const idPart = parts[0];
+      const rakPart = parts[1];
+      const kemasanPart = parts.slice(2).join('-');
+      setMappingForm(prev => ({ ...prev, id: idPart, rak: rakPart, kemasan: kemasanPart }));
+    }
+    setAutoManualOverride(true);
+  };
+
+  // Kembali ke slot otomatis berikutnya (lepas override manual)
+  const resetManualRackCode = () => {
+    setAutoManualOverride(false);
+  };
 
   const isAutoMapping = mappingMode === 'auto';
 
@@ -1817,8 +1854,9 @@ export default function App() {
   const handleSaveMapping = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Mode otomatis: ID & Rak terisi sendiri (bergulir), staf hanya memilih Kemasan & SKU
-    if (mappingMode === 'auto') {
+    // Mode otomatis: ID & Rak terisi sendiri (bergulir), staf hanya memilih Kemasan & SKU.
+    // Jika staf mengaktifkan override manual, kode rak yang diketik dipakai apa adanya.
+    if (mappingMode === 'auto' && !autoManualOverride) {
       if (autoSlot.isFull) {
         addToast(
           `Rak ${autoSlot.prefix} sudah penuh (maks ${autoSlot.max} slot). Ganti prefix ke ${suggestedNextPrefix} untuk melanjutkan.`,
@@ -1945,8 +1983,9 @@ export default function App() {
         return; // STOP! JANGAN simpan ke Supabase!
       }
 
-      // Mode otomatis: pastikan slot rak belum dipakai operator lain (cek langsung ke database)
-      if (mappingMode === 'auto') {
+      // Mode otomatis: pastikan slot rak belum dipakai operator lain (cek langsung ke database).
+      // Saat override manual aktif, kode rak sudah divalidasi lewat cek duplikat di atas.
+      if (mappingMode === 'auto' && !autoManualOverride) {
         const slotCode = `${mappingForm.id.trim()}-${mappingForm.rak.trim()}`.toUpperCase();
         try {
           const { data: rackRows } = await supabase
@@ -4938,16 +4977,55 @@ export default function App() {
                   <div className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-sm space-y-4 relative">
                     {/* Live preview banner */}
                     {computedRackCode && (
-                      <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 text-white flex items-center justify-between">
-                        <div className="min-w-0">
-                          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 block">Kode Rak Siap Simpan</span>
-                          <span className="font-mono text-base sm:text-lg font-bold text-amber-400 tracking-wider truncate block">
-                            {computedRackCode}
+                      <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 text-white space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 block">Kode Rak Siap Simpan</span>
+                            <span className="font-mono text-base sm:text-lg font-bold text-amber-400 tracking-wider truncate block">
+                              {computedRackCode}
+                            </span>
+                          </div>
+                          <span className="text-xs font-semibold px-2 py-1 rounded bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
+                            {mappingForm.kemasan ? '3 Kolom' : '2 Kolom'}
                           </span>
                         </div>
-                        <span className="text-xs font-semibold px-2 py-1 rounded bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
-                          {mappingForm.kemasan ? '3 Kolom' : '2 Kolom'}
-                        </span>
+
+                        {/* Mode otomatis: kode rak bisa diedit manual (override slot otomatis) */}
+                        {isAutoMapping && (
+                          <div className="pt-2 border-t border-slate-700/70 space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <label htmlFor="manual-rack-code" className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                                Edit Kode Rak (ID-Rak) - Kemasan
+                              </label>
+                              {autoManualOverride && (
+                                <button
+                                  type="button"
+                                  onClick={resetManualRackCode}
+                                  className="text-[10px] font-bold px-2 py-1 rounded bg-slate-800 text-emerald-300 border border-slate-700 hover:bg-slate-700 transition-colors"
+                                >
+                                  Kembali ke Otomatis
+                                </button>
+                              )}
+                            </div>
+                            <input
+                              id="manual-rack-code"
+                              type="text"
+                              value={[mappingForm.id, mappingForm.rak, mappingForm.kemasan].filter(Boolean).join('-')}
+                              onChange={(e) => applyManualRackCode(e.target.value)}
+                              placeholder="Contoh: A3-103-PCS"
+                              aria-label="Edit kode rak manual"
+                              className={`w-full min-h-[44px] px-3 rounded-lg bg-slate-800 border-2 font-mono font-bold text-sm text-amber-300 tracking-wider outline-none transition-colors ${autoManualOverride
+                                ? 'border-amber-400 focus:border-amber-300'
+                                : 'border-slate-700 focus:border-emerald-500'
+                                }`}
+                            />
+                            <p className="text-[10px] leading-snug text-slate-400">
+                              {autoManualOverride
+                                ? 'Mode manual aktif: kode rak yang Anda ketik dipakai apa adanya. Tekan "Kembali ke Otomatis" untuk lanjut bergulir.'
+                                : 'Ketik untuk mengganti ID-Rak-Kemasan secara manual (mis. A3-103-PCS). Kosongkan untuk kembali ke slot otomatis.'}
+                            </p>
+                          </div>
+                        )}
                       </div>
                     )}
 
@@ -4955,286 +5033,16 @@ export default function App() {
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                          {isAutoMapping ? 'Tahapan Pemetaan (ID & Rak otomatis • SKU & Kemasan manual)' : 'Tahapan Pemetaan (1. ID, 2. Rak, 3. SKU, 4. Kemasan)'}
+                          Tahapan Pemetaan (1. ID, 2. Rak, 3. SKU, 4. Kemasan)
                         </label>
                         <span className="text-[11px] text-slate-500 font-normal hidden sm:inline">
                           Klik kolom untuk membuka atau mengganti pilihan
                         </span>
                       </div>
 
-                      {isAutoMapping && (
-                        <div className="rounded-2xl border-2 border-emerald-300 bg-emerald-50/70 p-3 sm:p-4 space-y-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <RefreshCw className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
-                              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-900 truncate">
-                                ID &amp; Rak Otomatis
-                                <span className="ml-1.5 px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200 text-[9px] font-mono align-middle">
-                                  {getStageLabel(activeMappingStage)}
-                                </span>
-                              </span>
-                            </div>
-                            <span
-                              title={`Rak terpakai di ${getStageLabel(activeMappingStage)} (tabel ${activeMappingStage})`}
-                              className={`text-[10px] font-mono font-bold px-2 py-1 rounded-md border tabular-nums shrink-0 ${autoSlot.isFull
-                                ? 'bg-rose-50 text-rose-700 border-rose-200'
-                                : 'bg-white text-emerald-800 border-emerald-200'
-                                }`}
-                            >
-                              {autoSlot.usedCount}/{autoSlot.max} terpakai
-                            </span>
-                          </div>
-
-                          <div className="flex flex-col sm:flex-row gap-2">
-                            <div className="flex-1 min-w-0 rounded-xl bg-slate-900 px-3 py-2.5 text-white">
-                              <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 block">Slot berikutnya</span>
-                              <span
-                                className={`font-mono text-xl sm:text-2xl font-black tracking-wider block truncate ${autoSlot.isFull || autoSlot.nextIsUsed ? 'text-rose-400' : 'text-amber-400'
-                                  }`}
-                              >
-                                {autoSlot.isFull ? 'RAK PENUH' : (autoSlot.nextCode || '—')}
-                              </span>
-                              {!autoSlot.isFull && (
-                                <span
-                                  className={`text-[10px] font-semibold block truncate ${autoSlot.nextIsUsed ? 'text-rose-300' : 'text-emerald-400'
-                                    }`}
-                                  title={autoSlot.nextIsUsed ? (autoSlot.nextSku || 'Rak sudah terpakai') : 'Slot kosong, siap dipakai'}
-                                >
-                                  {autoSlot.nextIsUsed
-                                    ? `Sudah terpakai${autoSlot.nextSku ? `: ${autoSlot.nextSku}` : ''}`
-                                    : 'Kosong • siap dipakai'}
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex sm:flex-col gap-2 shrink-0">
-                              <button
-                                type="button"
-                                disabled={autoSlot.backTo === null}
-                                onClick={() => { if (autoSlot.backTo !== null) applyAutoStart(autoSlot.backTo); }}
-                                className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-white border-2 border-emerald-200 text-emerald-900 font-bold text-xs hover:bg-emerald-100 active:scale-[0.97] transition-all flex items-center justify-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
-                              >
-                                <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                                Mundur
-                              </button>
-                              <button
-                                type="button"
-                                disabled={autoSlot.isFull || autoSlot.skipTo === null}
-                                onClick={() => { if (autoSlot.skipTo !== null) applyAutoStart(autoSlot.skipTo); }}
-                                className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-700 active:scale-[0.97] transition-all flex items-center justify-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
-                              >
-                                Lewati
-                                <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-                              </button>
-                            </div>
-                          </div>
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                            <div className="col-span-2 sm:col-span-1 space-y-1">
-                              <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-900 block">Prefix (ID)</span>
-                              <div className="relative">
-                                <input
-                                  ref={autoPrefixInputRef}
-                                  type="text"
-                                  value={autoPrefix}
-                                  placeholder={`Default: ${autoSlot.prefix}`}
-                                  onChange={(e) => { setAutoPrefix(e.target.value.toUpperCase()); applyAutoStart(null); }}
-                                  aria-label="Prefix ID rak otomatis"
-                                  className={`w-full min-h-[44px] pl-3 ${autoPrefix ? 'pr-10' : 'pr-3'} rounded-xl border-2 border-emerald-200 bg-white font-mono font-bold text-sm text-slate-900 outline-none focus:border-emerald-500`}
-                                />
-                                {autoPrefix && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setAutoPrefix('');
-                                      applyAutoStart(null);
-                                      autoPrefixInputRef.current?.focus();
-                                    }}
-                                    aria-label="Hapus prefix"
-                                    title="Hapus prefix"
-                                    className="absolute right-0.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center group"
-                                  >
-                                    <span className="w-6 h-6 rounded-full bg-emerald-200 group-hover:bg-rose-100 group-hover:text-rose-700 text-emerald-900 flex items-center justify-center transition-colors">
-                                      <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-                                    </span>
-                                  </button>
-                                )}
-                              </div>
-                              {!autoPrefix && (
-                                <span className="text-[10px] font-semibold text-emerald-700 leading-tight block">
-                                  Kosong = pakai default {autoSlot.prefix}
-                                </span>
-                              )}
-                            </div>
-                            <div className="space-y-1">
-                              <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-900 block">Mulai dari</span>
-                              <div className="relative">
-                                {/* Nilai ditampilkan apa adanya: boleh dikosongkan staf, tidak dipaksa jadi 1 */}
-                                <input
-                                  ref={autoStartInputRef}
-                                  type="text"
-                                  inputMode="numeric"
-                                  value={autoStartInput}
-                                  placeholder={`Mulai dari (${autoSlot.startFrom})`}
-                                  onChange={(e) => setAutoStartInput(e.target.value.replace(/[^\d]/g, '').slice(0, 5))}
-                                  onBlur={() => {
-                                    if (autoStartInput.trim() === '') return;
-                                    setAutoStartInput(String(autoSlot.startFrom));
-                                  }}
-                                  aria-label="Nomor rak mulai"
-                                  className={`w-full min-h-[44px] pl-3 ${autoStartInput ? 'pr-10' : 'pr-3'} rounded-xl border-2 border-emerald-200 bg-white font-mono font-bold text-sm text-slate-900 outline-none focus:border-emerald-500 tabular-nums`}
-                                />
-                                {autoStartInput !== '' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      applyAutoStart(null);
-                                      autoStartInputRef.current?.focus();
-                                    }}
-                                    aria-label="Hapus nomor mulai"
-                                    title="Hapus nomor mulai"
-                                    className="absolute right-0.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center group"
-                                  >
-                                    <span className="w-6 h-6 rounded-full bg-emerald-200 group-hover:bg-rose-100 group-hover:text-rose-700 text-emerald-900 flex items-center justify-center transition-colors">
-                                      <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-                                    </span>
-                                  </button>
-                                )}
-                              </div>
-                              {autoStartInput === '' ? (
-                                <span className="text-[10px] font-semibold text-emerald-700 leading-tight block">
-                                  Kosong = otomatis lewati rak terpakai (mulai {autoSlot.startFrom})
-                                </span>
-                              ) : (
-                                <span
-                                  className={`text-[10px] font-semibold leading-tight block ${autoSlot.nextIsUsed ? 'text-rose-600' : 'text-emerald-700'
-                                    }`}
-                                >
-                                  {autoSlot.nextIsUsed
-                                    ? `Nomor ${autoSlot.nextNumber} sudah terpakai`
-                                    : `Dipakai apa adanya: ${autoSlot.nextCode || '-'}`}
-                                </span>
-                              )}
-                            </div>
-                            <div className="space-y-1">
-                              <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-900 block">Maks rak</span>
-                              <div className="relative">
-                                {/* Boleh dikosongkan: kosong = pakai batas default admin (3000), bukan dipaksa jadi 1 */}
-                                <input
-                                  ref={autoMaxInputRef}
-                                  type="text"
-                                  inputMode="numeric"
-                                  value={autoMaxInput}
-                                  placeholder={`Otomatis (${autoMappingConfig.max})`}
-                                  onChange={(e) => setAutoMaxInput(e.target.value.replace(/[^\d]/g, '').slice(0, 5))}
-                                  onBlur={() => {
-                                    if (autoMaxInput.trim() === '') return;
-                                    setAutoMaxInput(String(autoSlot.max));
-                                  }}
-                                  aria-label="Batas maksimal rak per prefix"
-                                  className={`w-full min-h-[44px] pl-3 ${autoMaxInput ? 'pr-10' : 'pr-3'} rounded-xl border-2 border-emerald-200 bg-white font-mono font-bold text-sm text-slate-900 outline-none focus:border-emerald-500 tabular-nums`}
-                                />
-                                {autoMaxInput !== '' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      applyAutoMax(null);
-                                      autoMaxInputRef.current?.focus();
-                                    }}
-                                    aria-label="Hapus maks rak"
-                                    title="Hapus maks rak"
-                                    className="absolute right-0.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center group"
-                                  >
-                                    <span className="w-6 h-6 rounded-full bg-emerald-200 group-hover:bg-rose-100 group-hover:text-rose-700 text-emerald-900 flex items-center justify-center transition-colors">
-                                      <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-                                    </span>
-                                  </button>
-                                )}
-                              </div>
-                              {autoMaxInput === '' && (
-                                <span className="text-[10px] font-semibold text-emerald-700 leading-tight block">
-                                  Kosong = pakai default {autoMappingConfig.max}
-                                </span>
-                              )}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setAutoPrefix(autoMappingConfig.prefix);
-                                applyAutoMax(autoMappingConfig.max);
-                                applyAutoStart(null);
-                              }}
-                              className="col-span-2 sm:col-span-1 min-h-[44px] px-3 rounded-xl bg-white border-2 border-emerald-200 text-emerald-900 font-bold text-[11px] hover:bg-emerald-100 active:scale-[0.97] transition-all flex items-center justify-center gap-1"
-                            >
-                              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                              Reset
-                            </button>
-                            <div className="col-span-2 sm:col-span-4 flex flex-wrap items-center gap-1.5">
-                              <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-900">Maks cepat:</span>
-                              {[500, 1000, 3000].map((limit) => (
-                                <button
-                                  key={limit}
-                                  type="button"
-                                  onClick={() => applyAutoMax(limit)}
-                                  aria-pressed={autoMaxInput !== '' && autoSlot.max === limit}
-                                  className={`min-h-[36px] px-3 rounded-lg border-2 font-mono font-bold text-xs tabular-nums transition-all active:scale-[0.97] ${autoMaxInput !== '' && autoSlot.max === limit
-                                    ? 'bg-emerald-600 text-white border-emerald-600'
-                                    : 'bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-100'
-                                    }`}
-                                >
-                                  {limit}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-900">Pindah prefix:</span>
-                            {autoMappingConfig.prefixes.map((p) => (
-                              <button
-                                key={p}
-                                type="button"
-                                onClick={() => { setAutoPrefix(p.toUpperCase()); applyAutoStart(null); }}
-                                className={`min-h-[36px] px-3 rounded-lg border-2 font-mono font-bold text-xs transition-all active:scale-[0.97] ${autoSlot.prefix === p.toUpperCase()
-                                  ? 'bg-emerald-600 text-white border-emerald-600'
-                                  : 'bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-100'
-                                  }`}
-                              >
-                                {p}
-                              </button>
-                            ))}
-                          </div>
-
-                          {autoSlot.nextIsUsed && !autoSlot.isFull && (
-                            <p className="text-[11px] font-semibold text-rose-700 leading-snug rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-2">
-                              Nomor {autoSlot.nextNumber} di prefix {autoSlot.prefix} sudah dipakai
-                              {autoSlot.nextSku ? ` oleh SKU ${autoSlot.nextSku}` : ''}. Tekan{' '}
-                              <span className="font-bold">Lewati</span> untuk pindah ke{' '}
-                              {autoSlot.skipTo !== null
-                                ? `${autoSlot.prefix}-${formatAutoRackNumber(autoSlot.skipTo, autoSlot.pad)}`
-                                : 'slot kosong berikutnya'}
-                              , atau ketik nomor lain di kolom Mulai dari.
-                            </p>
-                          )}
-
-                          <p className="text-[11px] text-emerald-900/80 leading-snug">
-                            {autoSlot.isFull
-                              ? `Semua ${autoSlot.max} slot ${autoSlot.prefix} sudah terpakai. Ganti prefix ke ${suggestedNextPrefix} untuk melanjutkan penomoran.`
-                              : `Bergulir otomatis ${autoSlot.prefix}-${formatAutoRackNumber(autoSlot.startFrom, autoSlot.pad)} sampai ${autoSlot.prefix}-${formatAutoRackNumber(autoSlot.max, autoSlot.pad)}. Setelah ${autoSlot.prefix}-${formatAutoRackNumber(autoSlot.max, autoSlot.pad)} tidak ada lanjutan, jadi pilih prefix lain.`}
-                          </p>
-                          <p className="text-[10px] text-emerald-900/70 leading-snug">
-                            Kolom <span className="font-bold">Mulai dari</span> dan <span className="font-bold">Maks rak</span> boleh
-                            dikosongkan (klik ✕): kosong = otomatis pakai pengaturan admin ({autoMappingConfig.start} – {autoMappingConfig.max}).
-                            {autoSlot.startFrom > autoMappingConfig.max && (
-                              <> Mulai dari <span className="font-bold">{autoSlot.startFrom}</span> melewati batas admin, jadi batasnya ikut naik sampai <span className="font-bold">{autoSlot.max}</span>.</>
-                            )}
-                            {' '}Rak terpakai dihitung dari <span className="font-bold">tabel {getStageLabel(activeMappingStage)} ({activeMappingStage})</span> saja,
-                            jadi data tahap lain tidak ikut tercampur.
-                          </p>
-                        </div>
-                      )}
-
-                      <div className={`grid gap-2.5 sm:gap-3.5 items-end grid-cols-2 ${isAutoMapping ? 'md:grid-cols-2' : 'md:grid-cols-4'}`}>
+                      <div className="grid gap-2.5 sm:gap-3.5 items-end grid-cols-2 md:grid-cols-4">
                         {/* Kolom 1: Kolom ID (mode otomatis: tersembunyi, ID terisi sendiri) */}
-                        <div className={`${isAutoMapping ? 'hidden' : ''} space-y-1.5`}>
+                        <div className="space-y-1.5">
                           <div className="h-5 flex items-center justify-between text-xs px-0.5">
                             <span className="text-[11px] sm:text-xs font-bold text-slate-600 uppercase tracking-wide truncate">1. ID</span>
                             <span className="text-[10px] font-bold text-rose-600 shrink-0">Wajib</span>
@@ -5269,7 +5077,7 @@ export default function App() {
                         </div>
 
                         {/* Kolom 2: Kolom Rak (mode otomatis: tersembunyi, Rak terisi sendiri) */}
-                        <div className={`${isAutoMapping ? 'hidden' : ''} space-y-1.5`}>
+                        <div className="space-y-1.5">
                           <div className="h-5 flex items-center justify-between text-xs px-0.5">
                             <span className="text-[11px] sm:text-xs font-bold text-slate-600 uppercase tracking-wide truncate">2. Rak</span>
                             <span className="text-[10px] font-bold text-rose-600 shrink-0">Wajib</span>

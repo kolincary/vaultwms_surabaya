@@ -1,15 +1,15 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { 
-  Package, 
-  Layers, 
-  Trash2, 
-  Plus, 
-  ChevronLeft, 
-  ChevronRight, 
-  ChevronFirst, 
-  ChevronLast, 
-  X, 
-  CheckCircle2, 
+import {
+  Package,
+  Layers,
+  Trash2,
+  Plus,
+  ChevronLeft,
+  ChevronRight,
+  ChevronFirst,
+  ChevronLast,
+  X,
+  CheckCircle2,
   AlertCircle,
   AlertTriangle,
   Save,
@@ -77,8 +77,8 @@ interface AdminPanelProps {
   inventory5: InventoryItem[];
   skuMaster: SKUMaster[];
   racksMaster: RackMaster[];
-  allInventoryMaster: {id: string, shelfId: string, sku: string}[];
-  stageSettings: {[key: string]: boolean};
+  allInventoryMaster: { id: string, shelfId: string, sku: string }[];
+  stageSettings: { [key: string]: boolean };
   activeMappingStage?: MappingStageKey;
   realtimeStatus?: RealtimeStatus;
   addToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
@@ -114,6 +114,92 @@ const SQL_TEMPLATES: { label: string; query: string }[] = [
   }
 ];
 
+type ImportRow = {
+  shelf_id: string;
+  sku: string;
+  sub_type: string | null;
+  line: number;
+};
+
+type ImportPreview = {
+  rows: ImportRow[];
+  skipped: { line: number; reason: string }[];
+  fileName: string;
+};
+
+type ImportColumnMap = {
+  shelf: number;
+  sku: number;
+  subType: number;
+};
+
+const IMPORT_CHUNK_SIZE = 500;
+const IMPORT_PREVIEW_LIMIT = 8;
+
+const IMPORT_TEXT_SAMPLE = [
+  'A1-01-BOX;PULPEN-STANDARD-HITAM',
+  'A1-02;BUKU-TULIS-SIDU-38;PACK',
+  'B2-15-1 PCS;SPIDOL-SNOWMAN-HITAM'
+].join('\n');
+
+const IMPORT_TEMPLATE_FILE_NAME = 'Template_Import_Pemetaan.xlsx';
+
+const normalizeShelfId = (raw: string) =>
+  String(raw || '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, '');
+
+const splitShelfId = (shelfId: string) => {
+  const parts = shelfId.split('-').filter(Boolean);
+  return {
+    idPart: parts[0] || '',
+    rakPart: parts[1] || '',
+    subType: parts.length > 2 ? parts.slice(2).join('-') : ''
+  };
+};
+
+const IMPORT_HEADER_SHELF = /(koordinat|coordinate|shelf|rak|rack)/;
+const IMPORT_HEADER_SKU = /(sku|kode|kode barang|item|barang)/;
+const IMPORT_HEADER_SUBTYPE = /(kemasan|packaging|sub|tipe|type)/;
+
+const resolveImportColumns = (cells: string[]): ImportColumnMap | null => {
+  const map: ImportColumnMap = { shelf: -1, sku: -1, subType: -1 };
+
+  // Baris data seperti "RAK-01;SKU-ABC" mengandung kata header sekaligus angka.
+  // Header sungguhan tidak memuat angka, jadi baris berangka tidak pernah
+  // diperlakukan sebagai header dan tidak ikut terbuang.
+  if (cells.some(cell => /\d/.test(String(cell ?? '')))) return null;
+
+  cells.forEach((cell, index) => {
+    const key = String(cell ?? '')
+      .toLowerCase()
+      .replace(/[^a-z0-9 ]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!key) return;
+
+    if (map.shelf === -1 && IMPORT_HEADER_SHELF.test(key)) map.shelf = index;
+    else if (map.sku === -1 && IMPORT_HEADER_SKU.test(key)) map.sku = index;
+    else if (map.subType === -1 && IMPORT_HEADER_SUBTYPE.test(key)) map.subType = index;
+  });
+
+  return map.shelf !== -1 && map.sku !== -1 ? map : null;
+};
+
+const isHeaderRow = (cells: string[]) => {
+  const joined = cells.join(' ').toLowerCase();
+  return /(rak|shelf|koordinat|sku|kode|kemasan|sub)/.test(joined) && !/\d/.test(joined);
+};
+
+const splitImportTextLine = (line: string): string[] => {
+  if (line.includes('\t')) return line.split('\t');
+  if (line.includes(';')) return line.split(';');
+  if (line.includes('|')) return line.split('|');
+  if (line.includes(',')) return line.split(',');
+  return [line];
+};
+
 const isDangerousSql = (query: string) => {
   const clean = query.replace(/--[^\n]*/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ');
   return clean
@@ -125,13 +211,13 @@ const isDangerousSql = (query: string) => {
 
 export default function AdminPanel({ user, inventory = [], inventory2 = [], inventory3 = [], inventory4 = [], inventory5 = [], allInventoryMaster = [], stageSettings, activeMappingStage = 'inventory', realtimeStatus = 'connecting', skuMaster, racksMaster, addToast, onRefresh }: AdminPanelProps) {
   const [activeSubTab, setActiveSubTab] = useState<'sku' | 'racks' | 'inventory' | 'master_all' | 'settings' | 'stages' | 'logs' | 'sql' | 'sku_new' | 'duplicate_sku'>('inventory');
-  
+
   // File input refs
   const skuFileInputRef = useRef<HTMLInputElement>(null);
   const masterFileInputRef = useRef<HTMLInputElement>(null);
 
   // SKU New State
-  const [skuNewList, setSkuNewList] = useState<{id: string, sku: string}[]>([]);
+  const [skuNewList, setSkuNewList] = useState<{ id: string, sku: string }[]>([]);
   const [showBulkSkuNew, setShowBulkSkuNew] = useState(false);
   const [bulkSkuNewInput, setBulkSkuNewInput] = useState('');
   const [skuNewSearch, setSkuNewSearch] = useState('');
@@ -145,7 +231,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
   const [showBulkSkuExcel, setShowBulkSkuExcel] = useState(false);
   const [showBulkSkuText, setShowBulkSkuText] = useState(false);
   const [bulkSkuInput, setBulkSkuInput] = useState('');
-  
+
   // Rack State (2 Kolom: ID & RAK)
   const [rackPage, setRackPage] = useState(1);
   const [rackSearch, setRackSearch] = useState('');
@@ -170,6 +256,23 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
   const [invEndDate, setInvEndDate] = useState('');
   const [selectedInv, setSelectedInv] = useState<Set<string>>(new Set());
   const [isDeletingInv, setIsDeletingInv] = useState(false);
+
+  // Import Data Pemetaan
+  const importFileInputRef = useRef<HTMLInputElement>(null);
+  const importTextFileInputRef = useRef<HTMLInputElement>(null);
+  const [importPanelMode, setImportPanelMode] = useState<'closed' | 'excel' | 'text'>('closed');
+  const [importTextValue, setImportTextValue] = useState('');
+  const [importTextCopied, setImportTextCopied] = useState(false);
+  const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
+  const [importTarget, setImportTarget] = useState<MappingStageKey>(activeMappingStage);
+  const [isImporting, setIsImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState('');
+  const [importResult, setImportResult] = useState<{
+    inserted: number;
+    skippedDuplicate: number;
+    skippedInvalid: number;
+    table: MappingStageKey;
+  } | null>(null);
 
   // Duplicate SKU State
   const [duplicateStages, setDuplicateStages] = useState<string[]>(['inventory']);
@@ -324,14 +427,14 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
   };
 
   const filteredSkuNew = useMemo(() => {
-    return skuNewList.filter(s => 
+    return skuNewList.filter(s =>
       (s.id || '').toLowerCase().includes(skuNewSearch.toLowerCase()) ||
       (s.sku || '').toLowerCase().includes(skuNewSearch.toLowerCase())
     );
   }, [skuNewList, skuNewSearch]);
-  
+
   const filteredMasterAll = useMemo(() => {
-    return allInventoryMaster.filter(m => 
+    return allInventoryMaster.filter(m =>
       (m.shelfId || '').toLowerCase().includes(masterAllSearch.toLowerCase()) ||
       (m.sku || '').toLowerCase().includes(masterAllSearch.toLowerCase())
     );
@@ -375,7 +478,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
       const wb = XLSX.read(buffer, { type: 'array' });
       const firstSheet = wb.Sheets[wb.SheetNames[0]];
       const rows: any[] = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
-      
+
       const parsedData: { shelf_id: string; sku: string }[] = [];
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
@@ -826,7 +929,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
       if (saved && ['inventory', 'inventory2', 'inventory3', 'inventory4', 'inventory5'].includes(saved)) {
         return saved as any;
       }
-    } catch (e) {}
+    } catch (e) { }
     return 'inventory';
   });
 
@@ -834,10 +937,16 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
     setExportTarget(target);
     try {
       localStorage.setItem('vault_admin_stage', target);
-    } catch (e) {}
+    } catch (e) { }
     setSelectedInv(new Set());
     setInvPage(1);
   };
+
+  // Tujuan import mengikuti tab tahap yang sedang dibuka. Pemilih Tujuan di
+  // panel import tetap bisa menimpanya sebelum menyimpan.
+  React.useEffect(() => {
+    setImportTarget(exportTarget);
+  }, [exportTarget]);
 
   const activeInventory = exportTarget === 'inventory' ? inventory : exportTarget === 'inventory2' ? inventory2 : exportTarget === 'inventory3' ? inventory3 : exportTarget === 'inventory4' ? inventory4 : inventory5;
 
@@ -911,7 +1020,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
   };
 
   const handleDeleteFilteredInv = async () => {
-    const itemsToDelete = selectedInv.size > 0 
+    const itemsToDelete = selectedInv.size > 0
       ? filteredInv.filter(i => selectedInv.has(i.id))
       : filteredInv;
 
@@ -921,7 +1030,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
     const stageNum = exportTarget === 'inventory' ? '1' : exportTarget === 'inventory2' ? '2' : exportTarget === 'inventory3' ? '3' : exportTarget === 'inventory4' ? '4' : '5';
     const hasSelection = selectedInv.size > 0;
-    const confirmMessage = hasSelection 
+    const confirmMessage = hasSelection
       ? `PERINGATAN: Hapus ${itemsToDelete.length.toLocaleString('id-ID')} data pemetaan terpilih pada Tahap ${stageNum}? Tindakan ini tidak dapat dibatalkan.`
       : `PERINGATAN: Hapus ${itemsToDelete.length.toLocaleString('id-ID')} data pemetaan yang sedang terfilter pada Tahap ${stageNum}? Tindakan ini tidak dapat dibatalkan.`;
 
@@ -990,7 +1099,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
     }
 
     const kemasanClean = editInvForm.kemasanPart.trim().toUpperCase();
-    const newShelf = kemasanClean 
+    const newShelf = kemasanClean
       ? `${editInvForm.idPart.trim()}-${editInvForm.rakPart.trim()}-${kemasanClean}`.toUpperCase()
       : `${editInvForm.idPart.trim()}-${editInvForm.rakPart.trim()}`.toUpperCase();
     const newSku = editInvForm.sku.trim();
@@ -1060,15 +1169,15 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
   const handleExportInv = (mode: 'page' | 'all') => {
     let dataToExport = mode === 'page' ? paginatedInv : filteredInv;
-    
+
     if (dataToExport.length === 0) return addToast('Tidak ada data.', 'error');
-    
+
     if (selectedInv.size > 0 && mode === 'all') {
       const selectedFiltered = filteredInv.filter(i => selectedInv.has(i.id));
-      if(selectedFiltered.length > 0) dataToExport = selectedFiltered;
+      if (selectedFiltered.length > 0) dataToExport = selectedFiltered;
     } else if (selectedInv.size > 0 && mode === 'page') {
       const selectedFiltered = paginatedInv.filter(i => selectedInv.has(i.id));
-      if(selectedFiltered.length > 0) dataToExport = selectedFiltered;
+      if (selectedFiltered.length > 0) dataToExport = selectedFiltered;
     }
 
     const ws = XLSX.utils.json_to_sheet(dataToExport.map(i => ({
@@ -1083,9 +1192,272 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
     XLSX.writeFile(wb, `Data_Pemetaan_Rak_Tahap_${stageNum}.xlsx`);
   };
 
+  // --- Import Data Pemetaan ---
+  // Tujuan import mengikuti tahap yang dipilih di tab Pemetaan & Ekspor,
+  // dan masih bisa dipindah lewat pemilih Tujuan di panel import.
+  const parseImportRows = (rawRows: string[][], fileName: string): ImportPreview => {
+    const rows: ImportRow[] = [];
+    const skipped: { line: number; reason: string }[] = [];
+    const seenShelf = new Set<string>();
+    const seenSku = new Set<string>();
+
+    // Kolom dipetakan dari header bila ada, supaya file hasil ekspor
+    // (Waktu Input | Koordinat Rak | SKU | Penginput) tidak salah kolom.
+    let columns: ImportColumnMap | null = null;
+    const headerIndex = rawRows.findIndex(cells => {
+      const cleaned = (cells || []).map(c => String(c ?? '').trim());
+      return cleaned.some(Boolean);
+    });
+    if (headerIndex !== -1) {
+      columns = resolveImportColumns((rawRows[headerIndex] || []).map(c => String(c ?? '').trim()));
+    }
+
+    rawRows.forEach((cells, idx) => {
+      const line = idx + 1;
+      const cleaned = (cells || []).map(c => String(c ?? '').trim());
+      if (cleaned.every(c => !c)) return;
+      if (idx === headerIndex && (columns || isHeaderRow(cleaned))) return;
+
+      const shelfIndex = columns ? columns.shelf : 0;
+      const skuIndex = columns ? columns.sku : 1;
+      const subTypeIndex = columns ? columns.subType : 2;
+
+      const shelfRaw = cleaned[shelfIndex] || '';
+      const skuRaw = cleaned[skuIndex] || '';
+      const subTypeRaw = subTypeIndex >= 0 ? cleaned[subTypeIndex] || '' : '';
+
+      if (!shelfRaw || !skuRaw) {
+        skipped.push({ line, reason: 'Kolom rak atau SKU kosong' });
+        return;
+      }
+
+      const shelfId = normalizeShelfId(shelfRaw);
+      const sku = skuRaw.toUpperCase();
+      const parts = splitShelfId(shelfId);
+
+      if (!parts.idPart || !parts.rakPart) {
+        skipped.push({ line, reason: `Koordinat "${shelfRaw}" tidak berformat ID-Rak` });
+        return;
+      }
+      if (seenShelf.has(shelfId)) {
+        skipped.push({ line, reason: `Koordinat ${shelfId} dobel di dalam file` });
+        return;
+      }
+      if (seenSku.has(sku)) {
+        skipped.push({ line, reason: `SKU ${sku} dobel di dalam file` });
+        return;
+      }
+
+      seenShelf.add(shelfId);
+      seenSku.add(sku);
+      rows.push({
+        shelf_id: shelfId,
+        sku,
+        sub_type: (subTypeRaw || parts.subType || '').toUpperCase() || null,
+        line
+      });
+    });
+
+    return { rows, skipped, fileName };
+  };
+
+  const handleDownloadImportTemplate = () => {
+    const templateRows = [
+      { 'Koordinat Rak': 'A1-01', 'SKU': 'PULPEN-STANDARD-HITAM', 'Kemasan': 'BOX' },
+      { 'Koordinat Rak': 'A1-02', 'SKU': 'BUKU-TULIS-SIDU-38', 'Kemasan': 'PACK' },
+      { 'Koordinat Rak': 'B2-15', 'SKU': 'SPIDOL-SNOWMAN-HITAM', 'Kemasan': '1 PCS' }
+    ];
+
+    const ws = XLSX.utils.json_to_sheet(templateRows, {
+      header: ['Koordinat Rak', 'SKU', 'Kemasan']
+    });
+    ws['!cols'] = [{ wch: 20 }, { wch: 32 }, { wch: 14 }];
+
+    // Catatan ditaruh di sheet terpisah supaya baris contoh tetap bisa
+    // dihapus operator tanpa ikut menghapus instruksinya.
+    const notes = XLSX.utils.aoa_to_sheet([
+      ['Catatan Format Import Pemetaan'],
+      [''],
+      ['Kolom A', 'Koordinat Rak', 'Wajib. Format ID-RAK atau ID-RAK-KEMASAN, contoh A1-01 atau A1-01-BOX.'],
+      ['Kolom B', 'SKU', 'Wajib. Kode barang persis seperti di master SKU, contoh PULPEN-STANDARD-HITAM.'],
+      ['Kolom C', 'Kemasan', 'Opsional. Diisi bila kemasan tidak menempel di Kolom A, contoh BOX, PACK, 1 PCS.'],
+      [''],
+      ['Baris di sheet Template Import hanya contoh. Ganti dengan data asli sebelum mengunggah.'],
+      ['Satu rak hanya untuk satu SKU. Baris dengan rak atau SKU yang sudah terdaftar di Tahap 1-5 akan dilewati.']
+    ]);
+    notes['!cols'] = [{ wch: 12 }, { wch: 20 }, { wch: 90 }];
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Template Import');
+    XLSX.utils.book_append_sheet(wb, notes, 'Catatan');
+    XLSX.writeFile(wb, IMPORT_TEMPLATE_FILE_NAME);
+  };
+
+  const handleCopyImportSample = async () => {
+    try {
+      await navigator.clipboard.writeText(IMPORT_TEXT_SAMPLE);
+      setImportTextCopied(true);
+      window.setTimeout(() => setImportTextCopied(false), 2000);
+    } catch (err: any) {
+      addToast('Gagal menyalin contoh: ' + err.message, 'error');
+    }
+  };
+
+  const handleImportTextFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      setImportTextValue(text);
+      addToast(`${file.name} dimuat. Tekan Pratinjau Data Teks untuk memeriksa.`, 'info');
+    } catch (err: any) {
+      addToast('Gagal membaca file teks: ' + err.message, 'error');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handlePreviewTextImport = () => {
+    setImportResult(null);
+    const rawLines = importTextValue.split(/\r?\n/);
+    const rawRows = rawLines.map(line => splitImportTextLine(line));
+    const preview = parseImportRows(rawRows, 'Tempel Teks');
+    if (preview.rows.length === 0) {
+      setImportPreview(null);
+      addToast(
+        preview.skipped.length > 0
+          ? `Tidak ada baris valid. ${preview.skipped.length} baris dilewati. Periksa format koordinat dan SKU.`
+          : 'Tidak ada baris yang bisa dibaca. Tempel data dengan format KOORDINAT_RAK;SKU.',
+        'error'
+      );
+      return;
+    }
+    setImportPreview(preview);
+  };
+
+  const handleImportFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportResult(null);
+    setIsImporting(true);
+    setImportProgress('Membaca file...');
+    try {
+      const buffer = await file.arrayBuffer();
+      const wb = XLSX.read(buffer, { type: 'array' });
+      const firstSheet = wb.Sheets[wb.SheetNames[0]];
+      if (!firstSheet) throw new Error('File tidak punya sheet yang bisa dibaca');
+      const rawRows: any[][] = XLSX.utils.sheet_to_json(firstSheet, { header: 1, blankrows: false });
+      const preview = parseImportRows(rawRows, file.name);
+      if (preview.rows.length === 0) {
+        throw new Error('Tidak ada baris valid. Pastikan kolom A berisi koordinat rak dan kolom B berisi SKU.');
+      }
+      setImportPreview(preview);
+    } catch (err: any) {
+      setImportPreview(null);
+      addToast('Gagal membaca file: ' + err.message, 'error');
+    } finally {
+      setIsImporting(false);
+      setImportProgress('');
+      e.target.value = '';
+    }
+  };
+
+  const handleRunImport = async () => {
+    if (!importPreview || importPreview.rows.length === 0) return;
+
+    const targetTable = importTarget;
+    const targetLabel = getStageLabel(targetTable);
+
+    if (!window.confirm(
+      `Import ${importPreview.rows.length.toLocaleString('id-ID')} baris ke ${targetLabel} (tabel ${targetTable})?\n\n` +
+      `Baris yang koordinat rak atau SKU-nya sudah ada di Tahap 1-5 akan dilewati, bukan ditimpa.`
+    )) return;
+
+    setIsImporting(true);
+    setImportResult(null);
+    try {
+      // Kumpulan data yang sudah ada di semua tahap, dipakai untuk menolak
+      // duplikat dengan aturan yang sama seperti Stasiun Pemetaan:
+      // satu SKU hanya boleh ada di satu rak, dan satu rak hanya satu SKU.
+      setImportProgress('Memeriksa data yang sudah ada...');
+      const existingShelf = new Set<string>();
+      const existingSku = new Set<string>();
+      for (const table of MAPPING_STAGE_OPTIONS) {
+        const { data, error } = await supabase.from(table).select('shelf_id, sku');
+        if (error) throw error;
+        (data || []).forEach(row => {
+          const shelf = normalizeShelfId(row.shelf_id || '');
+          if (shelf) existingShelf.add(shelf);
+          const sku = String(row.sku || '').trim().toUpperCase();
+          if (sku) existingSku.add(sku);
+        });
+      }
+
+      const toInsert: { shelf_id: string; sku: string; qty: number; user_email: string; sub_type: string | null }[] = [];
+      let skippedDuplicate = 0;
+      importPreview.rows.forEach(row => {
+        if (existingShelf.has(row.shelf_id) || existingSku.has(row.sku)) {
+          skippedDuplicate++;
+          return;
+        }
+        existingShelf.add(row.shelf_id);
+        existingSku.add(row.sku);
+        toInsert.push({
+          shelf_id: row.shelf_id,
+          sku: row.sku,
+          qty: 1,
+          user_email: user?.email || 'admin',
+          sub_type: row.sub_type
+        });
+      });
+
+      let inserted = 0;
+      for (let i = 0; i < toInsert.length; i += IMPORT_CHUNK_SIZE) {
+        const chunk = toInsert.slice(i, i + IMPORT_CHUNK_SIZE);
+        setImportProgress(`Menyimpan ${Math.min(i + chunk.length, toInsert.length).toLocaleString('id-ID')} dari ${toInsert.length.toLocaleString('id-ID')} baris...`);
+        const { error } = await supabase.from(targetTable).insert(chunk);
+        if (error) throw error;
+        inserted += chunk.length;
+      }
+
+      await logActivity('IMPORT_MAPPING', targetTable, `${inserted}_rows`, null, {
+        file: importPreview.fileName,
+        inserted,
+        skipped_duplicate: skippedDuplicate,
+        skipped_invalid: importPreview.skipped.length,
+        stage: targetTable
+      });
+
+      setImportResult({
+        inserted,
+        skippedDuplicate,
+        skippedInvalid: importPreview.skipped.length,
+        table: targetTable
+      });
+
+      if (inserted > 0) {
+        addToast(`${inserted.toLocaleString('id-ID')} baris masuk ke ${targetLabel}.`, 'success');
+      } else {
+        addToast(`Tidak ada baris baru untuk ${targetLabel}. Semua sudah terdaftar.`, 'info');
+      }
+      setImportPreview(null);
+      onRefresh();
+    } catch (err: any) {
+      addToast('Import gagal: ' + err.message, 'error');
+    } finally {
+      setIsImporting(false);
+      setImportProgress('');
+    }
+  };
+
+  const handleCancelImport = () => {
+    setImportPreview(null);
+    setImportResult(null);
+  };
+
   // --- SKU Logic ---
   const filteredSkus = useMemo(() => {
-    return skuMaster.filter(s => 
+    return skuMaster.filter(s =>
       s.skuCode.toLowerCase().includes(skuSearch.toLowerCase()) ||
       s.description.toLowerCase().includes(skuSearch.toLowerCase())
     );
@@ -1195,7 +1567,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
   const filteredDuplicates = useMemo(() => {
     const q = duplicateSearch.trim().toLowerCase();
     if (!q) return duplicateItems;
-    return duplicateItems.filter(item => 
+    return duplicateItems.filter(item =>
       (item.sku || '').toLowerCase().includes(q) ||
       (item.shelfId || '').toLowerCase().includes(q) ||
       (item.userEmail || '').toLowerCase().includes(q)
@@ -1250,7 +1622,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
     }
 
     const kemasanClean = editDupForm.kemasanPart.trim().toUpperCase();
-    const newShelf = kemasanClean 
+    const newShelf = kemasanClean
       ? `${editDupForm.idPart.trim()}-${editDupForm.rakPart.trim()}-${kemasanClean}`.toUpperCase()
       : `${editDupForm.idPart.trim()}-${editDupForm.rakPart.trim()}`.toUpperCase();
     const newSku = editDupForm.sku.trim();
@@ -1484,7 +1856,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
   };
 
   const filteredLogs = useMemo(() => {
-    return logs.filter(l => 
+    return logs.filter(l =>
       l.user_email.toLowerCase().includes(logSearch.toLowerCase()) ||
       l.table_name.toLowerCase().includes(logSearch.toLowerCase()) ||
       l.action_type.toLowerCase().includes(logSearch.toLowerCase()) ||
@@ -1497,17 +1869,17 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
     if (!skuForm.skuCode) return;
     try {
       const oldSku = editingSku ? skuMaster.find(s => s.skuCode === editingSku) : null;
-      
+
       const { error } = await supabase.from('sku_master').upsert({
         sku_code: skuForm.skuCode.toUpperCase(),
         description: skuForm.description || ''
       });
       if (error) throw error;
-      
+
       await logActivity(
-        editingSku ? 'UPDATE' : 'INSERT', 
-        'sku_master', 
-        skuForm.skuCode, 
+        editingSku ? 'UPDATE' : 'INSERT',
+        'sku_master',
+        skuForm.skuCode,
         oldSku ? { sku_code: oldSku.skuCode, description: oldSku.description } : null,
         { sku_code: skuForm.skuCode, description: skuForm.description }
       );
@@ -1521,7 +1893,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
   };
 
   const handleExportSkus = (onlySelected = false) => {
-    const dataToExport = onlySelected 
+    const dataToExport = onlySelected
       ? skuMaster.filter(s => selectedSkus.has(s.skuCode))
       : filteredSkus;
     if (dataToExport.length === 0) {
@@ -1546,7 +1918,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
       const wb = XLSX.read(buffer, { type: 'array' });
       const firstSheet = wb.Sheets[wb.SheetNames[0]];
       const rows: any[] = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
-      
+
       const parsedData: { sku_code: string; description: string }[] = [];
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
@@ -1585,7 +1957,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
   const handleBulkAddSku = async () => {
     if (!bulkSkuInput.trim()) return;
-    
+
     setIsGenerating(true);
     try {
       const lines = bulkSkuInput.split('\n').filter(line => line.trim());
@@ -1637,7 +2009,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
   // --- Rack Logic (2 Kolom: ID & RAK) ---
   const filteredRacks = useMemo(() => {
-    return racksMaster.filter(r => 
+    return racksMaster.filter(r =>
       (r.rackCode || '').toLowerCase().includes(rackSearch.toLowerCase()) ||
       (r.id || '').toLowerCase().includes(rackSearch.toLowerCase()) ||
       (r.rak || '').toLowerCase().includes(rackSearch.toLowerCase())
@@ -1664,7 +2036,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
         level: ''
       });
       if (error) throw error;
-      
+
       await logActivity(
         editingRack ? 'UPDATE' : 'INSERT',
         'racks_master',
@@ -1735,7 +2107,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
       const chunkSize = 500;
       for (let i = 0; i < ids.length; i += chunkSize) {
         const chunk = ids.slice(i, i + chunkSize);
-        
+
         for (const id of chunk) {
           const oldData = racksMaster.find(r => r.rackCode === id);
           await logActivity('DELETE', 'racks_master', id, oldData, null);
@@ -1744,7 +2116,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
         const { error } = await supabase.from('racks_master').delete().in('rack_code', chunk);
         if (error) throw error;
       }
-      
+
       addToast(`${ids.length} Rak dihapus`, 'success');
       setSelectedRacks(new Set());
       onRefresh();
@@ -1894,12 +2266,12 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
     const list = type === 'sku' ? paginatedSkus : paginatedRacks;
     const ids = list.map(i => type === 'sku' ? (i as SKUMaster).skuCode : (i as RackMaster).rackCode);
     const newSet = new Set(type === 'sku' ? selectedSkus : selectedRacks);
-    
+
     ids.forEach(id => {
       if (checked) newSet.add(id);
       else newSet.delete(id);
     });
-    
+
     if (type === 'sku') setSelectedSkus(newSet);
     else setSelectedRacks(newSet);
   };
@@ -1907,9 +2279,9 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
   const toggleSelectAllTotal = (type: 'sku' | 'rack') => {
     const list = type === 'sku' ? filteredSkus : filteredRacks;
     const ids = list.map(i => type === 'sku' ? (i as SKUMaster).skuCode : (i as RackMaster).rackCode);
-    
+
     const isAllSelected = ids.every(id => (type === 'sku' ? selectedSkus : selectedRacks).has(id));
-    
+
     if (isAllSelected) {
       if (type === 'sku') setSelectedSkus(new Set());
       else setSelectedRacks(new Set());
@@ -1932,9 +2304,9 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
             <span className="text-[11px] text-slate-500 font-medium hidden sm:inline">Warehouse Vault Management System</span>
           </div>
         </div>
-        <button 
+        <button
           type="button"
-          onClick={() => window.history.back()} 
+          onClick={() => window.history.back()}
           className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
           aria-label="Kembali ke Dasbor"
         >
@@ -1957,14 +2329,13 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
             { id: 'sql', label: 'SQL Editor' },
             { id: 'sku_new', label: 'SKU New' }
           ].map(tab => (
-            <button 
+            <button
               key={tab.id}
               onClick={() => setActiveSubTab(tab.id as any)}
-              className={`min-h-[44px] px-4 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-colors flex items-center justify-center ${
-                activeSubTab === tab.id 
-                  ? 'bg-white text-blue-700 shadow-sm border border-slate-200' 
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-              }`}
+              className={`min-h-[44px] px-4 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-colors flex items-center justify-center ${activeSubTab === tab.id
+                ? 'bg-white text-blue-700 shadow-sm border border-slate-200'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                }`}
             >
               {tab.label}
             </button>
@@ -1979,7 +2350,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                   <Package className="w-5 h-5 text-blue-600" aria-hidden="true" />
                   {showBulkSkuNew ? 'Input Massal SKU New' : 'Daftar SKU New'}
                 </h3>
-                <button 
+                <button
                   type="button"
                   onClick={() => setShowBulkSkuNew(!showBulkSkuNew)}
                   className="min-h-[44px] text-xs font-bold bg-slate-100 px-3.5 py-2 rounded-xl hover:bg-slate-200 transition-colors text-slate-700"
@@ -1992,7 +2363,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                 <div className="space-y-4 mb-6 p-4 bg-slate-50 border border-slate-200 rounded-xl">
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-slate-700 block">Paste Data Excel (Kolom A: ID, Kolom B: SKU)</label>
-                    <textarea 
+                    <textarea
                       value={bulkSkuNewInput}
                       onChange={(e) => setBulkSkuNewInput(e.target.value)}
                       rows={6}
@@ -2001,14 +2372,14 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     />
                   </div>
                   <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
-                    <button 
+                    <button
                       type="button"
                       onClick={() => { setBulkSkuNewInput(''); setShowBulkSkuNew(false); }}
                       className="min-h-[44px] px-5 py-2.5 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-xl font-bold text-xs"
                     >
                       Batal
                     </button>
-                    <button 
+                    <button
                       type="button"
                       onClick={handleBulkSkuNewUpload}
                       disabled={isGenerating || !bulkSkuNewInput.trim()}
@@ -2028,10 +2399,10 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
               <div className="space-y-4">
                 <div className="relative">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     aria-label="Cari ID atau SKU New"
-                    placeholder="Cari ID atau SKU..." 
+                    placeholder="Cari ID atau SKU..."
                     value={skuNewSearch}
                     onChange={(e) => setSkuNewSearch(e.target.value)}
                     className="w-full min-h-[44px] pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-medium"
@@ -2075,12 +2446,12 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
         {activeSubTab === 'sku' && (
           <section className="flex flex-col-reverse gap-6">
-            <input 
-              type="file" 
-              ref={skuFileInputRef} 
-              accept=".xlsx,.xls,.csv" 
-              onChange={handleFileImportSku} 
-              className="hidden" 
+            <input
+              type="file"
+              ref={skuFileInputRef}
+              accept=".xlsx,.xls,.csv"
+              onChange={handleFileImportSku}
+              className="hidden"
             />
 
             <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 shadow-sm">
@@ -2091,7 +2462,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                 </h3>
                 {!editingSku && (
                   <div className="flex items-center gap-2 flex-wrap">
-                    <button 
+                    <button
                       type="button"
                       onClick={() => skuFileInputRef.current?.click()}
                       className="min-h-[44px] text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 px-3.5 py-2 rounded-xl hover:bg-emerald-100 transition-colors flex items-center gap-1.5"
@@ -2099,22 +2470,20 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                       <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
                       Upload File Excel
                     </button>
-                    <button 
+                    <button
                       type="button"
                       onClick={() => { setShowBulkSkuExcel(!showBulkSkuExcel); setShowBulkSkuText(false); }}
-                      className={`min-h-[44px] text-xs font-bold px-3.5 py-2 rounded-xl transition-colors flex items-center gap-1.5 ${
-                        showBulkSkuExcel ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                      }`}
+                      className={`min-h-[44px] text-xs font-bold px-3.5 py-2 rounded-xl transition-colors flex items-center gap-1.5 ${showBulkSkuExcel ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        }`}
                     >
                       <Upload className="w-4 h-4" aria-hidden="true" />
                       {showBulkSkuExcel ? 'Input Tunggal' : 'Import Excel (Paste)'}
                     </button>
-                    <button 
+                    <button
                       type="button"
                       onClick={() => { setShowBulkSkuText(!showBulkSkuText); setShowBulkSkuExcel(false); }}
-                      className={`min-h-[44px] text-xs font-bold px-3.5 py-2 rounded-xl transition-colors flex items-center gap-1.5 ${
-                        showBulkSkuText ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                      }`}
+                      className={`min-h-[44px] text-xs font-bold px-3.5 py-2 rounded-xl transition-colors flex items-center gap-1.5 ${showBulkSkuText ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        }`}
                     >
                       <FileText className="w-4 h-4" aria-hidden="true" />
                       {showBulkSkuText ? 'Input Tunggal' : 'Import Text'}
@@ -2129,7 +2498,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     <label className="text-xs font-bold text-slate-700 block">
                       Paste Data dari Excel (Format: Kolom 1 = Kode SKU, Kolom 2 = Deskripsi opsional)
                     </label>
-                    <textarea 
+                    <textarea
                       value={bulkSkuInput}
                       onChange={(e) => setBulkSkuInput(e.target.value)}
                       rows={6}
@@ -2138,14 +2507,14 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     />
                   </div>
                   <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
-                    <button 
+                    <button
                       type="button"
                       onClick={() => { setBulkSkuInput(''); setShowBulkSkuExcel(false); }}
                       className="min-h-[44px] px-5 py-2.5 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-xl font-bold text-xs"
                     >
                       Batal
                     </button>
-                    <button 
+                    <button
                       type="button"
                       onClick={handleBulkAddSku}
                       disabled={isGenerating || !bulkSkuInput.trim()}
@@ -2166,7 +2535,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     <label className="text-xs font-bold text-slate-700 block">
                       Paste Daftar Kode SKU (Satu baris satu kode SKU)
                     </label>
-                    <textarea 
+                    <textarea
                       value={bulkSkuInput}
                       onChange={(e) => setBulkSkuInput(e.target.value)}
                       rows={6}
@@ -2175,14 +2544,14 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     />
                   </div>
                   <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
-                    <button 
+                    <button
                       type="button"
                       onClick={() => { setBulkSkuInput(''); setShowBulkSkuText(false); }}
                       className="min-h-[44px] px-5 py-2.5 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-xl font-bold text-xs"
                     >
                       Batal
                     </button>
-                    <button 
+                    <button
                       type="button"
                       onClick={handleBulkAddSku}
                       disabled={isGenerating || !bulkSkuInput.trim()}
@@ -2201,11 +2570,11 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                 <form onSubmit={handleAddSku} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-slate-700 block">Kode SKU</label>
-                    <input 
+                    <input
                       disabled={!!editingSku}
-                      type="text" 
+                      type="text"
                       value={skuForm.skuCode}
-                      onChange={(e) => setSkuForm({...skuForm, skuCode: e.target.value.toUpperCase()})}
+                      onChange={(e) => setSkuForm({ ...skuForm, skuCode: e.target.value.toUpperCase() })}
                       className="w-full min-h-[44px] px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none font-bold placeholder:text-slate-400 disabled:opacity-60 disabled:bg-slate-100 text-sm transition-colors"
                       placeholder="CONTOH: SKU-001"
                       required
@@ -2213,17 +2582,17 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-slate-700 block">Deskripsi</label>
-                    <input 
-                      type="text" 
+                    <input
+                      type="text"
                       value={skuForm.description}
-                      onChange={(e) => setSkuForm({...skuForm, description: e.target.value})}
+                      onChange={(e) => setSkuForm({ ...skuForm, description: e.target.value })}
                       className="w-full min-h-[44px] px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none font-semibold placeholder:text-slate-400 text-sm transition-colors"
                       placeholder="Nama Barang / Keterangan"
                     />
                   </div>
                   <div className="md:col-span-2 flex flex-col-reverse sm:flex-row justify-end gap-2 mt-1">
                     {editingSku && (
-                      <button 
+                      <button
                         type="button"
                         onClick={() => { setEditingSku(null); setSkuForm({ skuCode: '', description: '' }); }}
                         className="min-h-[44px] px-5 py-2.5 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-xl font-bold text-xs"
@@ -2244,8 +2613,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
               <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div className="relative flex-1">
                   <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4 pointer-events-none" aria-hidden="true" />
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     aria-label="Cari SKU Master"
                     placeholder="Ketik untuk mencari SKU Master..."
                     value={skuSearch}
@@ -2253,7 +2622,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     className="w-full min-h-[44px] pl-10 pr-10 py-2 bg-white border border-slate-300 rounded-xl outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 text-sm font-medium transition-colors"
                   />
                   {skuSearch && (
-                    <button 
+                    <button
                       type="button"
                       aria-label="Bersihkan pencarian SKU"
                       onClick={() => setSkuSearch('')}
@@ -2265,11 +2634,11 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-xs font-bold text-slate-600 mr-1">{filteredSkus.length} Items</span>
-                  
+
                   {/* Export Buttons - Always Available */}
                   {selectedSkus.size > 0 ? (
                     <>
-                      <button 
+                      <button
                         type="button"
                         onClick={() => handleExportSkus(true)}
                         className="min-h-[44px] bg-blue-50 text-blue-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border border-blue-200 hover:bg-blue-100 transition-colors"
@@ -2277,7 +2646,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                         <Download className="w-4 h-4" aria-hidden="true" />
                         Export Terpilih ({selectedSkus.size})
                       </button>
-                      <button 
+                      <button
                         type="button"
                         onClick={() => handleExportSkus(false)}
                         className="min-h-[44px] bg-slate-100 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 hover:bg-slate-200 transition-colors"
@@ -2285,7 +2654,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                         <Download className="w-4 h-4" aria-hidden="true" />
                         Export Semua ({filteredSkus.length})
                       </button>
-                      <button 
+                      <button
                         type="button"
                         onClick={() => deleteSkus(Array.from(selectedSkus))}
                         className="min-h-[44px] bg-red-50 text-red-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border border-red-200 hover:bg-red-100 transition-colors"
@@ -2295,7 +2664,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                       </button>
                     </>
                   ) : (
-                    <button 
+                    <button
                       type="button"
                       onClick={() => handleExportSkus(false)}
                       className="min-h-[44px] bg-blue-600 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 hover:bg-blue-700 transition-colors"
@@ -2312,8 +2681,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                   <thead className="bg-slate-50 border-b border-slate-200">
                     <tr>
                       <th className="px-4 py-3.5 w-12">
-                        <input 
-                          type="checkbox" 
+                        <input
+                          type="checkbox"
                           aria-label="Pilih semua SKU di halaman ini"
                           className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                           checked={paginatedSkus.length > 0 && paginatedSkus.every(s => selectedSkus.has(s.skuCode))}
@@ -2329,8 +2698,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     {paginatedSkus.map(s => (
                       <tr key={s.skuCode} className={`transition-colors ${selectedSkus.has(s.skuCode) ? 'bg-blue-50/40' : 'hover:bg-slate-50'}`}>
                         <td className="px-4 py-3">
-                          <input 
-                            type="checkbox" 
+                          <input
+                            type="checkbox"
                             aria-label={`Pilih SKU ${s.skuCode}`}
                             className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                             checked={selectedSkus.has(s.skuCode)}
@@ -2366,7 +2735,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
               {/* Pagination SKU */}
               <div className="p-3.5 sm:p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                   <button 
+                  <button
                     type="button"
                     onClick={() => toggleSelectAllTotal('sku')}
                     className="min-h-[40px] text-xs font-bold text-blue-700 hover:text-blue-800 hover:underline"
@@ -2400,7 +2769,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     </div>
                   )}
                   <div className="w-full max-w-sm bg-slate-100 h-3 rounded-full overflow-hidden border border-slate-200">
-                    <motion.div 
+                    <motion.div
                       className="bg-blue-600 h-full"
                       initial={{ width: 0 }}
                       animate={{ width: `${genProgress}%` }}
@@ -2439,63 +2808,56 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                           <button
                             type="button"
                             onClick={() => setGenIdType('ALL')}
-                            className={`min-h-[44px] py-2 px-2.5 rounded-xl font-bold text-xs border transition-colors text-center truncate ${
-                              genIdType === 'ALL' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                            }`}
+                            className={`min-h-[44px] py-2 px-2.5 rounded-xl font-bold text-xs border transition-colors text-center truncate ${genIdType === 'ALL' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                              }`}
                           >
                             Semua (A-E)
                           </button>
                           <button
                             type="button"
                             onClick={() => setGenIdType('AB')}
-                            className={`min-h-[44px] py-2 px-2.5 rounded-xl font-bold text-xs border transition-colors text-center truncate ${
-                              genIdType === 'AB' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                            }`}
+                            className={`min-h-[44px] py-2 px-2.5 rounded-xl font-bold text-xs border transition-colors text-center truncate ${genIdType === 'AB' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                              }`}
                           >
                             A & B
                           </button>
                           <button
                             type="button"
                             onClick={() => setGenIdType('A')}
-                            className={`min-h-[44px] py-2 px-2.5 rounded-xl font-bold text-xs border transition-colors text-center truncate ${
-                              genIdType === 'A' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                            }`}
+                            className={`min-h-[44px] py-2 px-2.5 rounded-xl font-bold text-xs border transition-colors text-center truncate ${genIdType === 'A' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                              }`}
                           >
                             Hanya A
                           </button>
                           <button
                             type="button"
                             onClick={() => setGenIdType('B')}
-                            className={`min-h-[44px] py-2 px-2.5 rounded-xl font-bold text-xs border transition-colors text-center truncate ${
-                              genIdType === 'B' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                            }`}
+                            className={`min-h-[44px] py-2 px-2.5 rounded-xl font-bold text-xs border transition-colors text-center truncate ${genIdType === 'B' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                              }`}
                           >
                             Hanya B
                           </button>
                           <button
                             type="button"
                             onClick={() => setGenIdType('C')}
-                            className={`min-h-[44px] py-2 px-2.5 rounded-xl font-bold text-xs border transition-colors text-center truncate ${
-                              genIdType === 'C' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                            }`}
+                            className={`min-h-[44px] py-2 px-2.5 rounded-xl font-bold text-xs border transition-colors text-center truncate ${genIdType === 'C' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                              }`}
                           >
                             Hanya C
                           </button>
                           <button
                             type="button"
                             onClick={() => setGenIdType('D')}
-                            className={`min-h-[44px] py-2 px-2.5 rounded-xl font-bold text-xs border transition-colors text-center truncate ${
-                              genIdType === 'D' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                            }`}
+                            className={`min-h-[44px] py-2 px-2.5 rounded-xl font-bold text-xs border transition-colors text-center truncate ${genIdType === 'D' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                              }`}
                           >
                             Hanya D
                           </button>
                           <button
                             type="button"
                             onClick={() => setGenIdType('E')}
-                            className={`min-h-[44px] py-2 px-2.5 rounded-xl font-bold text-xs border transition-colors text-center truncate ${
-                              genIdType === 'E' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                            }`}
+                            className={`min-h-[44px] py-2 px-2.5 rounded-xl font-bold text-xs border transition-colors text-center truncate ${genIdType === 'E' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                              }`}
                           >
                             Hanya E
                           </button>
@@ -2505,7 +2867,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                       {/* Batas ID Max */}
                       <div className="space-y-1.5">
                         <label className="text-xs font-bold text-slate-700 block">Jumlah ID per Huruf (1 s/d N, max 2000)</label>
-                        <input 
+                        <input
                           type="number"
                           value={genIdMax}
                           min={1}
@@ -2519,7 +2881,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                       <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-1.5">
                           <label className="text-xs font-bold text-slate-700 block">Rak Mulai Dari</label>
-                          <input 
+                          <input
                             type="number"
                             value={genRakStart}
                             min={1}
@@ -2529,7 +2891,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                         </div>
                         <div className="space-y-1.5">
                           <label className="text-xs font-bold text-slate-700 block">Rak Sampai Dengan</label>
-                          <input 
+                          <input
                             type="number"
                             value={genRakEnd}
                             min={genRakStart}
@@ -2579,7 +2941,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                   </div>
                 </div>
               )}
-              
+
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
                 <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                   <MapPin className="w-5 h-5 text-blue-600" aria-hidden="true" />
@@ -2588,7 +2950,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                 <div className="flex items-center gap-2 flex-wrap">
                   {!editingRack && (
                     <>
-                      <button 
+                      <button
                         type="button"
                         onClick={handleClearAllRacks}
                         className="min-h-[44px] bg-red-50 text-red-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 hover:bg-red-100 transition-colors border border-red-200"
@@ -2596,7 +2958,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                         <Trash2 className="w-4 h-4" aria-hidden="true" />
                         Kosongkan Rak
                       </button>
-                      <button 
+                      <button
                         type="button"
                         onClick={() => setShowBulkRack(!showBulkRack)}
                         className="min-h-[44px] bg-slate-100 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 hover:bg-slate-200 transition-colors"
@@ -2606,7 +2968,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                       </button>
                     </>
                   )}
-                  <button 
+                  <button
                     type="button"
                     onClick={() => setShowGenModal(true)}
                     className="min-h-[44px] bg-blue-600 text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 hover:bg-blue-700 transition-colors"
@@ -2621,7 +2983,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                 <div className="space-y-4">
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-slate-700 block">Paste Data Rak (Format: ID [TAB] Rak atau ID-Rak per baris, contoh: A1&#9;01 atau A1-01)</label>
-                    <textarea 
+                    <textarea
                       value={bulkRackInput}
                       onChange={(e) => setBulkRackInput(e.target.value)}
                       rows={6}
@@ -2630,14 +2992,14 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     />
                   </div>
                   <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
-                    <button 
+                    <button
                       type="button"
                       onClick={() => { setBulkRackInput(''); setShowBulkRack(false); }}
                       className="min-h-[44px] px-5 py-2.5 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-xl font-bold text-xs"
                     >
                       Batal
                     </button>
-                    <button 
+                    <button
                       type="button"
                       onClick={handleBulkAddRacks}
                       disabled={isGenerating || !bulkRackInput.trim()}
@@ -2656,24 +3018,24 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                 <form onSubmit={handleAddRack} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-slate-700 block">Kolom ID (Contoh: A1, A2, B1, DZ)</label>
-                    <input 
-                      type="text" 
-                      value={rackForm.id} 
-                      onChange={(e) => setRackForm({...rackForm, id: e.target.value.toUpperCase()})} 
-                      className="w-full min-h-[44px] px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none font-bold uppercase text-sm transition-colors" 
-                      placeholder="Contoh: A1" 
-                      required 
+                    <input
+                      type="text"
+                      value={rackForm.id}
+                      onChange={(e) => setRackForm({ ...rackForm, id: e.target.value.toUpperCase() })}
+                      className="w-full min-h-[44px] px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none font-bold uppercase text-sm transition-colors"
+                      placeholder="Contoh: A1"
+                      required
                     />
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-slate-700 block">Kolom Rak (Contoh: 01, 02, 03...)</label>
-                    <input 
-                      type="text" 
-                      value={rackForm.rak} 
-                      onChange={(e) => setRackForm({...rackForm, rak: e.target.value})} 
-                      className="w-full min-h-[44px] px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none font-bold text-sm transition-colors" 
-                      placeholder="Contoh: 01" 
-                      required 
+                    <input
+                      type="text"
+                      value={rackForm.rak}
+                      onChange={(e) => setRackForm({ ...rackForm, rak: e.target.value })}
+                      className="w-full min-h-[44px] px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none font-bold text-sm transition-colors"
+                      placeholder="Contoh: 01"
+                      required
                     />
                   </div>
                   {rackForm.id && rackForm.rak && (
@@ -2684,7 +3046,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                   )}
                   <div className="col-span-full flex flex-col-reverse sm:flex-row justify-end gap-2 mt-1">
                     {editingRack && (
-                      <button 
+                      <button
                         type="button"
                         onClick={() => { setEditingRack(null); setRackForm({ rackCode: '', id: '', rak: '' }); }}
                         className="min-h-[44px] px-5 py-2.5 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-xl font-bold text-xs"
@@ -2705,8 +3067,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
               <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div className="relative flex-1">
                   <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4 pointer-events-none" aria-hidden="true" />
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     aria-label="Cari Rak Master"
                     placeholder="Ketik untuk mencari Rak Master (ID atau Rak)..."
                     value={rackSearch}
@@ -2714,7 +3076,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     className="w-full min-h-[44px] pl-10 pr-10 py-2 bg-white border border-slate-300 rounded-xl outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 text-sm font-medium transition-colors"
                   />
                   {rackSearch && (
-                    <button 
+                    <button
                       type="button"
                       aria-label="Bersihkan pencarian rak"
                       onClick={() => setRackSearch('')}
@@ -2727,7 +3089,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-xs font-bold text-slate-600 mr-1">{filteredRacks.length} Master</span>
                   {selectedRacks.size > 0 && (
-                    <button 
+                    <button
                       type="button"
                       onClick={() => deleteRacks(Array.from(selectedRacks))}
                       className="min-h-[44px] bg-red-50 text-red-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border border-red-200 hover:bg-red-100"
@@ -2744,8 +3106,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                   <thead className="bg-slate-50 border-b border-slate-200">
                     <tr>
                       <th className="px-4 py-3.5 w-12">
-                        <input 
-                          type="checkbox" 
+                        <input
+                          type="checkbox"
                           aria-label="Pilih semua rak di halaman ini"
                           className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                           checked={paginatedRacks.length > 0 && paginatedRacks.every(r => selectedRacks.has(r.rackCode))}
@@ -2762,8 +3124,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     {paginatedRacks.map(r => (
                       <tr key={r.rackCode} className={`transition-colors ${selectedRacks.has(r.rackCode) ? 'bg-blue-50/40' : 'hover:bg-slate-50'}`}>
                         <td className="px-4 py-3">
-                          <input 
-                            type="checkbox" 
+                          <input
+                            type="checkbox"
                             aria-label={`Pilih rak ${r.rackCode}`}
                             className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                             checked={selectedRacks.has(r.rackCode)}
@@ -2800,7 +3162,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
               {/* Pagination Rack */}
               <div className="p-3.5 sm:p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                   <button 
+                  <button
                     type="button"
                     onClick={() => toggleSelectAllTotal('rack')}
                     className="min-h-[40px] text-xs font-bold text-blue-700 hover:text-blue-800 hover:underline"
@@ -2843,40 +3205,390 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                   ].map((stage) => {
                     const isActive = exportTarget === stage.key;
                     return (
-                      <button 
+                      <button
                         key={stage.key}
                         type="button"
-                        onClick={() => handleStageSelect(stage.key as any)} 
-                        className={`min-h-[40px] py-1.5 px-2 sm:px-3 text-xs font-bold rounded-md transition-colors text-center whitespace-nowrap ${
-                          isActive 
-                            ? 'bg-white text-blue-700 shadow-sm' 
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
+                        onClick={() => handleStageSelect(stage.key as any)}
+                        className={`min-h-[40px] py-1.5 px-2 sm:px-3 text-xs font-bold rounded-md transition-colors text-center whitespace-nowrap ${isActive
+                          ? 'bg-white text-blue-700 shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                          }`}
                       >
                         {stage.label}
                       </button>
                     );
                   })}
                 </div>
-                <div className="flex items-center gap-2">
-                  <button 
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
                     type="button"
                     onClick={() => handleExportInv('page')}
                     className="min-h-[44px] flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-3.5 py-2 rounded-lg font-bold text-xs transition-colors shadow-sm"
                   >
-                    <Download className="w-4 h-4" />
+                    <Download className="w-4 h-4" aria-hidden="true" />
                     <span>Hal Ini</span>
                   </button>
-                  <button 
+                  <button
                     type="button"
                     onClick={() => handleExportInv('all')}
                     className="min-h-[44px] flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 rounded-lg font-bold text-xs transition-colors shadow-sm"
                   >
-                    <Download className="w-4 h-4" />
+                    <Download className="w-4 h-4" aria-hidden="true" />
                     <span>Cerdas (Semua)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setImportPanelMode(importPanelMode === 'excel' ? 'closed' : 'excel')}
+                    aria-pressed={importPanelMode === 'excel'}
+                    aria-controls="import-mapping-panel"
+                    className={`min-h-[44px] flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg font-bold text-xs transition-colors border ${importPanelMode === 'excel'
+                      ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700'
+                      : 'bg-white text-blue-700 border-blue-200 hover:bg-blue-50'
+                      }`}
+                  >
+                    <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
+                    <span>Import Excel</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setImportPanelMode(importPanelMode === 'text' ? 'closed' : 'text')}
+                    aria-pressed={importPanelMode === 'text'}
+                    aria-controls="import-mapping-panel"
+                    className={`min-h-[44px] flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg font-bold text-xs transition-colors border ${importPanelMode === 'text'
+                      ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700'
+                      : 'bg-white text-blue-700 border-blue-200 hover:bg-blue-50'
+                      }`}
+                  >
+                    <FileText className="w-4 h-4" aria-hidden="true" />
+                    <span>Import Teks</span>
                   </button>
                 </div>
               </div>
+            </div>
+
+            {/* Import Data Pemetaan */}
+            <div id="import-mapping-panel" className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+              <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="w-10 h-10 flex-shrink-0 bg-slate-100 text-slate-700 border border-slate-200 rounded-lg flex items-center justify-center">
+                    <Upload className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-slate-900">Import Data Pemetaan</h3>
+                    <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                      Pilih mode, ikuti format kolom, lalu periksa pratinjau sebelum menyimpan.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0">
+                  <label className="flex items-center gap-2 text-xs font-bold text-slate-700">
+                    <span className="whitespace-nowrap">Tujuan</span>
+                    <select
+                      value={importTarget}
+                      onChange={e => {
+                        setImportTarget(e.target.value as MappingStageKey);
+                        setImportResult(null);
+                      }}
+                      disabled={isImporting}
+                      className="min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800 outline-none transition-colors focus:border-blue-600 focus:ring-1 focus:ring-blue-600 disabled:opacity-50"
+                    >
+                      {MAPPING_STAGE_OPTIONS.map(stage => (
+                        <option key={stage} value={stage}>{getStageLabel(stage)}</option>
+                      ))}
+                    </select>
+                  </label>
+                  {importPanelMode !== 'closed' && (
+                    <button
+                      type="button"
+                      onClick={() => setImportPanelMode('closed')}
+                      className="min-h-[44px] px-3 py-2 bg-white hover:bg-slate-50 text-slate-600 border border-slate-300 rounded-lg font-bold text-xs transition-colors flex items-center justify-center gap-1.5"
+                    >
+                      <X className="w-4 h-4" aria-hidden="true" />
+                      Tutup
+                    </button>
+                  )}
+                  <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 border border-slate-200 rounded-lg" role="group" aria-label="Mode import">
+                    <button
+                      type="button"
+                      aria-pressed={importPanelMode === 'excel'}
+                      onClick={() => setImportPanelMode('excel')}
+                      className={`min-h-[36px] px-3 py-1.5 text-xs font-bold rounded-md transition-colors whitespace-nowrap ${importPanelMode === 'excel' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                    >
+                      Excel / CSV
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={importPanelMode === 'text'}
+                      onClick={() => setImportPanelMode('text')}
+                      className={`min-h-[36px] px-3 py-1.5 text-xs font-bold rounded-md transition-colors whitespace-nowrap ${importPanelMode === 'text' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                    >
+                      Teks / Paste
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {importPanelMode === 'closed' && (
+                <div className="p-4 sm:p-5 space-y-2">
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    Pilih <span className="font-bold text-slate-900">Import Excel</span> untuk unggah .xlsx/.xls/.csv, atau{' '}
+                    <span className="font-bold text-slate-900">Import Teks</span> untuk menempel data atau mengunggah .txt.
+                    Keduanya berakhir di pratinjau yang sama sebelum disimpan.
+                  </p>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    Tujuan penyimpanan saat ini <span className="font-bold text-slate-900">{getStageLabel(importTarget)}</span>
+                    {' '}(mengikuti tab Tahap yang dipilih).
+                  </p>
+                </div>
+              )}
+
+              {importPanelMode === 'excel' && (
+                <div className="p-4 sm:p-5 space-y-3 border-b border-slate-200">
+                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
+                    <p className="text-xs font-bold text-slate-900">Format Kolom Excel</p>
+                    <ul className="text-xs text-slate-700 space-y-1 leading-relaxed">
+                      <li>
+                        <span className="font-bold text-slate-900">Kolom A (wajib)</span> Koordinat Rak —{' '}
+                        <span className="font-mono">ID-RAK</span> atau <span className="font-mono">ID-RAK-KEMASAN</span>, contoh{' '}
+                        <span className="font-mono">A1-01</span> atau <span className="font-mono">A1-01-BOX</span>.
+                      </li>
+                      <li>
+                        <span className="font-bold text-slate-900">Kolom B (wajib)</span> SKU — kode barang persis, contoh{' '}
+                        <span className="font-mono">PULPEN-STD-AE7</span>.
+                      </li>
+                      <li>
+                        <span className="font-bold text-slate-900">Kolom C (opsional)</span> Kemasan — diisi bila kemasan tidak menempel di Kolom A,
+                        contoh <span className="font-mono">BOX</span>, <span className="font-mono">PACK</span>, <span className="font-mono">1 PCS</span>.
+                      </li>
+                    </ul>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Baris header tidak wajib, tetapi dikenali otomatis. File hasil ekspor (dengan kolom Waktu Input dan Penginput) tetap terbaca.
+                    </p>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <button
+                      type="button"
+                      onClick={handleDownloadImportTemplate}
+                      disabled={isImporting}
+                      className="min-h-[44px] flex items-center justify-center gap-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-4 py-2 rounded-lg font-bold text-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <Download className="w-4 h-4" aria-hidden="true" />
+                      Download Template Excel
+                    </button>
+                    <input
+                      ref={importFileInputRef}
+                      type="file"
+                      accept=".xlsx,.xls,.csv"
+                      onChange={handleImportFileChange}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => importFileInputRef.current?.click()}
+                      disabled={isImporting}
+                      className="min-h-[44px] flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-bold text-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
+                      Pilih File Excel / CSV
+                    </button>
+                  </div>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    Baris contoh di template hanya untuk menguji format. Hapus sebelum mengimpor data asli.
+                  </p>
+                </div>
+              )}
+
+              {importPanelMode === 'text' && (
+                <div className="p-4 sm:p-5 space-y-3 border-b border-slate-200">
+                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
+                    <p className="text-xs font-bold text-slate-900">Format Teks (1 baris = 1 data)</p>
+                    <p className="text-xs text-slate-700 leading-relaxed">
+                      Pemisah didukung: Tab (hasil salin dari Excel atau Google Sheets), titik koma, koma, atau garis tegak.
+                      Susunannya <span className="font-mono">KOORDINAT_RAK;SKU</span> atau{' '}
+                      <span className="font-mono">KOORDINAT_RAK;SKU;KEMASAN</span>.
+                    </p>
+                    <pre className="text-xs font-mono bg-white border border-slate-200 rounded-md p-2.5 overflow-x-auto text-slate-800 whitespace-pre">{IMPORT_TEXT_SAMPLE}</pre>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={handleCopyImportSample}
+                        className="min-h-[40px] flex items-center justify-center gap-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3 py-2 rounded-lg font-bold text-xs transition-colors"
+                      >
+                        <FileText className="w-4 h-4" aria-hidden="true" />
+                        {importTextCopied ? 'Contoh Tersalin' : 'Salin Contoh'}
+                      </button>
+                      <input
+                        ref={importTextFileInputRef}
+                        type="file"
+                        accept=".txt,text/plain"
+                        onChange={handleImportTextFileChange}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => importTextFileInputRef.current?.click()}
+                        disabled={isImporting}
+                        className="min-h-[40px] flex items-center justify-center gap-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3 py-2 rounded-lg font-bold text-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <Upload className="w-4 h-4" aria-hidden="true" />
+                        Upload .txt
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor="import-text-area" className="block text-xs font-bold text-slate-900 mb-1">
+                      Tempel data di sini
+                    </label>
+                    <textarea
+                      id="import-text-area"
+                      value={importTextValue}
+                      onChange={e => setImportTextValue(e.target.value)}
+                      rows={6}
+                      spellCheck={false}
+                      placeholder={'A1-01-BOX;PULPEN-STANDARD-HITAM\nA1-02;BUKU-TULIS-SIDU-38;PACK'}
+                      className="w-full font-mono text-xs p-3 bg-white border border-slate-300 rounded-lg outline-none transition-colors focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
+                    />
+                  </div>
+                  <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setImportTextValue('');
+                        if (importPreview?.fileName === 'Tempel Teks') setImportPreview(null);
+                      }}
+                      disabled={!importTextValue || isImporting}
+                      className="min-h-[44px] px-4 py-2 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-lg font-bold text-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Bersihkan
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handlePreviewTextImport}
+                      disabled={isImporting || !importTextValue.trim()}
+                      className="min-h-[44px] px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Pratinjau Data Teks
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {isImporting && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="px-4 sm:px-5 py-3 bg-blue-50 border-b border-blue-200 flex items-center gap-2 text-xs font-semibold text-blue-900"
+                >
+                  <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{importProgress || 'Memproses...'}</span>
+                </div>
+              )}
+
+              {importPreview && (
+                <div className="p-4 sm:p-5 space-y-3">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-bold text-slate-900">{importPreview.fileName}</span>
+                    <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold">
+                      {importPreview.rows.length.toLocaleString('id-ID')} baris siap
+                    </span>
+                    {importPreview.skipped.length > 0 && (
+                      <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200 font-bold">
+                        {importPreview.skipped.length.toLocaleString('id-ID')} baris dilewati
+                      </span>
+                    )}
+                    <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 font-bold">
+                      Tujuan: {getStageLabel(importTarget)}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    Saat disimpan, baris yang koordinat rak atau SKU-nya sudah terdaftar di Tahap 1-5 akan dilewati.
+                    Nama SKU disimpan dalam huruf besar.
+                  </p>
+
+                  <div className="overflow-x-auto border border-slate-200 rounded-lg">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 border-b border-slate-200">
+                        <tr className="font-bold text-slate-600 uppercase tracking-wider">
+                          <th className="px-3 py-2">Baris</th>
+                          <th className="px-3 py-2">Koordinat Rak</th>
+                          <th className="px-3 py-2">SKU</th>
+                          <th className="px-3 py-2">Kemasan</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {importPreview.rows.slice(0, IMPORT_PREVIEW_LIMIT).map(row => (
+                          <tr key={`import-${row.line}`}>
+                            <td className="px-3 py-2 font-mono text-slate-500">{row.line}</td>
+                            <td className="px-3 py-2 font-mono font-bold text-slate-800">{row.shelf_id}</td>
+                            <td className="px-3 py-2 font-semibold text-slate-900">{row.sku}</td>
+                            <td className="px-3 py-2 text-slate-600">{row.sub_type || '-'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {importPreview.rows.length > IMPORT_PREVIEW_LIMIT && (
+                    <p className="text-xs text-slate-600 font-medium">
+                      Menampilkan {IMPORT_PREVIEW_LIMIT} baris pertama dari {importPreview.rows.length.toLocaleString('id-ID')} baris.
+                    </p>
+                  )}
+
+                  {importPreview.skipped.length > 0 && (
+                    <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-1">
+                      <p className="text-xs font-bold text-amber-900">Baris yang tidak akan diimport</p>
+                      <ul className="text-xs text-amber-900 space-y-0.5 max-h-32 overflow-y-auto">
+                        {importPreview.skipped.slice(0, 20).map(item => (
+                          <li key={`skip-${item.line}`}>Baris {item.line}: {item.reason}</li>
+                        ))}
+                      </ul>
+                      {importPreview.skipped.length > 20 && (
+                        <p className="text-xs text-amber-900 font-medium">
+                          dan {importPreview.skipped.length - 20} baris lainnya.
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleCancelImport}
+                      disabled={isImporting}
+                      className="min-h-[44px] px-5 py-2.5 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-lg font-bold text-xs transition-colors disabled:opacity-50"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRunImport}
+                      disabled={isImporting || importPreview.rows.length === 0}
+                      className="min-h-[44px] px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <Upload className="w-4 h-4" aria-hidden="true" />
+                      {isImporting ? 'Mengimport...' : `Import ke ${getStageLabel(importTarget)}`}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {importResult && !importPreview && (
+                <div className="p-4 sm:p-5">
+                  <div className="flex items-start gap-3 bg-emerald-50 border border-emerald-200 rounded-lg p-3">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+                    <div className="text-xs text-emerald-900 space-y-0.5">
+                      <p className="font-bold">
+                        {importResult.inserted.toLocaleString('id-ID')} baris masuk ke {getStageLabel(importResult.table)}.
+                      </p>
+                      <p>
+                        {importResult.skippedDuplicate.toLocaleString('id-ID')} dilewati karena rak atau SKU sudah terdaftar,
+                        {' '}{importResult.skippedInvalid.toLocaleString('id-ID')} dilewati karena format tidak valid.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="bg-white border flex flex-col border-slate-200 rounded-xl shadow-sm overflow-hidden">
@@ -2886,15 +3598,15 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                   {/* Search Input */}
                   <div className="relative flex-1">
                     <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-                    <input 
-                      type="text" 
-                      value={invSearch} 
-                      onChange={e => { setInvSearch(e.target.value); setInvPage(1); }} 
-                      placeholder="Cari Cepat: Koordinat Rak, SKU, atau Penginput..." 
-                      className="w-full min-h-[44px] pl-10 pr-10 py-2 bg-white border border-slate-300 rounded-lg text-sm font-medium focus:border-blue-600 focus:ring-1 focus:ring-blue-600 outline-none transition-colors" 
+                    <input
+                      type="text"
+                      value={invSearch}
+                      onChange={e => { setInvSearch(e.target.value); setInvPage(1); }}
+                      placeholder="Cari Cepat: Koordinat Rak, SKU, atau Penginput..."
+                      className="w-full min-h-[44px] pl-10 pr-10 py-2 bg-white border border-slate-300 rounded-lg text-sm font-medium focus:border-blue-600 focus:ring-1 focus:ring-blue-600 outline-none transition-colors"
                     />
                     {invSearch && (
-                      <button 
+                      <button
                         type="button"
                         onClick={() => { setInvSearch(''); setInvPage(1); }}
                         className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-400 hover:text-slate-600"
@@ -2911,7 +3623,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                       <Calendar className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
                       <div className="flex flex-wrap items-center gap-1.5 text-xs flex-1">
                         <span className="text-slate-600 font-semibold">Tgl:</span>
-                        <input 
+                        <input
                           type="date"
                           aria-label="Tanggal mulai"
                           value={invStartDate}
@@ -2920,7 +3632,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                           title="Tanggal Mulai atau Tanggal Tunggal"
                         />
                         <span className="text-slate-500 font-bold">-</span>
-                        <input 
+                        <input
                           type="date"
                           aria-label="Tanggal akhir"
                           value={invEndDate}
@@ -2952,11 +3664,10 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                           setInvEndDate('');
                           setInvPage(1);
                         }}
-                        className={`min-h-[44px] px-3 py-1 text-xs font-bold rounded-xl border transition-colors ${
-                          invStartDate === formatLocalDate(new Date()) && !invEndDate
-                            ? 'bg-blue-50 text-blue-700 border-blue-300'
-                            : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-300'
-                        }`}
+                        className={`min-h-[44px] px-3 py-1 text-xs font-bold rounded-xl border transition-colors ${invStartDate === formatLocalDate(new Date()) && !invEndDate
+                          ? 'bg-blue-50 text-blue-700 border-blue-300'
+                          : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-300'
+                          }`}
                       >
                         Hari Ini
                       </button>
@@ -3020,10 +3731,10 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     >
                       <Trash2 className="w-4 h-4" />
                       <span>
-                        {isDeletingInv 
-                          ? 'Menghapus...' 
-                          : selectedInv.size > 0 
-                            ? `Hapus Terpilih (${selectedInv.size.toLocaleString('id-ID')})` 
+                        {isDeletingInv
+                          ? 'Menghapus...'
+                          : selectedInv.size > 0
+                            ? `Hapus Terpilih (${selectedInv.size.toLocaleString('id-ID')})`
                             : `Hapus Terfilter (${filteredInv.length.toLocaleString('id-ID')})`}
                       </span>
                     </button>
@@ -3036,8 +3747,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase tracking-wider">
                       <th className="px-4 py-3 w-12 text-center">
-                        <input 
-                          type="checkbox" 
+                        <input
+                          type="checkbox"
                           className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                           checked={paginatedInv.length > 0 && paginatedInv.every(i => selectedInv.has(i.id))}
                           onChange={toggleSelectAllPageInv}
@@ -3059,8 +3770,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                       return (
                         <tr key={i.id} className={`transition-colors ${selectedInv.has(i.id) ? 'bg-blue-50/40' : 'hover:bg-slate-50/70'}`}>
                           <td className="px-4 py-3 text-center">
-                            <input 
-                              type="checkbox" 
+                            <input
+                              type="checkbox"
                               className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                               checked={selectedInv.has(i.id)}
                               onChange={(e) => {
@@ -3121,7 +3832,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
               {/* Pagination Inventory */}
               <div className="p-3.5 sm:p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                  <button 
+                  <button
                     type="button"
                     onClick={toggleSelectAllTotalInv}
                     className="min-h-[36px] text-xs font-bold text-blue-600 hover:text-blue-800 hover:underline"
@@ -3269,12 +3980,12 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
         {activeSubTab === 'master_all' && (
           <div className="space-y-4">
-            <input 
-              type="file" 
-              ref={masterFileInputRef} 
-              accept=".xlsx,.xls,.csv" 
-              onChange={handleFileImportMasterAll} 
-              className="hidden" 
+            <input
+              type="file"
+              ref={masterFileInputRef}
+              accept=".xlsx,.xls,.csv"
+              onChange={handleFileImportMasterAll}
+              className="hidden"
             />
 
             {/* Progress Text if generating or deleting */}
@@ -3295,7 +4006,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                   <p className="text-xs sm:text-sm text-slate-600 mt-0.5">Kelola data master seluruh barang (Rak & ID + SKU)</p>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <button 
+                  <button
                     type="button"
                     onClick={handleClearAllMaster}
                     disabled={isGenerating}
@@ -3304,7 +4015,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     <Trash2 className="w-4 h-4" aria-hidden="true" />
                     Hapus Semua Data
                   </button>
-                  <button 
+                  <button
                     type="button"
                     onClick={() => masterFileInputRef.current?.click()}
                     disabled={isGenerating}
@@ -3313,27 +4024,25 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
                     Upload Excel
                   </button>
-                  <button 
+                  <button
                     type="button"
                     onClick={() => { setShowBulkMasterExcel(!showBulkMasterExcel); setShowBulkMasterText(false); }}
-                    className={`min-h-[44px] px-3.5 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-colors ${
-                      showBulkMasterExcel ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                    }`}
+                    className={`min-h-[44px] px-3.5 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-colors ${showBulkMasterExcel ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      }`}
                   >
                     <Upload className="w-4 h-4" aria-hidden="true" />
                     {showBulkMasterExcel ? 'Input Tunggal' : 'Import Excel (Paste)'}
                   </button>
-                  <button 
+                  <button
                     type="button"
                     onClick={() => { setShowBulkMasterText(!showBulkMasterText); setShowBulkMasterExcel(false); }}
-                    className={`min-h-[44px] px-3.5 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-colors ${
-                      showBulkMasterText ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                    }`}
+                    className={`min-h-[44px] px-3.5 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-colors ${showBulkMasterText ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      }`}
                   >
                     <FileText className="w-4 h-4" aria-hidden="true" />
                     {showBulkMasterText ? 'Input Tunggal' : 'Import Text'}
                   </button>
-                  <button 
+                  <button
                     type="button"
                     onClick={() => onRefresh()}
                     className="min-h-[44px] bg-slate-100 text-slate-700 px-3.5 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 hover:bg-slate-200 transition-colors"
@@ -3350,7 +4059,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                   <p className="text-xs text-blue-900 font-medium">
                     Salin & Tempel tabel Excel. Format: Kolom 1 = Rak & ID, Kolom 2 = Kode SKU.
                   </p>
-                  <textarea 
+                  <textarea
                     value={bulkMasterInput}
                     onChange={(e) => setBulkMasterInput(e.target.value)}
                     rows={8}
@@ -3358,14 +4067,14 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     placeholder="A-01-01	SKU-100&#10;A-01-02	SKU-200"
                   />
                   <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
-                    <button 
+                    <button
                       type="button"
                       onClick={() => { setBulkMasterInput(''); setShowBulkMasterExcel(false); }}
                       className="min-h-[44px] px-5 py-2 border border-slate-300 bg-white text-slate-700 rounded-xl font-bold text-xs hover:bg-slate-50"
                     >
                       Batal
                     </button>
-                    <button 
+                    <button
                       type="button"
                       onClick={handleBulkMasterUpload}
                       disabled={isGenerating || !bulkMasterInput.trim()}
@@ -3384,7 +4093,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                   <p className="text-xs text-blue-900 font-medium">
                     Paste daftar per baris. Format: <code className="bg-white px-1.5 py-0.5 rounded border border-blue-200">[RAK_ID] [SPASI/KOMA/TAB] [KODE_SKU]</code>
                   </p>
-                  <textarea 
+                  <textarea
                     value={bulkMasterInput}
                     onChange={(e) => setBulkMasterInput(e.target.value)}
                     rows={8}
@@ -3392,14 +4101,14 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     placeholder="A1-01 SKU-100&#10;A1-02 SKU-200"
                   />
                   <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
-                    <button 
+                    <button
                       type="button"
                       onClick={() => { setBulkMasterInput(''); setShowBulkMasterText(false); }}
                       className="min-h-[44px] px-5 py-2 border border-slate-300 bg-white text-slate-700 rounded-xl font-bold text-xs hover:bg-slate-50"
                     >
                       Batal
                     </button>
-                    <button 
+                    <button
                       type="button"
                       onClick={handleBulkMasterUpload}
                       disabled={isGenerating || !bulkMasterInput.trim()}
@@ -3420,8 +4129,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                       {editingMasterItem ? 'Edit Data Master SKU All' : 'Tambah Master SKU All Baru'}
                     </span>
                     {editingMasterItem && (
-                      <button 
-                        type="button" 
+                      <button
+                        type="button"
                         onClick={() => { setEditingMasterItem(null); setMasterForm({ shelfId: '', sku: '' }); }}
                         className="min-h-[36px] px-2.5 text-xs font-bold text-slate-600 hover:text-slate-900"
                       >
@@ -3431,10 +4140,10 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-slate-700 block">Rak & ID (Shelf ID)</label>
-                    <input 
-                      type="text" 
+                    <input
+                      type="text"
                       value={masterForm.shelfId}
-                      onChange={(e) => setMasterForm({...masterForm, shelfId: e.target.value.toUpperCase()})}
+                      onChange={(e) => setMasterForm({ ...masterForm, shelfId: e.target.value.toUpperCase() })}
                       className="w-full min-h-[44px] px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none font-bold uppercase text-sm transition-colors"
                       placeholder="CONTOH: A1-01"
                       required
@@ -3442,10 +4151,10 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-slate-700 block">Kode SKU</label>
-                    <input 
-                      type="text" 
+                    <input
+                      type="text"
                       value={masterForm.sku}
-                      onChange={(e) => setMasterForm({...masterForm, sku: e.target.value.toUpperCase()})}
+                      onChange={(e) => setMasterForm({ ...masterForm, sku: e.target.value.toUpperCase() })}
                       className="w-full min-h-[44px] px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none font-bold uppercase text-sm transition-colors"
                       placeholder="CONTOH: SKU-001"
                       required
@@ -3464,8 +4173,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
               <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
                 <div className="relative flex-1 w-full">
                   <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" aria-hidden="true" />
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     aria-label="Cari Master Data SKU All"
                     placeholder="Cari Master Data (Rak & ID atau SKU)..."
                     value={masterAllSearch}
@@ -3473,7 +4182,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     className="w-full min-h-[44px] pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 text-sm font-medium placeholder:text-slate-500 transition-colors"
                   />
                   {masterAllSearch && (
-                    <button 
+                    <button
                       type="button"
                       aria-label="Bersihkan pencarian Master All"
                       onClick={() => setMasterAllSearch('')}
@@ -3485,11 +4194,11 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                 </div>
                 <div className="flex items-center gap-2 flex-wrap w-full md:w-auto justify-between md:justify-end">
                   <span className="text-xs font-bold text-slate-600 mr-1">{filteredMasterAll.length} Items</span>
-                  
+
                   {/* Export Buttons - Always Available */}
                   {selectedMasterAll.size > 0 ? (
                     <>
-                      <button 
+                      <button
                         type="button"
                         onClick={() => handleExportMasterAll(true)}
                         className="min-h-[44px] bg-blue-50 text-blue-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border border-blue-200 hover:bg-blue-100 transition-colors"
@@ -3497,7 +4206,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                         <Download className="w-4 h-4" aria-hidden="true" />
                         Export Terpilih ({selectedMasterAll.size})
                       </button>
-                      <button 
+                      <button
                         type="button"
                         onClick={() => handleExportMasterAll(false)}
                         className="min-h-[44px] bg-slate-100 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 hover:bg-slate-200 transition-colors"
@@ -3505,7 +4214,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                         <Download className="w-4 h-4" aria-hidden="true" />
                         Export Semua ({filteredMasterAll.length})
                       </button>
-                      <button 
+                      <button
                         type="button"
                         onClick={() => handleDeleteSelectedMaster(Array.from(selectedMasterAll))}
                         className="min-h-[44px] bg-red-50 text-red-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border border-red-200 hover:bg-red-100 transition-colors"
@@ -3515,7 +4224,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                       </button>
                     </>
                   ) : (
-                    <button 
+                    <button
                       type="button"
                       onClick={() => handleExportMasterAll(false)}
                       className="min-h-[44px] bg-blue-600 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 hover:bg-blue-700 transition-colors"
@@ -3540,8 +4249,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-start gap-2 min-w-0 flex-1">
                           <label className="min-w-[44px] min-h-[44px] -ml-2 -mt-2 flex items-center justify-center shrink-0 cursor-pointer">
-                            <input 
-                              type="checkbox" 
+                            <input
+                              type="checkbox"
                               aria-label={`Pilih ${m.shelfId} ${m.sku}`}
                               className="w-5 h-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                               checked={isChecked}
@@ -3561,20 +4270,20 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                           </div>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
-                          <button 
+                          <button
                             type="button"
                             onClick={() => {
                               setEditingMasterItem({ id: m.id, shelfId: m.shelfId, sku: m.sku, oldShelfId: m.shelfId, oldSku: m.sku });
                               setMasterForm({ shelfId: m.shelfId, sku: m.sku });
-                            }} 
+                            }}
                             aria-label={`Edit master ${m.shelfId}`}
                             className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg"
                           >
                             <Edit3 className="w-4 h-4" aria-hidden="true" />
                           </button>
-                          <button 
+                          <button
                             type="button"
-                            onClick={() => handleDeleteSingleMaster(m)} 
+                            onClick={() => handleDeleteSingleMaster(m)}
                             aria-label={`Hapus master ${m.shelfId}`}
                             className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg"
                           >
@@ -3598,8 +4307,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                   <thead className="bg-slate-50 border-b border-slate-200">
                     <tr>
                       <th className="px-4 py-3.5 w-12">
-                        <input 
-                          type="checkbox" 
+                        <input
+                          type="checkbox"
                           aria-label="Pilih semua data Master All di halaman ini"
                           className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                           checked={paginatedMasterAll.length > 0 && paginatedMasterAll.every(m => selectedMasterAll.has(`${m.shelfId}__${m.sku}`))}
@@ -3617,8 +4326,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                       return (
                         <tr key={i} className={`transition-colors ${selectedMasterAll.has(key) ? 'bg-blue-50/40' : 'hover:bg-slate-50'}`}>
                           <td className="px-4 py-3">
-                            <input 
-                              type="checkbox" 
+                            <input
+                              type="checkbox"
                               aria-label={`Pilih ${m.shelfId} ${m.sku}`}
                               className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                               checked={selectedMasterAll.has(key)}
@@ -3638,22 +4347,22 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                           <td className="px-4 py-3 text-sm font-bold text-slate-800 break-words">{m.sku}</td>
                           <td className="px-4 py-3 text-right">
                             <div className="flex items-center justify-end gap-1">
-                              <button 
+                              <button
                                 type="button"
                                 onClick={() => {
                                   setEditingMasterItem({ id: m.id, shelfId: m.shelfId, sku: m.sku, oldShelfId: m.shelfId, oldSku: m.sku });
                                   setMasterForm({ shelfId: m.shelfId, sku: m.sku });
-                                }} 
-                                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors" 
+                                }}
+                                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors"
                                 title="Edit Master Row"
                                 aria-label={`Edit master ${m.shelfId}`}
                               >
                                 <Edit3 className="w-4 h-4" aria-hidden="true" />
                               </button>
-                              <button 
+                              <button
                                 type="button"
-                                onClick={() => handleDeleteSingleMaster(m)} 
-                                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors" 
+                                onClick={() => handleDeleteSingleMaster(m)}
+                                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"
                                 title="Hapus Master Row"
                                 aria-label={`Hapus master ${m.shelfId}`}
                               >
@@ -3676,7 +4385,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
               {/* Pagination & Select All Footer */}
               <div className="p-3.5 sm:p-4 bg-slate-50 border-t border-slate-200 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                  <button 
+                  <button
                     type="button"
                     onClick={toggleSelectAllTotalMaster}
                     className="min-h-[40px] text-xs font-bold text-blue-700 hover:text-blue-800 hover:underline"
@@ -3712,17 +4421,15 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     </p>
                   </div>
                 </div>
-                <div className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold shrink-0 self-start ${
-                  realtimeStatus === 'live'
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                    : realtimeStatus === 'connecting'
-                      ? 'bg-amber-50 text-amber-800 border-amber-200'
-                      : 'bg-red-50 text-red-800 border-red-200'
-                }`}>
+                <div className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold shrink-0 self-start ${realtimeStatus === 'live'
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : realtimeStatus === 'connecting'
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : 'bg-red-50 text-red-800 border-red-200'
+                  }`}>
                   <span
-                    className={`w-2 h-2 rounded-full ${
-                      realtimeStatus === 'live' ? 'bg-emerald-600' : realtimeStatus === 'connecting' ? 'bg-amber-500' : 'bg-red-600'
-                    }`}
+                    className={`w-2 h-2 rounded-full ${realtimeStatus === 'live' ? 'bg-emerald-600' : realtimeStatus === 'connecting' ? 'bg-amber-500' : 'bg-red-600'
+                      }`}
                     aria-hidden="true"
                   />
                   {realtimeStatus === 'live' ? 'Sinkron real-time' : realtimeStatus === 'connecting' ? 'Menyambung' : 'Terputus'}
@@ -3789,11 +4496,10 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                       disabled={isSavingMappingStage}
                       onClick={() => handleChangeActiveMappingStage(stageKey)}
                       aria-pressed={isActive}
-                      className={`min-h-[68px] p-3 rounded-xl border text-left transition-colors flex flex-col justify-between gap-1.5 cursor-pointer disabled:opacity-60 ${
-                        isActive
-                          ? 'bg-blue-600 text-white border-blue-600'
-                          : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
-                      }`}
+                      className={`min-h-[68px] p-3 rounded-xl border text-left transition-colors flex flex-col justify-between gap-1.5 cursor-pointer disabled:opacity-60 ${isActive
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
+                        }`}
                     >
                       <div className="flex items-center justify-between gap-1 w-full">
                         <span className="text-xs font-bold">{getStageLabel(stageKey)}</span>
@@ -3890,11 +4596,10 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
             <div className="bg-white p-5 sm:p-6 rounded-xl border border-slate-200 shadow-sm max-w-2xl mx-auto space-y-4">
               <div className="flex items-start gap-3">
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
-                  mappingMode === 'auto'
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                    : 'bg-slate-100 border-slate-200 text-slate-700'
-                }`}>
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${mappingMode === 'auto'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                  : 'bg-slate-100 border-slate-200 text-slate-700'
+                  }`}>
                   <Target className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -3905,13 +4610,12 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     Kemasan dan SKU tetap dipilih manual oleh staf.
                   </p>
                 </div>
-                <span className={`text-[11px] font-bold px-2 py-1 rounded-md border shrink-0 ${
-                  isLoadingMappingMode
-                    ? 'bg-slate-50 text-slate-600 border-slate-200'
-                    : mappingMode === 'auto'
-                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                      : 'bg-slate-100 text-slate-700 border-slate-200'
-                }`}>
+                <span className={`text-[11px] font-bold px-2 py-1 rounded-md border shrink-0 ${isLoadingMappingMode
+                  ? 'bg-slate-50 text-slate-600 border-slate-200'
+                  : mappingMode === 'auto'
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'bg-slate-100 text-slate-700 border-slate-200'
+                  }`}>
                   {isLoadingMappingMode ? 'Memuat...' : mappingMode === 'auto' ? 'Otomatis' : 'Manual'}
                 </span>
               </div>
@@ -3922,11 +4626,10 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                   disabled={isSavingMappingMode}
                   onClick={() => saveMappingMode('manual')}
                   aria-pressed={mappingMode === 'manual'}
-                  className={`min-h-[64px] p-3 rounded-xl border text-left transition-colors disabled:opacity-60 ${
-                    mappingMode === 'manual'
-                      ? 'bg-slate-900 text-white border-slate-900'
-                      : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
-                  }`}
+                  className={`min-h-[64px] p-3 rounded-xl border text-left transition-colors disabled:opacity-60 ${mappingMode === 'manual'
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
+                    }`}
                 >
                   <span className="text-xs font-bold block">Manual</span>
                   <span className={`text-[11px] block mt-0.5 ${mappingMode === 'manual' ? 'text-slate-300' : 'text-slate-500'}`}>
@@ -3938,11 +4641,10 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                   disabled={isSavingMappingMode}
                   onClick={() => saveMappingMode('auto')}
                   aria-pressed={mappingMode === 'auto'}
-                  className={`min-h-[64px] p-3 rounded-xl border text-left transition-colors disabled:opacity-60 ${
-                    mappingMode === 'auto'
-                      ? 'bg-emerald-600 text-white border-emerald-600'
-                      : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
-                  }`}
+                  className={`min-h-[64px] p-3 rounded-xl border text-left transition-colors disabled:opacity-60 ${mappingMode === 'auto'
+                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
+                    }`}
                 >
                   <span className="text-xs font-bold block">Otomatis</span>
                   <span className={`text-[11px] block mt-0.5 ${mappingMode === 'auto' ? 'text-emerald-100' : 'text-slate-500'}`}>
@@ -4015,11 +4717,10 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                       type="button"
                       onClick={() => setAutoForm(f => ({ ...f, max: String(limit) }))}
                       aria-pressed={autoForm.max === String(limit)}
-                      className={`min-h-[36px] px-3 rounded-lg border font-mono font-bold text-xs tabular-nums transition-colors ${
-                        autoForm.max === String(limit)
-                          ? 'bg-blue-600 text-white border-blue-600'
-                          : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
-                      }`}
+                      className={`min-h-[36px] px-3 rounded-lg border font-mono font-bold text-xs tabular-nums transition-colors ${autoForm.max === String(limit)
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                        }`}
                     >
                       {limit}
                     </button>
@@ -4077,7 +4778,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                         </div>
                         <span className="font-semibold text-xs sm:text-sm text-slate-800 tracking-tight">Tampilkan {label}</span>
                       </div>
-                      <button 
+                      <button
                         type="button"
                         onClick={() => handleToggleStage(key, isVisible)}
                         className={`w-12 h-7 rounded-full transition-colors relative min-h-[44px] flex items-center`}
@@ -4122,13 +4823,13 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
               <div className="p-3.5 sm:p-4 border-b border-slate-200 bg-white">
                 <div className="relative w-full">
                   <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     aria-label="Cari Riwayat Aktivitas"
-                    value={logSearch} 
-                    onChange={e => setLogSearch(e.target.value)} 
-                    placeholder="Cari Riwayat: Email, Tabel, atau Kode..." 
-                    className="w-full min-h-[44px] pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none transition-colors" 
+                    value={logSearch}
+                    onChange={e => setLogSearch(e.target.value)}
+                    placeholder="Cari Riwayat: Email, Tabel, atau Kode..."
+                    className="w-full min-h-[44px] pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none transition-colors"
                   />
                   {logSearch && (
                     <button
@@ -4145,7 +4846,7 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[720px]">
-                   <thead className="bg-slate-50 text-left border-b border-slate-200">
+                  <thead className="bg-slate-50 text-left border-b border-slate-200">
                     <tr>
                       <th className="px-4 py-3 text-xs font-bold text-slate-600 uppercase tracking-wider">Waktu</th>
                       <th className="px-4 py-3 text-xs font-bold text-slate-600 uppercase tracking-wider">User</th>
@@ -4161,24 +4862,23 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                         <td className="px-4 py-3 whitespace-nowrap text-xs font-mono text-slate-600">{new Date(l.created_at).toLocaleString('id-ID')}</td>
                         <td className="px-4 py-3 font-semibold text-xs text-slate-800">{l.user_email}</td>
                         <td className="px-4 py-3">
-                          <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider border ${
-                            l.action_type === 'DELETE' ? 'bg-red-50 text-red-700 border-red-200' : 
+                          <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider border ${l.action_type === 'DELETE' ? 'bg-red-50 text-red-700 border-red-200' :
                             l.action_type === 'UPDATE' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                          }`}>
+                            }`}>
                             {l.action_type}
                           </span>
                         </td>
                         <td className="px-4 py-3 font-mono text-xs text-slate-600">{l.table_name}</td>
                         <td className="px-4 py-3 font-mono font-bold text-xs text-slate-900">{l.record_id}</td>
                         <td className="px-4 py-3">
-                           <button
-                             type="button"
-                             onClick={() => setSelectedLogDetail(l)}
-                             className="min-h-[36px] px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold text-xs inline-flex items-center gap-1.5 transition-colors"
-                           >
-                             <Info className="w-3.5 h-3.5" aria-hidden="true" />
-                             Lihat JSON
-                           </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedLogDetail(l)}
+                            className="min-h-[36px] px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold text-xs inline-flex items-center gap-1.5 transition-colors"
+                          >
+                            <Info className="w-3.5 h-3.5" aria-hidden="true" />
+                            Lihat JSON
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -4443,9 +5143,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                               type="button"
                               onClick={() => setSqlView(view)}
                               aria-pressed={sqlView === view}
-                              className={`min-h-[36px] px-3 py-1.5 text-[11px] font-bold ${
-                                sqlView === view ? 'bg-slate-700 text-white' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'
-                              }`}
+                              className={`min-h-[36px] px-3 py-1.5 text-[11px] font-bold ${sqlView === view ? 'bg-slate-700 text-white' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'
+                                }`}
                             >
                               {view === 'table' ? 'Tabel' : 'JSON'}
                             </button>
@@ -4608,11 +5307,10 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                         key={stage.key}
                         type="button"
                         onClick={() => toggleDuplicateStage(stage.key)}
-                        className={`min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold transition-all border flex items-center gap-2 ${
-                          isChecked 
-                            ? 'bg-amber-500 text-white border-amber-600 shadow-xs' 
-                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
-                        }`}
+                        className={`min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold transition-all border flex items-center gap-2 ${isChecked
+                          ? 'bg-amber-500 text-white border-amber-600 shadow-xs'
+                          : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                          }`}
                       >
                         <span className={`w-4 h-4 rounded-md flex items-center justify-center text-[10px] font-bold ${isChecked ? 'bg-white text-amber-700' : 'border border-slate-400'}`}>
                           {isChecked ? '✓' : ''}
@@ -4743,8 +5441,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                     ) : (
                       <tr>
                         <td colSpan={4} className="py-12 text-center text-slate-400 font-medium text-xs">
-                          {duplicateSearch 
-                            ? 'Tidak ada data duplikat yang cocok dengan pencarian.' 
+                          {duplicateSearch
+                            ? 'Tidak ada data duplikat yang cocok dengan pencarian.'
                             : 'Bagus! Tidak terdeteksi adanya SKU yang terduplikasi di koordinat rak berbeda pada tahap yang dipilih.'}
                         </td>
                       </tr>
@@ -5014,5 +5712,5 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 }
 
 const MapPin = ({ className }: { className?: string }) => (
-  <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+  <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></svg>
 );
