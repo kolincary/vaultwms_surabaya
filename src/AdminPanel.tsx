@@ -162,6 +162,19 @@ const splitShelfId = (shelfId: string) => {
   };
 };
 
+// Zona = segmen seperti A1 / B12, nomor rak = segmen angka murni.
+// Dua-duanya dicari di posisi mana pun supaya format lama "107-PCS-A12" dan
+// format baru "A12-107-PCS" sama-sama terbaca.
+const SHELF_ZONE_PATTERN = /^[A-Z]{1,2}\d{1,4}$/;
+const parseShelfSlot = (shelfId: string) => {
+  const parts = normalizeShelfId(shelfId).split('-').filter(Boolean);
+  const zonePart = parts.find(part => SHELF_ZONE_PATTERN.test(part)) || '';
+  const rackNum = parts
+    .map(part => (/^\d{1,5}$/.test(part) ? parseInt(part, 10) : NaN))
+    .find(num => Number.isFinite(num));
+  return { zonePart, rackNum: rackNum ?? NaN };
+};
+
 const IMPORT_HEADER_ID_CUSTOM = /(id custom|kode custom|id khusus|id internal|id barang|id produk|^id$)/;
 const IMPORT_HEADER_SKU = /(sku|kode|kode barang|item|barang)/;
 const IMPORT_HEADER_LOKASI = /(lokasi|location|posisi|koordinat|coordinate|shelf|rak|rack)/;
@@ -871,20 +884,54 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
     return { prefix, start, max, pad, prefixes };
   };
 
+  // Rak tertinggi yang sudah terpakai per prefix DI TAHAP YANG SEDANG AKTIF.
+  // Dipakai untuk memberi tahu admin kalau batas "Maks rak" berada di bawah rak
+  // yang sudah tersimpan, karena stasiun pemetaan akan melanjutkan dari situ.
+  const autoUsage = useMemo(() => {
+    const sources: Record<string, InventoryItem[]> = {
+      inventory,
+      inventory2,
+      inventory3,
+      inventory4,
+      inventory5
+    };
+    const rows = sources[activeMappingStage] || [];
+    const byPrefix = new Map<string, number>();
+    rows.forEach(item => {
+      const { zonePart, rackNum } = parseShelfSlot(item.shelfId || '');
+      if (!zonePart || !Number.isFinite(rackNum)) return;
+      if (rackNum > (byPrefix.get(zonePart) ?? 0)) byPrefix.set(zonePart, rackNum);
+    });
+    return byPrefix;
+  }, [inventory, inventory2, inventory3, inventory4, inventory5, activeMappingStage]);
+
   const autoPreview = useMemo(() => {
     const { prefix, start, max, pad } = buildAutoSettings();
     const fmt = (value: number) => String(value).padStart(pad, '0');
+    const highestUsed = autoUsage.get(prefix) ?? 0;
+    const effectiveMax = Math.max(max, highestUsed + 1);
     return {
+      prefix,
+      max,
       first: `${prefix}-${fmt(start)}`,
       last: `${prefix}-${fmt(max)}`,
-      total: max - start + 1
+      effectiveLast: `${prefix}-${fmt(effectiveMax)}`,
+      total: max - start + 1,
+      highestUsed,
+      overLimit: highestUsed >= max
     };
-  }, [autoForm]);
+  }, [autoForm, autoUsage]);
 
   const saveMappingMode = async (nextMode: 'manual' | 'auto') => {
     if (isSavingMappingMode) return;
     const stamp = new Date().toISOString();
     const auto = buildAutoSettings();
+    // Jaga agar "Maks rak" tidak tersimpan di bawah rak yang sudah terpakai:
+    // stasiun pemetaan tetap harus bisa bergulir dari rak tertinggi di tahap aktif.
+    // Nilainya dipulihkan ke anggaran standar 3000, sama seperti skrip SQL mapping_mode.
+    const highestUsed = autoUsage.get(auto.prefix) ?? 0;
+    const maxRaised = nextMode === 'auto' && highestUsed >= auto.max;
+    if (maxRaised) auto.max = Math.min(99999, Math.max(highestUsed + 1, 3000));
     const prevSnapshot = { mode: mappingMode, auto: autoForm };
     setIsSavingMappingMode(true);
     try {
@@ -915,6 +962,12 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
           : 'Mode pemetaan manual aktif',
         'success'
       );
+      if (maxRaised) {
+        addToast(
+          `Maks rak dinaikkan ke ${auto.max} karena prefix ${auto.prefix} sudah memakai rak sampai ${highestUsed}.`,
+          'info'
+        );
+      }
       onRefresh();
     } catch (e: any) {
       addToast('Gagal menyimpan mode pemetaan: ' + e.message, 'error');
@@ -4638,8 +4691,8 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
                   <h3 className="text-sm font-bold text-slate-900">Mode Pemetaan (ID &amp; Rak)</h3>
                   <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
                     Manual: staf memilih ID dan Rak sendiri seperti biasa. Otomatis: ID &amp; Rak bergulir sendiri
-                    ({autoPreview.first} sampai {autoPreview.last}, lalu berhenti dan pindah prefix), sedangkan
-                    Kemasan dan SKU tetap dipilih manual oleh staf.
+                    ({autoPreview.first} sampai {autoPreview.last}), sedangkan Kemasan dan SKU tetap dipilih manual
+                    oleh staf.
                   </p>
                 </div>
                 <span className={`text-[11px] font-bold px-2 py-1 rounded-md border shrink-0 ${isLoadingMappingMode
@@ -4772,10 +4825,21 @@ export default function AdminPanel({ user, inventory = [], inventory2 = [], inve
 
                 <p className="text-[11px] text-slate-700 bg-white border border-slate-200 rounded-lg px-3 py-2 leading-relaxed">
                   Rak bergulir <span className="font-mono font-bold">{autoPreview.first}</span> sampai{' '}
-                  <span className="font-mono font-bold">{autoPreview.last}</span> ({autoPreview.total} rak). Setelah{' '}
-                  <span className="font-mono font-bold">{autoPreview.last}</span> tidak ada lanjutan, staf memilih prefix lain
-                  (contoh A2). Kemasan dan SKU tetap diisi manual.
+                  <span className="font-mono font-bold">{autoPreview.last}</span> ({autoPreview.total} rak). Kemasan dan SKU
+                  tetap diisi manual.
                 </p>
+
+                {autoPreview.overLimit && (
+                  <p
+                    role="status"
+                    className="text-[11px] bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3 py-2 leading-relaxed"
+                  >
+                    Prefix <span className="font-mono font-bold">{autoPreview.prefix}</span> sudah memakai rak sampai{' '}
+                    <span className="font-mono font-bold">{autoPreview.highestUsed}</span> di tahap aktif. Maks rak tetap
+                    dipakai sebagai titik mulai bergulir, dan stasiun pemetaan lanjut dari{' '}
+                    <span className="font-mono font-bold">{autoPreview.effectiveLast}</span> supaya tidak macet.
+                  </p>
+                )}
 
                 <button
                   type="button"
