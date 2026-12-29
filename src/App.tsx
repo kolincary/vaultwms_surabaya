@@ -1120,34 +1120,16 @@ export default function App() {
     applyAutoStart(nextFree !== null ? nextFree : null);
   }, [mappingMode, autoManualOverride, autoSlot.nextIsUsed, autoSlot.skipTo]);
 
-  // Terapkan kode rak manual (mis. "A3-103-PCS") di mode otomatis: pecah jadi
-  // ID + Rak + Kemasan, lalu kunci agar sinkronisasi otomatis tidak menimpanya.
-  // Format: ID-Rak[-Kemasan]. Bagian Kemasan opsional.
-  const applyManualRackCode = (rawCode: string) => {
-    const cleaned = rawCode.trim().toUpperCase();
-    if (!cleaned) {
-      setAutoManualOverride(false);
-      return;
-    }
-    const parts = cleaned.split('-').filter(Boolean);
-    if (parts.length === 1) {
-      // Hanya ID: Rak & Kemasan dikosongkan
-      setMappingForm(prev => ({ ...prev, id: parts[0], rak: '' }));
-    } else if (parts.length === 2) {
-      // ID-Rak: Kemasan dikosongkan
-      setMappingForm(prev => ({ ...prev, id: parts[0], rak: parts[1], kemasan: '' }));
-    } else {
-      // ID-Rak-Kemasan (kemasan boleh mengandung tanda hubung, mis. "PCS-BOX")
-      const idPart = parts[0];
-      const rakPart = parts[1];
-      const kemasanPart = parts.slice(2).join('-');
-      setMappingForm(prev => ({ ...prev, id: idPart, rak: rakPart, kemasan: kemasanPart }));
-    }
-    setAutoManualOverride(true);
-  };
-
   // Kembali ke slot otomatis berikutnya (lepas override manual)
   const resetManualRackCode = () => {
+    setAutoManualOverride(false);
+  };
+
+  // Setelah staf menyetel ID manual (mis. B7), guliran mengikuti ID itu terus.
+  // Tombol ini mengembalikan guliran ke prefix dari admin (mis. A1).
+  const resetAutoPrefixToConfig = () => {
+    setAutoPrefix(autoMappingConfig.prefix);
+    applyAutoStart(null);
     setAutoManualOverride(false);
   };
 
@@ -1198,15 +1180,6 @@ export default function App() {
     );
   }, [kemasanSearch]);
 
-  const computedRackCode = useMemo(() => {
-    if (!mappingForm.id && !mappingForm.rak) return '';
-    const base = [mappingForm.id, mappingForm.rak].filter(Boolean).join('-');
-    if (mappingForm.kemasan.trim()) {
-      return `${base}-${mappingForm.kemasan.trim()}`.toUpperCase();
-    }
-    return base.toUpperCase();
-  }, [mappingForm.id, mappingForm.rak, mappingForm.kemasan]);
-
   // Mode otomatis tanpa override manual = kolom ID & Rak DIKUNCI ke slot bergulir.
   // Staf tidak perlu klik kolom ID/Rak; kalau mau mengetik sendiri, pakai tombol "Ubah Manual".
   const autoSlotLocked = isAutoMapping && !autoManualOverride;
@@ -1239,6 +1212,20 @@ export default function App() {
   ]);
 
   const canSubmitMapping = mappingSaveBlockedReason === '';
+
+  // Pratinjau slot yang akan dipakai setelah simpan berhasil, supaya janji
+  // "lanjut otomatis" di dekat tombol simpan selalu sesuai dengan kenyataan.
+  const nextSlotPreview = useMemo(() => {
+    if (!isAutoMapping) return '';
+    if (autoManualOverride) {
+      // Mode manual: guliran pindah ke ID yang disetel staf, nomor maju satu.
+      const idPart = mappingForm.id.trim().toUpperCase();
+      const rakNumber = parseInt(mappingForm.rak.trim(), 10);
+      if (!idPart || !Number.isFinite(rakNumber) || rakNumber < 1) return '';
+      return `${idPart}-${formatAutoRackNumber(rakNumber + 1, autoSlot.pad)}`;
+    }
+    return autoSlot.skipTo !== null ? autoSlot.buildCode(autoSlot.skipTo) : '';
+  }, [isAutoMapping, autoManualOverride, mappingForm.id, mappingForm.rak, autoSlot.skipTo, autoSlot.pad, autoSlot.buildCode]);
 
   // Color helper untuk ID badges sesuai Zona (A, B, C, D, E)
   const getIdZoneStyle = (item: string, isSelected: boolean) => {
@@ -2187,17 +2174,35 @@ export default function App() {
         // yang barusan disimpan — jadi setelah sukses nomornya WAJIB maju ke slot kosong berikutnya
         // supaya rak yang sama tidak dipilih dua kali.
         setMappingForm(prev => ({ ...prev, kemasan: '', sku: '' }));
-        // Setelah sukses, lepas override manual: ID & Rak kembali bergulir otomatis supaya
-        // rak yang barusan tersimpan tidak dipakai dua kali untuk SKU berikutnya.
-        setAutoManualOverride(false);
-        if (String(autoStartInput ?? '').trim() !== '') {
+
+        // Staf menekan "Ubah Manual" lalu menyetel ID & Rak sendiri (mis. B7 + 01).
+        // Setelah tersimpan, GULIRAN PINDAH ke ID itu dan lanjut ke nomor berikutnya
+        // (B7-01 -> B7-02 -> B7-03) tanpa klik tambahan. Kalau nanti mau pindah kolom lagi,
+        // cukup tekan "Ubah Manual" dan setel ulang (mis. B8 + 01).
+        const savedSlot = parseShelfParts(cleanData.shelf_id || '');
+        let nextHint = '';
+        if (autoManualOverride && savedSlot.zonePart && savedSlot.rackNum >= 1) {
+          setAutoPrefix(savedSlot.zonePart);
+          applyAutoStart(savedSlot.rackNum + 1);
+          nextHint = `${savedSlot.zonePart}-${formatAutoRackNumber(savedSlot.rackNum + 1, autoSlot.pad)}`;
+        } else if (String(autoStartInput ?? '').trim() !== '') {
+          // Nomor yang dipaku ("Lewati" / "Mulai dari") baru saja terpakai: maju ke slot kosong
+          // berikutnya. Kalau sudah mentok di batas maks, kembalikan ke guliran bebas supaya
+          // status rak penuh/sisa slot terlihat jelas.
           const savedNumber = autoSlot.nextNumber ?? autoSlot.startFrom;
           const nextFree = autoSlot.skipTo;
-          // Maju ke slot kosong berikutnya; kalau sudah mentok di batas maks, kembalikan ke
-          // mode otomatis supaya status rak penuh/sisa slot terlihat jelas.
           applyAutoStart(nextFree !== null && nextFree > savedNumber ? nextFree : null);
+          nextHint = nextFree !== null && nextFree > savedNumber ? autoSlot.buildCode(nextFree) : '';
         }
-        addToast('Siap lanjut ke slot rak berikutnya. Pilih Kemasan & SKU lagi.', 'info');
+
+        // Setelah sukses, lepas override manual: kolom ID & Rak kembali terkunci mengikuti guliran.
+        setAutoManualOverride(false);
+        addToast(
+          nextHint
+            ? `Tersimpan. Guliran lanjut ke ${nextHint} — pilih Kemasan & SKU lagi.`
+            : 'Siap lanjut ke slot rak berikutnya. Pilih Kemasan & SKU lagi.',
+          'info'
+        );
       } else {
         setMappingForm({ id: '', rak: '', kemasan: '', sku: '' });
         setActiveTab('dashboard');
@@ -5017,202 +5022,155 @@ export default function App() {
 
             {activeTab === 'mapping' && (
               <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="space-y-4 pb-20">
-                <div className="flex items-center justify-between gap-2 px-0.5">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <MapPin className="text-blue-600 w-5 h-5 shrink-0" />
-                    <h2 className="text-slate-900 font-bold text-base sm:text-lg tracking-tight truncate">Stasiun Pemetaan</h2>
+                <div className="flex items-start justify-between gap-3 px-0.5">
+                  <div className="min-w-0">
+                    <h2 className="text-slate-900 font-bold text-base sm:text-lg tracking-tight">Stasiun Pemetaan</h2>
+                    <p className="mt-0.5 text-[11px] sm:text-xs font-medium text-slate-500 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                      <span className="font-mono text-slate-700 tabular-nums">Target {getStageLabel(activeMappingStage)}</span>
+                      <span aria-hidden="true" className="text-slate-300">·</span>
+                      <span
+                        role="status"
+                        className={`inline-flex items-center gap-1.5 font-semibold ${realtimeStatus === 'live' ? 'text-emerald-700' : realtimeStatus === 'connecting' ? 'text-amber-700' : 'text-red-700'
+                          }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${realtimeStatus === 'live' ? 'bg-emerald-600' : realtimeStatus === 'connecting' ? 'bg-amber-500' : 'bg-red-600'
+                            }`}
+                          aria-hidden="true"
+                        />
+                        {realtimeStatus === 'live'
+                          ? 'Tersambung real-time'
+                          : realtimeStatus === 'connecting'
+                            ? 'Menyambung, target tahap dicek ulang otomatis'
+                            : 'Terputus, target tahap dicek ulang otomatis'}
+                      </span>
+                    </p>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span
-                      className={`font-mono text-[10px] sm:text-xs font-bold px-2 py-1 rounded-md border tracking-wide uppercase ${isAutoMapping
-                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                        : 'bg-slate-100 text-slate-700 border-slate-200'
-                        }`}
-                      title={isAutoMapping ? 'ID & Rak terisi otomatis, Kemasan & SKU tetap manual' : 'ID & Rak dipilih manual'}
-                    >
-                      {isAutoMapping ? 'Otomatis' : 'Manual'}
-                    </span>
-                    <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-blue-50 text-blue-800 border border-blue-200 tabular-nums">
-                      Target: {getStageLabel(activeMappingStage)}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 px-0.5">
                   <span
-                    className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-[11px] font-bold ${realtimeStatus === 'live'
+                    className={`shrink-0 font-mono text-[10px] sm:text-xs font-bold px-2.5 py-1.5 rounded-lg border tracking-wide uppercase ${isAutoMapping
                       ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                      : realtimeStatus === 'connecting'
-                        ? 'bg-amber-50 text-amber-800 border-amber-200'
-                        : 'bg-red-50 text-red-800 border-red-200'
+                      : 'bg-slate-100 text-slate-700 border-slate-200'
                       }`}
+                    title={isAutoMapping ? 'ID & Rak bergulir sendiri, SKU & Kemasan tetap Anda pilih' : 'ID & Rak Anda pilih sendiri'}
                   >
-                    <span
-                      className={`w-2 h-2 rounded-full ${realtimeStatus === 'live' ? 'bg-emerald-600' : realtimeStatus === 'connecting' ? 'bg-amber-500' : 'bg-red-600'
-                        }`}
-                      aria-hidden="true"
-                    />
-                    {realtimeStatus === 'live' ? 'Tersambung real-time' : realtimeStatus === 'connecting' ? 'Menyambung...' : 'Terputus'}
+                    {isAutoMapping ? 'Otomatis' : 'Manual'}
                   </span>
-                  {realtimeStatus !== 'live' && (
-                    <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-1 rounded-md">
-                      Sinkronisasi tertunda, target tahap dicek ulang otomatis
-                    </span>
-                  )}
                 </div>
 
-                {/* Status slot otomatis: kasat mata, tidak hanya lewat kolom ID & Rak */}
+                {/* Guliran slot otomatis: nomor berikutnya jadi fokus, aksi jadi satu baris tombol */}
                 {autoSlotLocked && (
                   autoSlot.isFull ? (
-                    <div
-                      role="alert"
-                      className="bg-rose-50 border border-rose-200 text-rose-900 rounded-xl px-3 py-2.5 text-[11px] sm:text-xs font-semibold leading-relaxed space-y-2"
-                    >
-                      <p>
-                        Rak {autoSlot.prefix} sudah penuh sampai nomor {autoSlot.max}. Minta admin mengganti prefix
-                        (contoh {suggestedNextPrefix}) supaya pemetaan bisa lanjut, atau isi kode rak manual.
-                      </p>
+                    <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 space-y-3">
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wide text-rose-700">Rak penuh</p>
+                        <p className="mt-1 text-sm font-semibold text-rose-900 leading-relaxed">
+                          Prefix {autoSlot.prefix} sudah terisi sampai nomor {autoSlot.max}. Minta admin mengganti prefix
+                          (mis. {suggestedNextPrefix}), atau isi ID &amp; Rak sendiri.
+                        </p>
+                      </div>
                       <button
                         type="button"
                         onClick={() => setAutoManualOverride(true)}
-                        className="min-h-[36px] px-3 rounded-lg bg-white border border-rose-300 text-rose-900 font-bold hover:bg-rose-100 transition-colors inline-flex items-center gap-1.5"
+                        className="w-full min-h-[48px] px-4 rounded-xl bg-rose-600 text-white font-bold text-sm hover:bg-rose-700 active:bg-rose-800 transition-colors inline-flex items-center justify-center gap-2"
                       >
-                        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                        <Pencil className="w-4 h-4" aria-hidden="true" />
                         Ubah Manual
                       </button>
                     </div>
                   ) : (
-                    <div className="bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] sm:text-xs">
-                        <span className="font-semibold text-slate-700">Slot otomatis berikutnya</span>
-                        <span className="font-mono font-bold text-slate-900 tabular-nums">{autoSlot.nextCode}</span>
-                        <span className="text-slate-500 tabular-nums">{autoSlot.usedCount} rak terpakai</span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px]">
-                        <span className="font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-md px-2 py-1 inline-flex items-center gap-1">
-                          <Lock className="w-3 h-3" aria-hidden="true" />
-                          ID &amp; Rak terisi sendiri, tidak perlu diklik
-                        </span>
-                        <div className="flex items-center gap-1.5 w-full sm:w-auto sm:ml-auto">
-                          <button
-                            type="button"
-                            onClick={() => { if (autoSlot.backTo !== null) applyAutoStart(autoSlot.backTo); }}
-                            disabled={autoSlot.backTo === null}
-                            className="min-h-[36px] flex-1 sm:flex-none px-2.5 rounded-lg bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors inline-flex items-center justify-center gap-1"
-                          >
-                            <SkipBack className="w-3.5 h-3.5" aria-hidden="true" />
-                            Mundur
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => { if (autoSlot.skipTo !== null) applyAutoStart(autoSlot.skipTo); }}
-                            disabled={autoSlot.skipTo === null}
-                            className="min-h-[36px] flex-1 sm:flex-none px-2.5 rounded-lg bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors inline-flex items-center justify-center gap-1"
-                          >
-                            <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
-                            Lewati
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setAutoManualOverride(true)}
-                            className="min-h-[36px] flex-1 sm:flex-none px-2.5 rounded-lg bg-white border border-amber-300 text-amber-900 font-bold hover:bg-amber-50 transition-colors inline-flex items-center justify-center gap-1"
-                          >
-                            <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                            Ubah Manual
-                          </button>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+                      <div className="flex items-end justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Rak berikutnya</p>
+                          <p className="font-mono text-2xl sm:text-3xl font-black text-slate-900 tabular-nums leading-tight truncate">
+                            {autoSlot.nextCode || '—'}
+                          </p>
                         </div>
-                      </div>
-                      {autoSlot.nextIsUsed && (
-                        <p className="text-[10px] sm:text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-md px-2 py-1">
-                          Rak {autoSlot.nextCode} sudah terpakai{autoSlot.nextSku ? ` oleh SKU ${autoSlot.nextSku}` : ''}. Tekan
-                          "Lewati" untuk lompat ke slot kosong berikutnya.
+                        <p className="shrink-0 text-right text-[11px] font-semibold text-slate-500 tabular-nums leading-snug">
+                          {autoSlot.usedCount} rak
+                          <br />
+                          terpakai
                         </p>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => { if (autoSlot.backTo !== null) applyAutoStart(autoSlot.backTo); }}
+                          disabled={autoSlot.backTo === null}
+                          className="min-h-[48px] px-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[11px] sm:text-xs hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed transition-colors inline-flex items-center justify-center gap-1.5"
+                        >
+                          <SkipBack className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          Mundur
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { if (autoSlot.skipTo !== null) applyAutoStart(autoSlot.skipTo); }}
+                          disabled={autoSlot.skipTo === null}
+                          className="min-h-[48px] px-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[11px] sm:text-xs hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed transition-colors inline-flex items-center justify-center gap-1.5"
+                        >
+                          <SkipForward className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          Lewati
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAutoManualOverride(true)}
+                          className="min-h-[48px] px-2 rounded-xl bg-rose-600 text-white font-bold text-[11px] sm:text-xs hover:bg-rose-700 active:bg-rose-800 transition-colors inline-flex items-center justify-center gap-1.5"
+                        >
+                          <Pencil className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          Ubah Manual
+                        </button>
+                      </div>
+
+                      {autoSlot.nextIsUsed && (
+                        <p role="status" className="text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-relaxed">
+                          {autoSlot.nextCode} sudah terpakai{autoSlot.nextSku ? ` oleh ${autoSlot.nextSku}` : ''}. Digeser ke
+                          slot kosong berikutnya.
+                        </p>
+                      )}
+
+                      {autoPrefix.toUpperCase() !== (autoMappingConfig.prefix || '').toUpperCase() && (
+                        <button
+                          type="button"
+                          onClick={resetAutoPrefixToConfig}
+                          className="text-[11px] font-bold text-blue-700 hover:text-blue-900 underline underline-offset-2"
+                        >
+                          Bergulir lagi dari prefix admin ({autoMappingConfig.prefix})
+                        </button>
                       )}
                     </div>
                   )
                 )}
 
                 {isAutoMapping && autoManualOverride && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-[11px] sm:text-xs">
-                    <span className="font-semibold text-amber-900 leading-relaxed">
-                      Mode manual aktif: ID &amp; Rak Anda isi sendiri. Setelah tersimpan, stasiun kembali bergulir otomatis.
-                    </span>
+                  <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3 flex items-center justify-between gap-3">
+                    <p className="text-[11px] sm:text-xs font-semibold text-rose-900 leading-relaxed">
+                      Mode manual: pilih ID &amp; Rak sendiri. Setelah tersimpan, guliran lanjut dari kode itu
+                      (mis. B7-01 lalu B7-02).
+                    </p>
                     <button
                       type="button"
                       onClick={resetManualRackCode}
-                      className="min-h-[36px] px-3 rounded-lg bg-white border border-amber-300 text-amber-900 font-bold hover:bg-amber-100 transition-colors"
+                      className="shrink-0 min-h-[44px] px-3 rounded-xl bg-white border border-rose-300 text-rose-800 font-bold text-xs hover:bg-rose-100 transition-colors"
                     >
-                      Kembali ke Otomatis
+                      Otomatis lagi
                     </button>
                   </div>
                 )}
 
                 <form onSubmit={handleSaveMapping} className="space-y-4">
                   <div className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-sm space-y-4 relative">
-                    {/* Live preview banner */}
-                    {computedRackCode && (
-                      <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 text-white space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 block">Kode Rak Siap Simpan</span>
-                            <span className="font-mono text-base sm:text-lg font-bold text-amber-400 tracking-wider truncate block">
-                              {computedRackCode}
-                            </span>
-                          </div>
-                          <span className="text-xs font-semibold px-2 py-1 rounded bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
-                            {mappingForm.kemasan ? '3 Kolom' : '2 Kolom'}
-                          </span>
-                        </div>
-
-                        {/* Mode otomatis: kode rak bisa diedit manual (override slot otomatis) */}
-                        {isAutoMapping && (
-                          <div className="pt-2 border-t border-slate-700/70 space-y-1.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <label htmlFor="manual-rack-code" className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
-                                Edit Kode Rak (ID-Rak) - Kemasan
-                              </label>
-                              {autoManualOverride && (
-                                <button
-                                  type="button"
-                                  onClick={resetManualRackCode}
-                                  className="text-[10px] font-bold px-2 py-1 rounded bg-slate-800 text-emerald-300 border border-slate-700 hover:bg-slate-700 transition-colors"
-                                >
-                                  Kembali ke Otomatis
-                                </button>
-                              )}
-                            </div>
-                            <input
-                              id="manual-rack-code"
-                              type="text"
-                              value={[mappingForm.id, mappingForm.rak, mappingForm.kemasan].filter(Boolean).join('-')}
-                              onChange={(e) => applyManualRackCode(e.target.value)}
-                              placeholder="Contoh: A3-103-PCS"
-                              aria-label="Edit kode rak manual"
-                              className={`w-full min-h-[44px] px-3 rounded-lg bg-slate-800 border-2 font-mono font-bold text-sm text-amber-300 tracking-wider outline-none transition-colors ${autoManualOverride
-                                ? 'border-amber-400 focus:border-amber-300'
-                                : 'border-slate-700 focus:border-emerald-500'
-                                }`}
-                            />
-                            <p className="text-[10px] leading-snug text-slate-400">
-                              {autoManualOverride
-                                ? 'Mode manual aktif: kode rak yang Anda ketik dipakai apa adanya. Tekan "Kembali ke Otomatis" untuk lanjut bergulir.'
-                                : 'Ketik untuk mengganti ID-Rak-Kemasan secara manual (mis. A3-103-PCS). Kosongkan untuk kembali ke slot otomatis.'}
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
                     {/* Rack Coordinates & SKU Fields (Desktop: 4 Kolom Berjejer, Mobile: 2 Kolom ID+Rak + SKU + Kemasan) */}
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                          Tahapan Pemetaan (1. ID, 2. Rak, 3. SKU, 4. Kemasan)
+                      <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+                        <label className="text-[11px] sm:text-xs font-bold text-slate-700 uppercase tracking-wider">
+                          Tahapan Pemetaan
                         </label>
-                        <span className="text-[11px] text-slate-500 font-normal hidden sm:inline">
+                        <span className="text-[11px] text-slate-500 font-medium leading-snug sm:text-right">
                           {autoSlotLocked
-                            ? 'ID & Rak terisi sendiri. Anda cukup pilih SKU lalu Kemasan.'
-                            : 'Klik kolom untuk membuka atau mengganti pilihan'}
+                            ? 'ID & Rak terisi sendiri, cukup pilih SKU lalu Kemasan'
+                            : isAutoMapping
+                              ? 'Mode manual: pilih ID, Rak, lalu SKU & Kemasan'
+                              : 'Pilih berurutan: ID, Rak, SKU, lalu Kemasan'}
                         </span>
                       </div>
 
@@ -5221,12 +5179,7 @@ export default function App() {
                         <div className="space-y-1.5">
                           <div className="h-5 flex items-center justify-between text-xs px-0.5">
                             <span className="text-[11px] sm:text-xs font-bold text-slate-600 uppercase tracking-wide truncate">1. ID</span>
-                            {autoSlotLocked ? (
-                              <span className="text-[10px] font-bold text-emerald-700 shrink-0 inline-flex items-center gap-0.5">
-                                <Lock className="w-3 h-3" aria-hidden="true" />
-                                Otomatis
-                              </span>
-                            ) : (
+                            {!autoSlotLocked && (
                               <span className="text-[10px] font-bold text-rose-600 shrink-0">Wajib</span>
                             )}
                           </div>
@@ -5280,12 +5233,7 @@ export default function App() {
                         <div className="space-y-1.5">
                           <div className="h-5 flex items-center justify-between text-xs px-0.5">
                             <span className="text-[11px] sm:text-xs font-bold text-slate-600 uppercase tracking-wide truncate">2. Rak</span>
-                            {autoSlotLocked ? (
-                              <span className="text-[10px] font-bold text-emerald-700 shrink-0 inline-flex items-center gap-0.5">
-                                <Lock className="w-3 h-3" aria-hidden="true" />
-                                Otomatis
-                              </span>
-                            ) : (
+                            {!autoSlotLocked && (
                               <span className="text-[10px] font-bold text-rose-600 shrink-0">Wajib</span>
                             )}
                           </div>
@@ -5419,30 +5367,45 @@ export default function App() {
                     <AnimatePresence>
                       {selectionMode && (
                         <div className="fixed inset-0 z-[200] md:relative md:inset-auto md:z-auto md:mt-3 bg-white md:rounded-xl border md:border-slate-200 flex flex-col overflow-hidden shadow-xl md:shadow-xs md:min-h-[460px] md:max-h-[600px]">
-                          {/* Header Overlays: Khusus Mobile (Dropdown Vertikal Judul & Tutup) */}
-                          <div className="flex md:hidden p-3.5 border-b border-slate-200 items-center justify-between bg-white sticky top-0 z-20">
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shrink-0">
-                                {selectionMode === 'sku' ? <Package className="w-4 h-4" /> : <MapPin className="w-4 h-4" />}
-                              </div>
-                              <div className="min-w-0">
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Pilihan Dropdown</span>
-                                <h3 className="text-sm font-bold text-slate-900 truncate">
-                                  {selectionMode === 'id' && '1. Pilih Kolom ID'}
-                                  {selectionMode === 'rak' && '2. Pilih Kolom Rak'}
-                                  {selectionMode === 'sku' && '3. Pilih Identifikasi SKU'}
-                                  {selectionMode === 'kemasan' && '4. Pilih Kemasan / Tipe'}
-                                </h3>
-                              </div>
+                          {/* Header Mobile: judul + pemilih tahap (semua target sentuh >= 44px) */}
+                          <div className="md:hidden border-b border-slate-200 bg-white sticky top-0 z-20">
+                            <div className="flex items-center justify-between gap-2 px-3 pt-2.5 pb-2">
+                              <h3 className="text-sm font-bold text-slate-900 truncate">
+                                {selectionMode === 'id' && 'Pilih Kolom ID'}
+                                {selectionMode === 'rak' && 'Pilih Nomor Rak'}
+                                {selectionMode === 'sku' && 'Pilih SKU'}
+                                {selectionMode === 'kemasan' && 'Pilih Kemasan'}
+                              </h3>
+                              <button
+                                type="button"
+                                onClick={() => setSelectionMode(null)}
+                                className="shrink-0 -mr-1 min-h-[44px] px-3 rounded-xl bg-slate-100 active:bg-slate-200 text-slate-700 font-bold text-xs inline-flex items-center gap-1.5"
+                              >
+                                <X className="w-4 h-4" aria-hidden="true" />
+                                Tutup
+                              </button>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => setSelectionMode(null)}
-                              className="min-h-[40px] px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-bold text-xs rounded-xl flex items-center gap-1.5 transition-colors"
-                            >
-                              <X className="w-4 h-4" />
-                              <span>Tutup</span>
-                            </button>
+                            <div className="grid grid-cols-4 gap-1 px-3 pb-2.5">
+                              {([
+                                { key: 'id', label: '1. ID', activeClass: 'bg-blue-600 text-white' },
+                                { key: 'rak', label: '2. Rak', activeClass: 'bg-blue-600 text-white' },
+                                { key: 'sku', label: '3. SKU', activeClass: 'bg-emerald-600 text-white' },
+                                { key: 'kemasan', label: '4. Kemasan', activeClass: 'bg-amber-600 text-white' }
+                              ] as const).map(step => (
+                                <button
+                                  key={step.key}
+                                  type="button"
+                                  onClick={() => setSelectionMode(step.key)}
+                                  aria-current={selectionMode === step.key ? 'true' : undefined}
+                                  className={`min-h-[44px] px-1 rounded-lg text-[11px] font-bold transition-colors ${selectionMode === step.key
+                                    ? step.activeClass
+                                    : 'bg-slate-100 text-slate-600 active:bg-slate-200'
+                                    }`}
+                                >
+                                  {step.label}
+                                </button>
+                              ))}
+                            </div>
                           </div>
 
                           {/* Header Overlays: Khusus Desktop (Step Switcher Pills & Tutup) */}
@@ -5618,13 +5581,14 @@ export default function App() {
                             {selectionMode === 'id' && (
                               <div className="space-y-3">
                                 {/* Quick Zone Tabs */}
-                                <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 bg-slate-100 p-1 rounded-lg">
+                                <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 bg-slate-100 p-1.5 rounded-xl">
                                   {(['ALL', 'A', 'B', 'C', 'D', 'E'] as const).map(z => (
                                     <button
                                       key={z}
                                       type="button"
                                       onClick={() => setIdZoneFilter(z)}
-                                      className={`min-h-[38px] py-1 px-1 rounded-md text-xs font-semibold transition-colors truncate text-center ${idZoneFilter === z ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                                      aria-pressed={idZoneFilter === z}
+                                      className={`min-h-[48px] px-2 rounded-lg text-xs sm:text-sm font-bold transition-colors truncate text-center active:bg-slate-200 ${idZoneFilter === z ? 'bg-white text-blue-700 border border-slate-200' : 'text-slate-600 border border-transparent hover:text-slate-900'
                                         }`}
                                     >
                                       {z === 'ALL' ? 'Semua' : `Zona ${z}`}
@@ -5634,13 +5598,13 @@ export default function App() {
 
                                 {filteredAvailableIds.length > 0 ? (
                                   <div className="space-y-3">
-                                    <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-8 gap-1.5">
+                                    <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-8 gap-2">
                                       {filteredAvailableIds.slice(0, 160).map(item => (
                                         <button
                                           key={item}
                                           type="button"
                                           onClick={() => handleSelectId(item)}
-                                          className={`min-h-[48px] p-2.5 text-center rounded-xl border font-mono font-bold text-sm sm:text-base transition-colors ${getIdZoneStyle(item, mappingForm.id === item)
+                                          className={`min-h-[56px] p-2 text-center rounded-xl border font-mono font-bold text-base transition-colors active:scale-[0.98] ${getIdZoneStyle(item, mappingForm.id === item)
                                             }`}
                                         >
                                           {item}
@@ -5664,13 +5628,13 @@ export default function App() {
                             {selectionMode === 'rak' && (
                               filteredAvailableRaks.length > 0 ? (
                                 <div className="space-y-3">
-                                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
+                                  <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2">
                                     {filteredAvailableRaks.slice(0, 120).map(item => (
                                       <button
                                         key={item}
                                         type="button"
                                         onClick={() => handleSelectRak(item)}
-                                        className={`min-h-[44px] p-2.5 text-center rounded-lg border font-mono font-bold text-sm transition-colors ${mappingForm.rak === item
+                                        className={`min-h-[56px] p-2 text-center rounded-xl border font-mono font-bold text-base transition-colors active:scale-[0.98] ${mappingForm.rak === item
                                           ? 'bg-blue-600 text-white border-blue-600'
                                           : 'bg-slate-50 hover:bg-blue-50 text-slate-800 border-slate-200 hover:border-blue-300'
                                           }`}
@@ -5842,8 +5806,8 @@ export default function App() {
 
                   {isAutoMapping && canSubmitMapping && (
                     <p className="text-[11px] sm:text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 -mt-4 mb-4 leading-relaxed">
-                      Setelah disimpan, stasiun otomatis lanjut ke slot berikutnya
-                      {autoSlot.skipTo !== null ? ` (${autoSlot.buildCode(autoSlot.skipTo)})` : ''}. Tidak perlu klik ID/Rak lagi.
+                      Setelah disimpan, guliran lanjut ke <span className="font-mono tabular-nums">{nextSlotPreview || 'slot kosong berikutnya'}</span>
+                      {nextSlotPreview ? '' : ' secara otomatis'} — tanpa klik ID/Rak lagi.
                     </p>
                   )}
                 </form>
